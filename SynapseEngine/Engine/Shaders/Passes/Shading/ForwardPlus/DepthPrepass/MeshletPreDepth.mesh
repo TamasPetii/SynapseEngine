@@ -69,6 +69,17 @@ void main() {
 
     SetMeshOutputsEXT(uint(meshlet.vertexCount), uint(meshlet.triangleCount));
 
+    uint nodeIndex = desc.nodeIndex;
+    uint meshIndex = desc.meshIndex;
+
+    GpuNodeTransform staticNode = GET_NODE_TRANSFORM(addrs.nodeTransforms, desc.nodeIndex);
+
+    uint materialOffset = GET_MODEL_COMP(ctx.modelBufferAddr, payload.modelDenseIndex).materialOffset;
+    uint materialId = GET_MATERIAL_INDEX(ctx.materialLookupBufferAddr, materialOffset + desc.meshIndex);
+
+    uint packedEntity = PACK_VISIBILITY_ENTITY(entityId, VIS_PIPELINE_MESH_SHADER);
+    uint partialPayload = PACK_PARTIAL_MESH_SHADER(localMeshletID, desc.lodIndex, desc.meshIndex);
+
     // Parallel Vertex Processing
     for (uint i = threadIdx; i < uint(meshlet.vertexCount); i += gl_WorkGroupSize.x) {
         uint globalVtxIdx = GET_MESHLET_VERTEX_INDEX(addrs.meshletVertexIndices, meshlet.vertexIndicesOffset + i);
@@ -76,8 +87,6 @@ void main() {
         GpuVertexAttributes attr = GET_VERTEX_ATTR(addrs.vertexAttributes, globalVtxIdx);
 
         // Static Transform
-        uint nodeIndex = UNPACK_UINT16_X(v.packedIndex);
-        GpuNodeTransform staticNode = GET_NODE_TRANSFORM(addrs.nodeTransforms, nodeIndex);
         mat4 finalMat = staticNode.globalTransform;
         mat4 finalMatIT = staticNode.globalTransformIT;
 
@@ -114,17 +123,9 @@ void main() {
             }
         }
 
-        // Material Resolution
-        uint meshIndex = UNPACK_UINT16_Y(v.packedIndex);
-        uint materialOffset = GET_MODEL_COMP(ctx.modelBufferAddr, payload.modelDenseIndex).materialOffset;
-        uint materialId = GET_MATERIAL_INDEX(ctx.materialLookupBufferAddr, materialOffset + meshIndex);
-
         // Final Transform and Output
         gl_MeshVerticesEXT[i].gl_Position = camera.viewProjVulkan * transform.transform * finalMat * vec4(v.position, 1.0);
         outUV[i] = vec2(attr.uv_x, 1.0 - attr.uv_y);
-
-        uint packedEntity = PACK_VISIBILITY_ENTITY(entityId, VIS_PIPELINE_MESH_SHADER);
-        uint partialPayload = PACK_PARTIAL_MESH_SHADER(localMeshletID, desc.lodIndex, meshIndex);
         outId[i] = uvec3(packedEntity, materialId, partialPayload);
     }
 

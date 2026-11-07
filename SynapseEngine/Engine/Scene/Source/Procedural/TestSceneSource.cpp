@@ -100,6 +100,10 @@ namespace Syn
         bool useNvidiaBistro = config.value("/environment/use_nvidia_bistro"_json_pointer, false);
         std::string pathNvidiaBistro = config.value("/environment/path_nvidia_bistro"_json_pointer, "");
         bool useUniqueMaterials = config.value("/materials/use_unique_materials"_json_pointer, true);
+        bool spawnUsdCity = config.value("/environment/spawn_usd_city"_json_pointer, false);
+        std::string pathUsdCity = config.value("/environment/path_usd_city"_json_pointer, "");
+        bool useTree = config.value("/environment/use_Tree"_json_pointer, false);
+        std::string pathTree = config.value("/environment/path_Tree"_json_pointer, "");
 
         int sharedMatCount = config.value("/materials/shared_material_count"_json_pointer, 25);
 
@@ -108,6 +112,9 @@ namespace Syn
         int physBoxCount = config.value("/entities/physics_boxes"_json_pointer, 0);
         int physSphereCount = config.value("/entities/physics_spheres"_json_pointer, 0);
         int physCapsuleCount = config.value("/entities/physics_capsules"_json_pointer, 0);
+        int treeCount = config.value("/entities/tree_geometry"_json_pointer, 0);
+        std::string customShapeName = config.value("/entities/custom_shape_name"_json_pointer, "Cube");
+        int customShapeCount = config.value("/entities/custom_shape_count"_json_pointer, 0);
 
         int dirLightCount = config.value("/lights/directional_count"_json_pointer, 1);
         int dirLightShadowCount = config.value("/lights/directional_shadow_count"_json_pointer, 1);
@@ -445,6 +452,61 @@ namespace Syn
             hm->AttachChild(rootEnvironment, bistroInteriorEntity);
         }
 
+        if (spawnUsdCity && !pathUsdCity.empty())
+        {
+            uint32_t usdCityId = modelManager->LoadModelAsync(PathUtils::GetAbsolutePathString(pathUsdCity));
+
+            EntityID usdCityEntity = scene.CreateEntity();
+            registry.AddComponent<TagComponent>(usdCityEntity);
+            registry.AddComponent<MaterialOverrideComponent>(usdCityEntity);
+            registry.AddComponent<PipelineOverrideComponent>(usdCityEntity);
+            registry.GetComponent<TagComponent>(usdCityEntity).name = "USD_City_Demo";
+            registry.GetComponent<TagComponent>(usdCityEntity).tag = "Model";
+            registry.AddComponent<TransformComponent>(usdCityEntity);
+            registry.AddComponent<ModelComponent>(usdCityEntity);
+            registry.GetComponent<TransformComponent>(usdCityEntity).translation = glm::vec3(0.0f, 0.0f, 0.0f);
+            registry.GetComponent<TransformComponent>(usdCityEntity).scale = glm::vec3(1.0f, 1.0f, 1.0f);
+            registry.GetComponent<ModelComponent>(usdCityEntity).modelIndex = usdCityId;
+
+            registry.GetPool<TransformComponent>()->SetCategory(usdCityEntity, StorageCategory::Static);
+            registry.GetPool<ModelComponent>()->SetCategory(usdCityEntity, StorageCategory::Static);
+            registry.GetPool<MaterialOverrideComponent>()->SetCategory(usdCityEntity, StorageCategory::Static);
+            registry.GetPool<PipelineOverrideComponent>()->SetCategory(usdCityEntity, StorageCategory::Static);
+            registry.GetPool<TagComponent>()->SetCategory(usdCityEntity, StorageCategory::Static);
+
+            hm->AttachChild(rootEnvironment, usdCityEntity);
+        }
+
+        if (useTree && !pathTree.empty() && treeCount > 0)
+        {
+            uint32_t treeId = modelManager->LoadModelAsync(PathUtils::GetAbsolutePathString(pathTree));
+
+            for (int i = 0; i < treeCount; i++)
+            {
+                EntityID treeEntity = scene.CreateEntity();
+                registry.AddComponent<TagComponent>(treeEntity);
+                registry.AddComponent<MaterialOverrideComponent>(treeEntity);
+                registry.AddComponent<PipelineOverrideComponent>(treeEntity);
+                registry.GetComponent<TagComponent>(treeEntity).name = "Tree_Model_" + std::to_string(i);
+                registry.GetComponent<TagComponent>(treeEntity).tag = "Model";
+                registry.AddComponent<TransformComponent>(treeEntity);
+                registry.AddComponent<ModelComponent>(treeEntity);
+
+                registry.GetComponent<TransformComponent>(treeEntity).translation = glm::vec3((rand() % 400) - 200.0f, 0.0f, (rand() % 400) - 200.0f);
+                registry.GetComponent<TransformComponent>(treeEntity).scale = glm::vec3(1.5f, 1.5f, 1.5f);
+                registry.GetComponent<ModelComponent>(treeEntity).modelIndex = treeId;
+                registry.GetComponent<PipelineOverrideComponent>(treeEntity).pipelines = {1};
+
+                registry.GetPool<TransformComponent>()->SetCategory(treeEntity, StorageCategory::Static);
+                registry.GetPool<ModelComponent>()->SetCategory(treeEntity, StorageCategory::Static);
+                registry.GetPool<MaterialOverrideComponent>()->SetCategory(treeEntity, StorageCategory::Static);
+                registry.GetPool<PipelineOverrideComponent>()->SetCategory(treeEntity, StorageCategory::Static);
+                registry.GetPool<TagComponent>()->SetCategory(treeEntity, StorageCategory::Static);
+
+                hm->AttachChild(rootEnvironment, treeEntity);
+            }
+        }
+
         if (spawnFloor)
         {
             EntityID floorEntity = scene.CreateEntity();
@@ -524,6 +586,47 @@ namespace Syn
             }
         }
 
+        if (customShapeCount > 0 && !customShapeName.empty())
+        {
+            uint32_t shapeModelId = modelManager->GetResourceIndex(customShapeName);
+
+            MaterialInfo whiteMatInfo{};
+            whiteMatInfo.color = glm::vec4(1.0f, 1.0f, 1.0f, 1.0f);
+            whiteMatInfo.roughnessFactor = 0.8f;
+            whiteMatInfo.metallicFactor = 0.1f;
+            uint32_t whiteMatId = materialManager->LoadMaterialSync("DefaultWhiteMat_" + customShapeName, whiteMatInfo);
+
+            for (int i = 0; i < customShapeCount; i++)
+            {
+                EntityID e = scene.CreateEntity();
+                registry.AddComponent<TagComponent>(e);
+                registry.GetComponent<TagComponent>(e).name = customShapeName + "_" + std::to_string(i);
+                registry.GetComponent<TagComponent>(e).tag = "Shape";
+
+                registry.AddComponent<TransformComponent>(e);
+                registry.AddComponent<ModelComponent>(e);
+                registry.AddComponent<MaterialOverrideComponent>(e);
+                registry.AddComponent<PipelineOverrideComponent>(e);
+
+                auto& transform = registry.GetComponent<TransformComponent>(e);
+                transform.translation = glm::vec3((rand() % 800) - 400.0f, (rand() % 100) + 5.0f, (rand() % 800) - 400.0f);
+                transform.rotation = glm::vec3(rand() % 360, rand() % 360, rand() % 360);
+                transform.scale = glm::vec3(1.0f);
+
+                registry.GetComponent<ModelComponent>(e).modelIndex = shapeModelId;
+                registry.GetComponent<MaterialOverrideComponent>(e).materials.push_back(whiteMatId);
+                registry.GetComponent<PipelineOverrideComponent>(e).pipelines = { 1 };
+
+                registry.GetPool<TransformComponent>()->SetCategory(e, StorageCategory::Static);
+                registry.GetPool<ModelComponent>()->SetCategory(e, StorageCategory::Static);
+                registry.GetPool<MaterialOverrideComponent>()->SetCategory(e, StorageCategory::Static);
+                registry.GetPool<PipelineOverrideComponent>()->SetCategory(e, StorageCategory::Static);
+                registry.GetPool<TagComponent>()->SetCategory(e, StorageCategory::Static);
+
+                hm->AttachChild(rootStaticGeo, e);
+            }
+        }
+
         std::vector<uint32_t> sharedMaterialIds;
         if (!useUniqueMaterials) {
             for (int j = 0; j < sharedMatCount; j++) {
@@ -578,7 +681,7 @@ namespace Syn
             transform.rotation = glm::vec3(rand() % 360, rand() % 360, rand() % 360);
 
             registry.GetComponent<ModelComponent>(e).modelIndex = geoIds[rand() % geoIds.size()];
-            registry.GetComponent<PipelineOverrideComponent>(e).pipelines = {static_cast<uint32_t>(rand() % 2)};
+            registry.GetComponent<PipelineOverrideComponent>(e).pipelines = {/*static_cast<uint32_t>(rand() % 2)*/ 1};
 
             registry.GetPool<MaterialOverrideComponent>()->SetCategory(e, StorageCategory::Static);
             registry.GetPool<PipelineOverrideComponent>()->SetCategory(e, StorageCategory::Static);

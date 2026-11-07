@@ -78,20 +78,20 @@ namespace Syn
 
         outModel.materials.resize(scene->mNumMaterials);
 
-        std::queue<std::pair<aiNode*, uint16_t>> queue;
-        queue.push({ scene->mRootNode, UINT16_MAX });
+        std::queue<std::pair<aiNode*, uint32_t>> queue;
+        queue.push({ scene->mRootNode, UINT32_MAX });
 
         while (!queue.empty())
         {
             auto [currentNode, parentNodeIndex] = queue.front();
             queue.pop();
 
-            uint16_t nodeIndex = static_cast<uint16_t>(outModel.nodeTransforms.size());
+            uint32_t nodeIndex = static_cast<uint32_t>(outModel.nodeTransforms.size());
 
             TransformNode rawNode;
             rawNode.localTransform = AssimpUtils::ConvertAssimpToGlm(currentNode->mTransformation);
 
-            const glm::mat4& parentTransform = parentNodeIndex != UINT16_MAX ? outModel.nodeTransforms[parentNodeIndex].globalTransform : glm::mat4(1);
+            const glm::mat4& parentTransform = parentNodeIndex != UINT32_MAX ? outModel.nodeTransforms[parentNodeIndex].globalTransform : glm::mat4(1);
             rawNode.globalTransform = parentTransform * rawNode.localTransform;
             rawNode.globalTransformIT = glm::transpose(glm::inverse(rawNode.globalTransform));
             
@@ -101,7 +101,7 @@ namespace Syn
             {
                 MeshInstanceDescriptor descriptor{};
                 descriptor.name = currentNode->mName.C_Str();
-                descriptor.meshIndex = UINT16_MAX;
+                descriptor.meshIndex = UINT32_MAX;
                 descriptor.nodeIndex = nodeIndex;
                 descriptor.parentNodeIndex = parentNodeIndex;
                 descriptor.vertexCount = 0;
@@ -122,7 +122,7 @@ namespace Syn
                         descriptor.name += "_" + std::to_string(i);
                     }
 
-                    descriptor.meshIndex = static_cast<uint16_t>(meshIndex);
+                    descriptor.meshIndex = meshIndex;
                     descriptor.nodeIndex = nodeIndex;
                     descriptor.parentNodeIndex = parentNodeIndex;
                     descriptor.vertexCount = ai_mesh->mNumVertices;

@@ -47,6 +47,9 @@
 #include "Engine/Image/Loader/GliImageLoader.h"
 #include "Engine/Image/Loader/SvgImageLoader.h"
 #include "Engine/Image/Loader/HdriImageLoader.h"
+#include "Engine/Image/Loader/ExrImageLoader.h"
+#include "Engine/Image/Loader/TiffImageLoader.h"
+#include "Engine/Image/Loader/Ktx2ImageLoader.h"
 #include "Engine/Image/Uploader/DefaultGpuImageUploader.h"
 #include "Engine/Animation/Loader/AnimationLoaderRegistry.h"
 #include "Engine/Animation/Processor/AnimationProcessorPipeline.h"
@@ -147,6 +150,9 @@ namespace Syn {
         _imageBuilder->RegisterLoader(std::make_shared<GliImageLoader>(), 1);
         _imageBuilder->RegisterLoader(std::make_shared<SvgImageLoader>(), 1);
         _imageBuilder->RegisterLoader(std::make_shared<HdriImageLoader>(), 1);
+        _imageBuilder->RegisterLoader(std::make_shared<ExrImageLoader>(), 1);
+        _imageBuilder->RegisterLoader(std::make_shared<TiffImageLoader>(), 1);
+        _imageBuilder->RegisterLoader(std::make_shared<Ktx2ImageLoader>(), 1);
         ServiceLocator::Provide<ImageBuilder>(_imageBuilder.get());
 
         auto writerRegistry = std::make_shared<ImageWriterRegistry>();
@@ -240,6 +246,7 @@ namespace Syn {
 
         _staticMeshBuilder->RegisterLoader(std::make_shared<AssimpMeshLoader>(), 1);
         _staticMeshBuilder->RegisterLoader(std::make_shared<TinyGltfLoader>(), 0);
+        _staticMeshBuilder->RegisterLoader(std::make_shared<LightUsdLoader>(), 0);
 
         _staticMeshBuilder->RegisterMeshProcessor(std::make_unique<NormalProcessor>());
         _staticMeshBuilder->RegisterMeshProcessor(std::make_unique<TangentProcessor>());
@@ -247,9 +254,9 @@ namespace Syn {
         _staticMeshBuilder->RegisterMeshProcessor(std::make_unique<MeshoptimizerMeshletProcessor>());
         _staticMeshBuilder->RegisterMeshProcessor(std::make_unique<ColliderProcessor>());
 
-        _staticMeshBuilder->RegisterCpuModelProcessor(std::make_unique<BatchedIndicesProcessor>());
-        _staticMeshBuilder->RegisterCpuModelProcessor(std::make_unique<VertexTransformProcessor>());
-        _staticMeshBuilder->RegisterCpuModelProcessor(std::make_unique<VertexWeldingProcessor>());
+        //_staticMeshBuilder->RegisterCpuModelProcessor(std::make_unique<BatchedIndicesProcessor>());
+        //_staticMeshBuilder->RegisterCpuModelProcessor(std::make_unique<VertexTransformProcessor>());
+        //_staticMeshBuilder->RegisterCpuModelProcessor(std::make_unique<VertexWeldingProcessor>());
         _staticMeshBuilder->RegisterCpuModelProcessor(std::make_unique<MemoryCleanupProcessor>());
 
         ServiceLocator::Provide<StaticMeshBuilder>(_staticMeshBuilder.get());

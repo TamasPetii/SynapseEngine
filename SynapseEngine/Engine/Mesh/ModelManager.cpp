@@ -89,29 +89,18 @@ namespace Syn {
             std::vector<uint32_t> loadedMaterialIds;
             loadedMaterialIds.reserve(transientGpu.materials.size());
 
-            for (auto& matInfo : transientGpu.materials) {
-                auto resolvePath = [&](TexturePayload& payload) {
-                    if (!payload.path.empty() && !payload.IsEmbedded()) {
-                        if (payload.path.empty() || payload.path[0] != '*') {
-                            payload.path = (modelDir / payload.path).lexically_normal().string();
-                        }
+            for (auto& matInfo : transientGpu.materials) 
+            {
+                matInfo.ForEachTexture([&](TexturePayload& payload) {
+                    if (!payload.path.empty() && !payload.IsEmbedded() && payload.path[0] != '*') {
+                        payload.path = (modelDir / payload.path).lexically_normal().string();
                     }
-                    };
+                    });
 
-                resolvePath(matInfo.albedo);
-                resolvePath(matInfo.normal);
-                resolvePath(matInfo.metalness);
-                resolvePath(matInfo.roughness);
-                resolvePath(matInfo.metallicRoughness);
-                resolvePath(matInfo.emissive);
-                resolvePath(matInfo.ambientOcclusion);
 
                 std::string uniqueMatName = (matInfo.name == MaterialNames::EngineDefault)
                     ? matInfo.name
                     : entry.path + "_" + matInfo.name;
-
-                std::mt19937 rng(std::random_device{}());
-                std::uniform_real_distribution<float> dist(0.0f, 1.0f);
 
                 uint32_t matId = _callbacks.materialLoad(uniqueMatName, matInfo);
 

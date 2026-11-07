@@ -32,7 +32,7 @@ namespace Syn
             ScopedArchiveObject obj(ar, name);
             auto& v = const_cast<std::remove_const_t<U>&>(val);
             ar.Property("position", v.position); 
-            ar.Property("packedIndex", v.packedIndex);
+            ar.Property("padding", v.padding);
         }
     };
 

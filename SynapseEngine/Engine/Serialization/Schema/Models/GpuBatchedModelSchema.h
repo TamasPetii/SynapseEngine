@@ -72,6 +72,15 @@ namespace Syn
             ar.Property("globalLod0IndexCount", m.globalLod0IndexCount);
             ar.Property("globalAverageLodIndexCount", m.globalAverageLodIndexCount);
             ar.Property("globalMeshCount", m.globalMeshCount);
+
+            if (ar.IsBinary()) {
+                BlitVector<uint32_t> meshNodeInds{ m.meshNodeIndices };
+                ar.Property("meshNodeIndices", meshNodeInds);
+            }
+            else {
+                ar.Property("meshNodeIndices", m.meshNodeIndices);
+            }
+
             ar.Property("meshNodeDescriptors", m.meshNodeDescriptors);
         }
     };

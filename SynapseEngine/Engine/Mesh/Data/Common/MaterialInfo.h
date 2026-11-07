@@ -70,5 +70,13 @@ namespace Syn
         float ior = 1.5f;
         float specularFactor = 1.0f;
         glm::vec3 specularColorFactor = glm::vec3(1.0f);
+
+        template<typename Func>
+        void ForEachTexture(Func&& func)
+        {
+            for (TexturePayload* payload : { &albedo, &normal, &metalness, &roughness, &metallicRoughness, &emissive, &ambientOcclusion, &opacity, &clearcoat, &clearcoatRoughness, &clearcoatNormal, &specular, &specularColor }) {
+                func(*payload);
+            }
+        }
     };
 }

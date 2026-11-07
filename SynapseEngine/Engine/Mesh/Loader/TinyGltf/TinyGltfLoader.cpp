@@ -325,9 +325,9 @@ namespace Syn
         const auto& scene = gltfModel.scenes[gltfModel.defaultScene > -1 ? gltfModel.defaultScene : 0];
 
         // Process Scene Graph (BFS)
-        std::queue<std::pair<int, uint16_t>> queue;
+        std::queue<std::pair<int, uint32_t>> queue;
         for (int rootNodeIdx : scene.nodes) {
-            queue.push({ rootNodeIdx, UINT16_MAX });
+            queue.push({ rootNodeIdx, UINT32_MAX });
         }
 
         while (!queue.empty()) {
@@ -335,7 +335,7 @@ namespace Syn
             queue.pop();
 
             const auto& node = gltfModel.nodes[gltfNodeIdx];
-            uint16_t currentNodeIndex = static_cast<uint16_t>(outModel.nodeTransforms.size());
+            uint32_t currentNodeIndex = static_cast<uint32_t>(outModel.nodeTransforms.size());
 
             TransformNode rawNode;
 
@@ -359,7 +359,7 @@ namespace Syn
                 rawNode.localTransform = tMat * rMat * sMat;
             }
 
-            const glm::mat4& parentTransform = parentNodeIndex != UINT16_MAX ? outModel.nodeTransforms[parentNodeIndex].globalTransform : glm::mat4(1.0f);
+            const glm::mat4& parentTransform = parentNodeIndex != UINT32_MAX ? outModel.nodeTransforms[parentNodeIndex].globalTransform : glm::mat4(1.0f);
 
             rawNode.globalTransform = parentTransform * rawNode.localTransform;
             rawNode.globalTransformIT = glm::transpose(glm::inverse(rawNode.globalTransform));
@@ -375,7 +375,7 @@ namespace Syn
                     descriptor.name = node.name.empty() ? ("Node_" + std::to_string(gltfNodeIdx)) : node.name;
                     if (gltfMesh.primitives.size() > 1) descriptor.name += "_" + std::to_string(p);
 
-                    descriptor.meshIndex = static_cast<uint16_t>(flatMeshIndex);
+                    descriptor.meshIndex = flatMeshIndex;
                     descriptor.nodeIndex = currentNodeIndex;
                     descriptor.parentNodeIndex = parentNodeIndex;
                     descriptor.vertexCount = static_cast<uint32_t>(outModel.meshes[flatMeshIndex].vertices.size());

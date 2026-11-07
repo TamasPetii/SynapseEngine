@@ -55,7 +55,8 @@ add_includedirs(
     "../External/imgui-node-editor",
     "../External/IconFontCppHeaders",
     "../External/ImGuizmo/src",
-    "../External/im-neo-sequencer"
+    "../External/im-neo-sequencer",
+    "../External/LightUSD/src"
 )
 
 add_defines('SYN_PROJECT_ROOT="' .. os.projectdir():gsub('\\', '/') .. '"')
@@ -78,7 +79,8 @@ add_defines(
     "JPH_USE_LZCNT",
     "JPH_USE_TZCNT",
     "JPH_USE_F16C",
-    "JPH_USE_FMADD"
+    "JPH_USE_FMADD",
+    "KHRONOS_STATIC"
 )
 
 if is_plat("windows") then
@@ -152,7 +154,10 @@ local vcpkg_packages = {
     "vcpkg::tinygltf",
     "vcpkg::box3d",
     "vcpkg::miniaudio",
-    "vcpkg::shader-slang"
+    "vcpkg::shader-slang",
+    "vcpkg::tinyexr",
+    "vcpkg::tiff",
+    "vcpkg::ktx"
 }
 
 for _, pkg in ipairs(vcpkg_packages) do
@@ -186,9 +191,61 @@ elseif is_plat("linux") then
     add_syslinks("pthread", "dl", "m")
 end
 
+add_defines("nsel_CONFIG_SELECT_EXPECTED=1")
+
+package("lightusd")
+    set_sourcedir(path.join(os.scriptdir(), "../External/LightUSD"))
+    add_deps("cmake")
+    add_links("lightusd_static")
+
+    if is_plat("linux") then
+        add_syslinks("dl", "pthread")
+    end
+
+    on_install(function (package)
+        local configs = {
+            "-DBUILD_SHARED_LIBS=OFF",
+            "-DLIGHTUSD_BUILD_SHARED_LIBS=OFF",
+            "-DLIGHTUSD_BUILD_TESTS=OFF",
+            "-DLIGHTUSD_BUILD_EXAMPLES=OFF",
+            "-DLIGHTUSD_BUILD_BENCHMARKS=OFF",
+            "-DLIGHTUSD_BUILD_TOOLS=OFF",
+            "-DLIGHTUSD_BUILD_GUI_VIEWER=OFF",
+            "-DLIGHTUSD_WITH_C_API=OFF",
+            "-DLIGHTUSD_WITH_USD_TO_GLTF=OFF",
+            "-DLIGHTUSD_WITH_TEXTOOLS=OFF",
+            "-DLIGHTUSD_WITH_EXR=OFF",
+            "-DLIGHTUSD_USE_CCACHE=OFF",
+            "-DLIGHTUSD_NO_WERROR=ON",
+            "-DLIGHTUSD_NO_STB_IMAGE_IMPLEMENTATION=OFF",
+            "-DLIGHTUSD_NO_STB_IMAGE_WRITE_IMPLEMENTATION=ON"
+        }
+
+
+        table.insert(configs, "-DCMAKE_BUILD_TYPE=" .. (package:is_debug() and "Debug" or "Release"))
+
+        local builddir = path.join(package:cachedir(), "cmake-build")
+        import("package.tools.cmake").build(package, configs, {builddir = builddir, target = "lightusd_static"})
+
+        local libname = package:is_plat("windows") and "lightusd_static.lib" or "liblightusd_static.a"
+        local libs = os.files(path.join(builddir, "**" .. libname))
+        assert(#libs > 0, "lightusd_static library not found in " .. builddir)
+        for _, f in ipairs(libs) do
+            os.cp(f, package:installdir("lib"))
+        end
+    end)
+package_end()
+
+add_requires("lightusd", {configs = {
+    debug = is_mode("debug"),
+    runtimes = (is_plat("windows") and (is_mode("debug") and "MDd" or "MD")) or nil
+}})
+    
 target("Engine")
     set_kind("shared")
+
     add_files("Engine/**.cpp")
+
     add_headerfiles(
         "Engine/**.h",
         "Engine/**.hpp",
@@ -202,6 +259,8 @@ target("Engine")
         "Engine/**.json"
     )
 
+    add_packages("lightusd")
+    
     add_defines("SYN_BUILD_DLL", "VK_NO_PROTOTYPES")
 
 target("EditorCore")

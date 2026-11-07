@@ -25,6 +25,7 @@ struct AnimationPreviewPC {
     uint modelId;
     uint animationId;
     uint meshIndex;
+    uint nodeIndex;
     uint frameIndex;
 };
 

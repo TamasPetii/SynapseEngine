@@ -40,6 +40,7 @@ namespace Syn
         uint32_t globalAverageLodIndexCount = 0;
         uint32_t globalMeshCount = 0;
 
+        std::vector<uint32_t> meshNodeIndices;
         std::vector<MeshInstanceDescriptor> meshNodeDescriptors;
     };
 }

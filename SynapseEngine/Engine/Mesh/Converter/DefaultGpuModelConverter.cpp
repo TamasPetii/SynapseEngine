@@ -16,12 +16,88 @@
 
 #include "DefaultGpuModelConverter.h"
 #include <algorithm>
+#include <array>
+#include <cstdint>
+#include <unordered_map>
+#include <vector>
 #include "Engine/Mesh/Utils/MeshUtils.h"
 #include "Engine/Material/MaterialNames.h"
 
 namespace Syn
 {
     constexpr uint32_t MAX_LODS = 4;
+
+    namespace
+    {
+        struct SharedGeometry
+        {
+            std::array<GpuMeshDescriptor, MAX_LODS> meshDescriptors{};
+            std::array<std::vector<GpuMeshletDescriptor>, MAX_LODS> meshlets;
+        };
+
+        template<typename TCookedMesh>
+        SharedGeometry AppendSharedGeometry(const TCookedMesh& cookedMesh, GpuBatchedModel& result)
+        {
+            SharedGeometry geometry;
+            const uint32_t vertexOffset = static_cast<uint32_t>(result.vertexData.vertexPositions.size());
+
+            for (const auto& v : cookedMesh.vertices)
+            {
+                GpuVertexPosition pos;
+                pos.position = v.position;
+                result.vertexData.vertexPositions.push_back(pos);
+
+                GpuVertexAttributes attr;
+                attr.normal = v.normal;
+                attr.tangent = v.tangent;
+                attr.uv_x = v.uv.x;
+                attr.uv_y = v.uv.y;
+                result.vertexData.vertexAttributes.push_back(attr);
+            }
+
+            GpuMeshDescriptor lastValidMeshDesc{};
+            for (uint32_t lodLevel = 0; lodLevel < MAX_LODS; ++lodLevel)
+            {
+                if (lodLevel < cookedMesh.lods.size())
+                {
+                    const auto& lodData = cookedMesh.lods[lodLevel];
+
+                    GpuMeshDescriptor meshDesc{};
+                    meshDesc.vertexOffset = vertexOffset;
+                    meshDesc.vertexCount = static_cast<uint32_t>(cookedMesh.vertices.size());
+                    meshDesc.indexOffset = static_cast<uint32_t>(result.indexedData.indices.size());
+                    meshDesc.indexCount = static_cast<uint32_t>(lodData.indices.size());
+                    meshDesc.materialIndex = cookedMesh.materialIndex;
+                    lastValidMeshDesc = meshDesc;
+
+                    for (uint32_t idx : lodData.indices) {
+                        result.indexedData.indices.push_back(idx + vertexOffset);
+                    }
+
+                    auto& meshlets = geometry.meshlets[lodLevel];
+                    meshlets.reserve(lodData.meshlets.size());
+                    for (const auto& cookedMeshlet : lodData.meshlets)
+                    {
+                        GpuMeshletDescriptor meshletDesc{};
+                        meshletDesc.vertexIndicesOffset = static_cast<uint32_t>(result.meshletData.vertexIndices.size());
+                        meshletDesc.vertexCount = static_cast<uint8_t>(cookedMeshlet.vertexCount);
+                        meshletDesc.triangleIndicesOffset = static_cast<uint32_t>(result.meshletData.triangleIndices.size());
+                        meshletDesc.triangleCount = static_cast<uint8_t>(cookedMeshlet.triangleCount);
+                        meshlets.push_back(meshletDesc);
+
+                        for (uint32_t i = 0; i < cookedMeshlet.vertexCount; ++i) {
+                            result.meshletData.vertexIndices.push_back(lodData.meshletVertexIndices[cookedMeshlet.vertexOffset + i] + vertexOffset);
+                        }
+                        for (uint32_t i = 0; i < cookedMeshlet.triangleCount * 3u; ++i) {
+                            result.meshletData.triangleIndices.push_back(lodData.meshletTriangleIndices[cookedMeshlet.triangleOffset + i]);
+                        }
+                    }
+                }
+                geometry.meshDescriptors[lodLevel] = lastValidMeshDesc;
+            }
+            return geometry;
+        }
+    }
 
     GpuBatchedModel DefaultGpuModelConverter::Convert(const CookedModel& cookedModel) const
     {
@@ -30,7 +106,7 @@ namespace Syn
         result.globalCollider.radius = cookedModel.globalCollider.sphere.radius;
         result.globalCollider.aabbMin = cookedModel.globalCollider.aabb.min;
         result.globalCollider.aabbMax = cookedModel.globalCollider.aabb.max;
-		result.materials = cookedModel.materials;
+        result.materials = cookedModel.materials;
 
         if (result.materials.empty()) {
             MaterialInfo defaultRef{};
@@ -38,8 +114,6 @@ namespace Syn
             result.materials.push_back(defaultRef);
         }
 
-        const uint32_t globalMeshIdOffset = static_cast<uint32_t>(result.indexedData.meshDescriptors.size()) / MAX_LODS;
-        const uint32_t globalVertexOffset = static_cast<uint32_t>(result.vertexData.vertexPositions.size());
         const uint32_t globalNodeOffset = static_cast<uint32_t>(result.nodeTransforms.size());
 
         for (const auto& node : cookedModel.nodeTransforms) {
@@ -56,138 +130,88 @@ namespace Syn
             }
         }
 
-        uint32_t validMeshCounter = 0;
-        for (size_t instanceIdx = 0; instanceIdx < cookedModel.meshNodeDescriptors.size(); ++instanceIdx)
-        {
-            const auto& instanceDesc = cookedModel.meshNodeDescriptors[instanceIdx];
+        // Vertices, indices and meshlet index data are shared per cooked mesh.
+        std::unordered_map<uint32_t, SharedGeometry> geometryCache;
+        uint64_t drawnVertexCount = 0;
+        uint64_t drawnIndexCount = 0;
 
-            if (instanceDesc.meshIndex == 0xFFFF) {
+        for (const auto& instanceDesc : cookedModel.meshNodeDescriptors)
+        {
+            if (instanceDesc.meshIndex == UINT32_MAX) {
                 continue;
             }
 
-            const uint32_t globalMeshID = globalMeshIdOffset + static_cast<uint32_t>(validMeshCounter);
             const auto& cookedMesh = cookedModel.meshes[instanceDesc.meshIndex];
-            uint32_t globalNodeIndex = globalNodeOffset + instanceDesc.nodeIndex;
-            const uint32_t currentMeshVertexOffset = static_cast<uint32_t>(result.vertexData.vertexPositions.size());
+            const glm::mat4& nodeTransform = cookedModel.nodeTransforms[instanceDesc.nodeIndex].globalTransform;
+            const glm::mat4& nodeTransformIT = cookedModel.nodeTransforms[instanceDesc.nodeIndex].globalTransformIT;
+
+            auto [cacheIt, inserted] = geometryCache.try_emplace(instanceDesc.meshIndex);
+            if (inserted) {
+                cacheIt->second = AppendSharedGeometry(cookedMesh, result);
+            }
+            const SharedGeometry& geometry = cacheIt->second;
+            drawnVertexCount += cookedMesh.vertices.size();
 
             GpuMeshCollider localMeshCollider{};
             localMeshCollider.center = cookedMesh.collider.sphere.center;
             localMeshCollider.radius = cookedMesh.collider.sphere.radius;
             localMeshCollider.aabbMin = cookedMesh.collider.aabb.min;
             localMeshCollider.aabbMax = cookedMesh.collider.aabb.max;
+            result.indexedData.meshColliders.push_back(MeshUtils::TransformCollider(localMeshCollider, nodeTransform));
 
-            const glm::mat4& nodeTransform = cookedModel.nodeTransforms[instanceDesc.nodeIndex].globalTransform;
-            const glm::mat4& nodeTransformIT = cookedModel.nodeTransforms[instanceDesc.nodeIndex].globalTransformIT;
-
-            GpuMeshCollider modelSpaceCollider = MeshUtils::TransformCollider(localMeshCollider, nodeTransform);
-            result.indexedData.meshColliders.push_back(modelSpaceCollider);
-
-            for (const auto& v : cookedMesh.vertices)
-            {
-                GpuVertexPosition pos;
-                pos.position = v.position;
-                pos.SetMeshAndNodeIndex(static_cast<uint16_t>(globalMeshID), static_cast<uint16_t>(globalNodeIndex));
-                result.vertexData.vertexPositions.push_back(pos);
-
-                GpuVertexAttributes attr;
-                attr.normal = v.normal;
-                attr.tangent = v.tangent;
-                attr.uv_x = v.uv.x;
-                attr.uv_y = v.uv.y;
-                result.vertexData.vertexAttributes.push_back(attr);
-            }
-
-            GpuMeshDescriptor lastValidMeshDesc{};
             GpuMeshletDrawDescriptor lastValidMeshletDrawDesc{};
-
             for (uint32_t lodLevel = 0; lodLevel < MAX_LODS; ++lodLevel)
             {
+                result.indexedData.meshDescriptors.push_back(geometry.meshDescriptors[lodLevel]);
+
                 if (lodLevel < cookedMesh.lods.size())
                 {
                     const auto& lodData = cookedMesh.lods[lodLevel];
-
+                    drawnIndexCount += lodData.indices.size();
                     if (lodLevel == 0) {
                         result.globalLod0IndexCount += static_cast<uint32_t>(lodData.indices.size());
                     }
 
+                    GpuMeshletDrawDescriptor meshletDrawDesc{};
+                    meshletDrawDesc.meshletOffset = static_cast<uint32_t>(result.meshletData.meshletDescriptors.size());
+                    meshletDrawDesc.meshletCount = static_cast<uint32_t>(lodData.meshlets.size());
+                    meshletDrawDesc.materialIndex = cookedMesh.materialIndex;
+                    lastValidMeshletDrawDesc = meshletDrawDesc;
+
+                    // Meshlet colliders are stored in model space, so descriptor + collider stay per node.
+                    const auto& sharedMeshlets = geometry.meshlets[lodLevel];
+                    for (size_t i = 0; i < lodData.meshlets.size(); ++i)
                     {
-                        GpuMeshDescriptor meshDesc{};
-                        meshDesc.vertexOffset = currentMeshVertexOffset;
-                        meshDesc.vertexCount = static_cast<uint32_t>(cookedMesh.vertices.size());
-                        meshDesc.indexOffset = static_cast<uint32_t>(result.indexedData.indices.size());
-                        meshDesc.indexCount = static_cast<uint32_t>(lodData.indices.size());
-                        meshDesc.materialIndex = cookedMesh.materialIndex;
+                        const auto& cookedMeshlet = lodData.meshlets[i];
+                        result.meshletData.meshletDescriptors.push_back(sharedMeshlets[i]);
 
-                        result.indexedData.meshDescriptors.push_back(meshDesc);
-                        lastValidMeshDesc = meshDesc;
-
-                        for (uint32_t idx : lodData.indices) {
-                            result.indexedData.indices.push_back(idx + currentMeshVertexOffset);
-                        }
+                        GpuMeshletCollider colliderDesc{};
+                        colliderDesc.center = cookedMeshlet.collider.sphere.center;
+                        colliderDesc.radius = cookedMeshlet.collider.sphere.radius;
+                        colliderDesc.aabbMax = cookedMeshlet.collider.aabb.max;
+                        colliderDesc.aabbMin = cookedMeshlet.collider.aabb.min;
+                        colliderDesc.axis = cookedMeshlet.collider.cone.axis;
+                        colliderDesc.cutoff = cookedMeshlet.collider.cone.cutoff;
+                        colliderDesc.apex = cookedMeshlet.collider.cone.apex;
+                        result.meshletData.meshletColliders.push_back(MeshUtils::TransformCollider(colliderDesc, nodeTransform, nodeTransformIT));
                     }
-
-                    { 
-                        GpuMeshletDrawDescriptor meshletDrawDesc{};
-                        meshletDrawDesc.meshletOffset = static_cast<uint32_t>(result.meshletData.meshletDescriptors.size());
-                        meshletDrawDesc.meshletCount = static_cast<uint32_t>(lodData.meshlets.size());
-                        meshletDrawDesc.materialIndex = cookedMesh.materialIndex;
-
-                        result.meshletData.drawDescriptors.push_back(meshletDrawDesc);
-                        lastValidMeshletDrawDesc = meshletDrawDesc;
-
-                        for (const auto& cookedMeshlet : lodData.meshlets)
-                        {
-                            GpuMeshletDescriptor meshletDesc{};
-                            meshletDesc.vertexIndicesOffset = static_cast<uint32_t>(result.meshletData.vertexIndices.size());
-                            meshletDesc.vertexCount = static_cast<uint8_t>(cookedMeshlet.vertexCount);
-                            meshletDesc.triangleIndicesOffset = static_cast<uint32_t>(result.meshletData.triangleIndices.size());
-                            meshletDesc.triangleCount = static_cast<uint8_t>(cookedMeshlet.triangleCount);
-                            result.meshletData.meshletDescriptors.push_back(meshletDesc);
-
-                            GpuMeshletCollider colliderDesc{};
-                            colliderDesc.center = cookedMeshlet.collider.sphere.center;
-                            colliderDesc.radius = cookedMeshlet.collider.sphere.radius;
-                            colliderDesc.aabbMax = cookedMeshlet.collider.aabb.max;
-                            colliderDesc.aabbMin = cookedMeshlet.collider.aabb.min;
-                            colliderDesc.axis = cookedMeshlet.collider.cone.axis;
-                            colliderDesc.cutoff = cookedMeshlet.collider.cone.cutoff;
-                            colliderDesc.apex = cookedMeshlet.collider.cone.apex;
-
-                            colliderDesc = MeshUtils::TransformCollider(colliderDesc, nodeTransform, nodeTransformIT);
-                            result.meshletData.meshletColliders.push_back(colliderDesc);
-
-                            uint32_t localVtxOffset = cookedMeshlet.vertexOffset;
-                            for (uint32_t i = 0; i < cookedMeshlet.vertexCount; ++i) {
-                                uint32_t globalVertexIdx = lodData.meshletVertexIndices[localVtxOffset + i] + currentMeshVertexOffset;
-                                result.meshletData.vertexIndices.push_back(globalVertexIdx);
-                            }
-
-                            uint32_t localTriOffset = cookedMeshlet.triangleOffset;
-                            for (uint32_t i = 0; i < (cookedMeshlet.triangleCount * 3); ++i) {
-                                result.meshletData.triangleIndices.push_back(lodData.meshletTriangleIndices[localTriOffset + i]);
-                            }
-                        }
-                    }         
                 }
-                else
-                {
-                    result.indexedData.meshDescriptors.push_back(lastValidMeshDesc);
-                    result.meshletData.drawDescriptors.push_back(lastValidMeshletDrawDesc);
-                }
+                result.meshletData.drawDescriptors.push_back(lastValidMeshletDrawDesc);
             }
 
             for (uint32_t i = 0; i < MAX_LODS; ++i) {
                 result.indexedData.lodDescriptors[i].meshCount++;
-                result.indexedData.lodDescriptors[i].indexCount = static_cast<uint32_t>(result.indexedData.indices.size());
+                result.indexedData.lodDescriptors[i].indexCount = static_cast<uint32_t>(drawnIndexCount);
             }
 
-            validMeshCounter++;
+            result.meshNodeIndices.push_back(globalNodeOffset + instanceDesc.nodeIndex);
         }
 
-        result.globalVertexCount = static_cast<uint32_t>(result.vertexData.vertexPositions.size());
-        result.globalIndexCount = static_cast<uint32_t>(result.indexedData.indices.size());
-        result.globalAverageLodIndexCount = result.globalIndexCount / MAX_LODS;
-        result.globalMeshCount = static_cast<uint32_t>(result.indexedData.meshDescriptors.size() / 4);
+        auto saturate = [](uint64_t v) { return static_cast<uint32_t>(std::min<uint64_t>(v, UINT32_MAX)); };
+        result.globalVertexCount = saturate(drawnVertexCount);
+        result.globalIndexCount = saturate(drawnIndexCount);
+        result.globalAverageLodIndexCount = saturate(drawnIndexCount / MAX_LODS);
+        result.globalMeshCount = static_cast<uint32_t>(result.indexedData.meshDescriptors.size() / MAX_LODS);
         result.meshNodeDescriptors = cookedModel.meshNodeDescriptors;
 
         return result;

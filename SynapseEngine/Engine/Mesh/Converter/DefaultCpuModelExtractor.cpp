@@ -27,6 +27,7 @@ namespace Syn
         outCpuData.globalMeshCount = gpuData.globalMeshCount;
         outCpuData.globalAverageLodIndexCount = gpuData.globalAverageLodIndexCount;
         outCpuData.globalLod0IndexCount = gpuData.globalLod0IndexCount;
+		outCpuData.meshNodeIndices = std::move(gpuData.meshNodeIndices);
 
         size_t totalLodCount = gpuData.indexedData.meshDescriptors.size();
 
