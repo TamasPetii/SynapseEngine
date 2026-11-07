@@ -237,8 +237,11 @@ namespace Syn {
             const auto& drawCommands = cpuData.baseDrawCommands;
             uint32_t meshCount = cpuData.globalMeshCount;
 
+            const auto& meshNodeIndices = cpuData.meshNodeIndices;
+
             for (uint32_t meshIdx = 0; meshIdx < meshCount; ++meshIdx) {
                 pc->meshIndex = meshIdx;
+                pc->nodeIndex = (meshIdx < meshNodeIndices.size()) ? meshNodeIndices[meshIdx] : 0;
                 pc.Push(context.cmd, _shaderProgram->GetLayout());
 
                 uint32_t lod0CommandIndex = meshIdx * 4;

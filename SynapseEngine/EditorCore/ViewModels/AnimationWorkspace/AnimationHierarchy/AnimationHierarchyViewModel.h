@@ -37,7 +37,7 @@ namespace Syn {
     private:
         void RebuildAnimationList();
         void RebuildFlatList();
-        bool TraverseAndFlatten(uint32_t animationId, int32_t descriptorIndex, uint16_t currentTransformIndex, int depth, const CpuModelData& cpuData, const std::unordered_map<uint16_t, std::vector<uint32_t>>& childMap, const std::string& nodeName, const CpuAnimationData& animData);
+        bool TraverseAndFlatten(uint32_t animationId, int32_t descriptorIndex, uint32_t currentTransformIndex, int depth, const CpuModelData& cpuData, const std::unordered_map<uint32_t, std::vector<uint32_t>>& childMap, const std::string& nodeName, const CpuAnimationData& animData);
         uint64_t GetNodeKey(uint32_t animationId, int32_t descriptorIndex) const;
     private:
         IAnimationApi* _animationApi = nullptr;

@@ -16,7 +16,7 @@
 
 #pragma once
 #include "Engine/SynApi.h"
-#include "IMeshLoader.h"
+#include "../IMeshLoader.h"
 #include <filesystem>
 #include <vector>
 #include <optional>

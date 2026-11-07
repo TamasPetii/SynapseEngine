@@ -32,7 +32,7 @@ namespace Syn {
         std::pair<uint32_t, int32_t> GetSelected() const override;
 
         const CpuModelData* GetModelCpuData(uint32_t modelId) const override;
-        std::string GetNodeName(uint32_t modelId, uint16_t nodeIndex) const override;
+        std::string GetNodeName(uint32_t modelId, uint32_t nodeIndex) const override;
 
         void ApplyModelToPreviewObject(uint32_t modelId) override;
     private:

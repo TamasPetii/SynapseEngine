@@ -75,8 +75,8 @@ void main() {
     CameraComponent camera = GET_CAMERA(ctx.cameraBufferAddr, cameraDenseIndex);
 
     // 6. Evaluate Static Hierarchy (Default pose)
-    uint nodeIndex = UNPACK_UINT16_X(v.packedIndex);
-    uint meshIndex = UNPACK_UINT16_Y(v.packedIndex);
+    uint nodeIndex = desc.nodeIndex;
+    uint meshIndex = desc.meshIndex;
     GpuNodeTransform staticNodeTransform = GET_NODE_TRANSFORM(addrs.nodeTransforms, nodeIndex);
     mat4 finalModelMat = staticNodeTransform.globalTransform;
 

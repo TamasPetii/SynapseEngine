@@ -133,11 +133,11 @@ namespace Syn {
 
     void ModelHierarchyViewModel::RebuildFlatList() {
         _state.flatNodes.clear();
-        if (!_modelApi || _state.selectedModelId == 0xFFFFFFFF) return;
+        if (!_modelApi || _state.selectedModelId == UINT32_MAX) return;
 
         if (const CpuModelData* cpuData = _modelApi->GetModelCpuData(_state.selectedModelId)) {
 
-            std::unordered_map<uint16_t, std::vector<uint32_t>> childMap;
+            std::unordered_map<uint32_t, std::vector<uint32_t>> childMap;
             for (uint32_t i = 0; i < cpuData->meshNodeDescriptors.size(); ++i) {
                 childMap[cpuData->meshNodeDescriptors[i].parentNodeIndex].push_back(i);
             }
@@ -151,11 +151,11 @@ namespace Syn {
                 }
             }
 
-            TraverseAndFlatten(_state.selectedModelId, -1, 0xFFFF, 0, *cpuData, childMap, modelName);
+            TraverseAndFlatten(_state.selectedModelId, -1, UINT32_MAX, 0, *cpuData, childMap, modelName);
         }
     }
 
-    bool ModelHierarchyViewModel::TraverseAndFlatten(uint32_t modelId, int32_t descriptorIndex, uint16_t currentTransformIndex, int depth, const CpuModelData& cpuData, const std::unordered_map<uint16_t, std::vector<uint32_t>>& childMap, const std::string& nodeName) {
+    bool ModelHierarchyViewModel::TraverseAndFlatten(uint32_t modelId, int32_t descriptorIndex, uint32_t currentTransformIndex, int depth, const CpuModelData& cpuData, const std::unordered_map<uint32_t, std::vector<uint32_t>>& childMap, const std::string& nodeName) {
 
         bool matchesSearch = _state.searchQuery.empty() ||
             std::search(nodeName.begin(), nodeName.end(), _state.searchQuery.begin(), _state.searchQuery.end(),
@@ -183,8 +183,8 @@ namespace Syn {
         }
         else {
             const auto& desc = cpuData.meshNodeDescriptors[descriptorIndex];
-            node.icon = (desc.meshIndex != 0xFFFF) ? SYN_ICON_DRAW_POLYGON : SYN_ICON_PROJECT_DIAGRAM;
-            node.isMeshNode = (desc.meshIndex != 0xFFFF);
+            node.icon = (desc.meshIndex != UINT32_MAX) ? SYN_ICON_DRAW_POLYGON : SYN_ICON_PROJECT_DIAGRAM;
+            node.isMeshNode = (desc.meshIndex != UINT32_MAX);
             node.triangleCount = desc.indexCount / 3;
         }
 

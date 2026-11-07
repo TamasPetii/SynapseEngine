@@ -75,6 +75,9 @@ namespace Syn
                 BlitVector<uint32_t> matInds{ m.meshMaterialIndices };
                 ar.Property("meshMaterialIndices", matInds);
 
+                BlitVector<uint32_t> meshNodeInds{ m.meshNodeIndices };
+                ar.Property("meshNodeIndices", meshNodeInds);
+
                 BlitVector<uint32_t> mvInds{ m.meshletVertexIndices };
                 ar.Property("meshletVertexIndices", mvInds);
 
@@ -120,6 +123,7 @@ namespace Syn
                 ar.Property("lodDescriptors", m.lodDescriptors);
                 ar.Property("baseDrawCommands", m.baseDrawCommands);
                 ar.Property("meshMaterialIndices", m.meshMaterialIndices);
+                ar.Property("meshNodeIndices", m.meshNodeIndices);
 
                 ar.Property("meshletVertexIndices", m.meshletVertexIndices);
                 ar.Property("meshletTriangleIndices", m.meshletTriangleIndices);

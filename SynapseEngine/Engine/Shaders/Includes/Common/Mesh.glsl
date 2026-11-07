@@ -21,7 +21,7 @@
 
 struct GpuVertexPosition {
     vec3 position;
-    uint packedIndex;
+    uint padding;
 };
 
 struct GpuVertexAttributes {
@@ -86,7 +86,7 @@ struct MeshDrawDescriptor {
     uint maxInstances;
     uint indirectIndex;
     uint isMeshletPipeline;
-    uint padding;
+    uint nodeIndex;
 };
 
 struct GpuMeshletDrawDescriptor {

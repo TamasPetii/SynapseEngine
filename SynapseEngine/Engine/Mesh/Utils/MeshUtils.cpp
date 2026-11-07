@@ -109,7 +109,7 @@ namespace Syn
         for (size_t i = 0; i < model.nodeTransforms.size(); ++i)
         {
             std::string attachedMeshes = "";
-            uint16_t parentIndex = UINT16_MAX;
+            uint32_t parentIndex = UINT32_MAX;
 
             for (const auto& desc : model.meshNodeDescriptors)
             {
@@ -120,7 +120,7 @@ namespace Syn
                 }
             }
 
-            std::string parentStr = (parentIndex == UINT16_MAX) ? "ROOT" : std::to_string(parentIndex);
+            std::string parentStr = (parentIndex == UINT32_MAX) ? "ROOT" : std::to_string(parentIndex);
 
             if (attachedMeshes.empty()) {
                 ss << std::format("  [Node {}] Parent: {} | Attached Meshes: NONE (Transform only)\n", i, parentStr);

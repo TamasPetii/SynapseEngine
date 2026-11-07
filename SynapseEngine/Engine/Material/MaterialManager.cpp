@@ -146,7 +146,13 @@ namespace Syn {
                     mat.roughnessTexture == textureId ||
                     mat.metallicRoughnessTexture == textureId ||
                     mat.emissiveTexture == textureId ||
-                    mat.ambientOcclusionTexture == textureId)
+                    mat.ambientOcclusionTexture == textureId ||
+                    mat.opacityTexture == textureId ||
+                    mat.clearcoatTexture == textureId ||
+                    mat.clearcoatRoughnessTexture == textureId ||
+                    mat.clearcoatNormalTexture == textureId ||
+                    mat.specularTexture == textureId ||
+                    mat.specularColorTexture == textureId)
                 {
                     result.push_back(i);
                 }
@@ -154,6 +160,7 @@ namespace Syn {
         }
         return result;
     }
+
 
     void MaterialManager::NotifyImageReady(uint32_t imageId) {
         std::lock_guard lock(_pendingImageMutex);

@@ -251,7 +251,7 @@ namespace Syn
 
                             // Map joint index to flat node index
                             for (int k = 0; k < 4; ++k) {
-                                uint32_t jointIndex = (jType == TINYGLTF_COMPONENT_TYPE_UNSIGNED_BYTE) ? jBase[k] : reinterpret_cast<const uint16_t*>(jBase)[k];
+                                uint32_t jointIndex = (jType == TINYGLTF_COMPONENT_TYPE_UNSIGNED_BYTE) ? jBase[k] : reinterpret_cast<const uint32_t*>(jBase)[k];
                                 vSkin.boneIndices[k] = gltfToFlatNode[skin.joints[jointIndex]];
                             }
 

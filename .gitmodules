@@ -22,3 +22,6 @@
 [submodule "External/ImGuizmo"]
 	path = External/ImGuizmo
 	url = https://github.com/CedricGuillemet/ImGuizmo.git
+[submodule "External/LightUSD"]
+	path = External/LightUSD
+	url = https://github.com/lighttransport/LightUSD.git

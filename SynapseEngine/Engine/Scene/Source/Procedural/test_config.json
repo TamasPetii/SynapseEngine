@@ -1,10 +1,14 @@
 {
   "environment": {
-    "spawn_sponza": true,
+    "spawn_sponza": false,
     "spawn_floor": false,
     "spawn_monkey": false,
     "use_nvidia_bistro": false,
-    "path_nvidia_bistro": "C:\\Users\\User\\Desktop\\Models\\Bistro"
+    "path_nvidia_bistro": "C:\\Users\\User\\Desktop\\Models\\Bistro",
+    "spawn_usd_city": true,
+    "path_usd_city": "C:\\Users\\User\\Desktop\\Models\\CityTowerDemoPack\\Demos\\AEC\\TowerDemo\\CityTowerDemopack\\World_CityTowerDemopack.usd",
+    "use_Tree": false,
+    "path_Tree": "C:\\Users\\User\\Desktop\\Models\\Tree\\Tree.obj"
   },
   "materials": {
     "use_unique_materials": false,
@@ -15,14 +19,17 @@
     "static_geometry": 0,
     "physics_boxes": 0,
     "physics_spheres": 0,
-    "physics_capsules": 0
+    "physics_capsules": 0,
+    "tree_geometry": 0,
+    "custom_shape_name": "Cube",
+    "custom_shape_count": 0
   },
   "lights": {
     "directional_count": 1,
     "directional_shadow_count": 0,
-    "point_count": 1024,
-    "point_shadow_count": 1,
-    "spot_count": 1024,
-    "spot_shadow_count": 1
+    "point_count": 1,
+    "point_shadow_count": 0,
+    "spot_count": 1,
+    "spot_shadow_count": 0
   }
 }

@@ -66,7 +66,7 @@ namespace Syn {
         return nullptr;
     }
 
-    std::string ModelApiImpl::GetNodeName(uint32_t modelId, uint16_t nodeIndex) const {
+    std::string ModelApiImpl::GetNodeName(uint32_t modelId, uint32_t nodeIndex) const {
         if (!_modelManager || modelId == INVALID_MODEL_ID) 
             return "Node_" + std::to_string(nodeIndex);
 

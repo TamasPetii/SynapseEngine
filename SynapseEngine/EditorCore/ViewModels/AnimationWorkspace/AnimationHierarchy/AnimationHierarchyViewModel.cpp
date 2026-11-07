@@ -134,7 +134,7 @@ namespace Syn
 
     void AnimationHierarchyViewModel::RebuildFlatList() {
         _state.flatNodes.clear();
-        if (!_animationApi || !_modelApi || _state.selectedAnimationId == 0xFFFFFFFF) return;
+        if (!_animationApi || !_modelApi || _state.selectedAnimationId == UINT32_MAX) return;
 
         const CpuAnimationData* animData = _animationApi->GetAnimationCpuData(_state.selectedAnimationId);
         if (!animData) return;
@@ -143,7 +143,7 @@ namespace Syn
         const CpuModelData* cpuData = _modelApi->GetModelCpuData(baseModelId);
         if (!cpuData) return;
 
-        std::unordered_map<uint16_t, std::vector<uint32_t>> childMap;
+        std::unordered_map<uint32_t, std::vector<uint32_t>> childMap;
         for (uint32_t i = 0; i < cpuData->meshNodeDescriptors.size(); ++i) {
             childMap[cpuData->meshNodeDescriptors[i].parentNodeIndex].push_back(i);
         }
@@ -157,10 +157,10 @@ namespace Syn
             }
         }
 
-        TraverseAndFlatten(_state.selectedAnimationId, -1, 0xFFFF, 0, *cpuData, childMap, nodeName, *animData);
+        TraverseAndFlatten(_state.selectedAnimationId, -1, UINT32_MAX, 0, *cpuData, childMap, nodeName, *animData);
     }
 
-    bool AnimationHierarchyViewModel::TraverseAndFlatten(uint32_t animationId, int32_t descriptorIndex, uint16_t currentTransformIndex, int depth, const CpuModelData& cpuData, const std::unordered_map<uint16_t, std::vector<uint32_t>>& childMap, const std::string& nodeName, const CpuAnimationData& animData) {
+    bool AnimationHierarchyViewModel::TraverseAndFlatten(uint32_t animationId, int32_t descriptorIndex, uint32_t currentTransformIndex, int depth, const CpuModelData& cpuData, const std::unordered_map<uint32_t, std::vector<uint32_t>>& childMap, const std::string& nodeName, const CpuAnimationData& animData) {
 
         bool matchesSearch = _state.searchQuery.empty() ||
             std::search(nodeName.begin(), nodeName.end(), _state.searchQuery.begin(), _state.searchQuery.end(),

@@ -301,6 +301,9 @@ namespace Syn
             allocationInfo.meshAllocationOffset = drawData->Models.activeDescriptorCount;
             allocationInfo.meshAllocationCount = static_cast<uint32_t>(blueprints.size());
 
+            const auto& meshNodeIndices = model->cpuData.meshNodeIndices;
+            assert(meshNodeIndices.size() == model->cpuData.globalMeshCount);
+
             for (size_t i = 0; i < blueprints.size(); ++i)
             {
                 uint32_t meshIndex = static_cast<uint32_t>(i / 4);
@@ -331,6 +334,7 @@ namespace Syn
                         MeshDrawDescriptor desc{};
                         desc.modelIndex = modelId;
                         desc.meshIndex = meshIndex;
+                        desc.nodeIndex = (meshIndex < meshNodeIndices.size()) ? meshNodeIndices[meshIndex] : 0;
                         desc.lodIndex = static_cast<uint32_t>(i % 4);
                         desc.instanceOffset = globalInstanceOffset;
                         desc.maxInstances = allocatedForThisType;

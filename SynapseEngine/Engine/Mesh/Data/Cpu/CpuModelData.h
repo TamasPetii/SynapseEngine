@@ -40,6 +40,7 @@ namespace Syn
         std::vector<MeshInstanceDescriptor> meshNodeDescriptors;
 
         std::vector<MeshDrawBlueprint> baseDrawCommands;
+        std::vector<uint32_t> meshNodeIndices;
         std::vector<uint32_t> meshMaterialIndices;
 
         std::vector<glm::vec3> vertices;
