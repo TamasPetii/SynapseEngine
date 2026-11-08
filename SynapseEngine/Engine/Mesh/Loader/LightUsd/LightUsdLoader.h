@@ -21,6 +21,7 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace Syn
@@ -33,6 +34,7 @@ namespace Syn
         bool enableSuffixFallback = true;
         bool shareParsedLayers = true;
         bool alwaysLogCompositionReport = false;
+        // Per-layer file size and USDC decode budget; LightUSD's default 512 MB is too small for production layers.
         size_t maxLayerMemoryMB = 16384;
 
         bool expandPointInstancers = true;
@@ -40,6 +42,9 @@ namespace Syn
 
         bool flipTexcoordV = true;
     };
+
+    // LightUSD reports one line per prim; identical messages are grouped and logged with a count.
+    void LogLightUsdWarnings(std::string_view prefix, const std::string& text);
 
     class SYN_API LightUsdLoader : public IMeshLoader
     {

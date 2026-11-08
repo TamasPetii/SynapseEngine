@@ -93,7 +93,6 @@ namespace Syn
             m_sceneToRaw[i] = Push(ConvertMaterial(src, i), false);
         }
 
-        // Typical for NVIDIA assets: MDL-only materials (OmniPBR) that Tydra cannot read.
         if (withoutShader > 0) {
             Warning("LightUSD: {} of {} materials have no UsdPreviewSurface/OpenPBR shader (MDL-only?), defaults used.",
                 withoutShader, m_scene.materials.size());
@@ -151,7 +150,6 @@ namespace Syn
 
     uint32_t TydraMaterialConverter::Push(MaterialInfo&& mat, bool isFallback)
     {
-        // The engine identifies materials by name, so it is bound to the file and kept unique.
         const std::string baseName = m_namePrefix + mat.name;
         std::string uniqueName = baseName;
         uint32_t& counter = m_nameCounters[baseName];
@@ -169,7 +167,7 @@ namespace Syn
     MaterialInfo TydraMaterialConverter::ConvertMaterial(const lightusd::tydra::RenderMaterial& src, size_t sceneIndex) const
     {
         MaterialInfo mat{};
-        // The prim path is unique within the stage; short names ("material", "OmniPBR") are not.
+
         mat.name = !src.abs_path.empty() ? src.abs_path
             : (!src.name.empty() ? src.name : ("USD_Material_" + std::to_string(sceneIndex)));
 
@@ -189,8 +187,6 @@ namespace Syn
         return mat;
     }
 
-    // In USD a connected texture replaces the constant, while the engine multiplies them (glTF style),
-    // so a textured input gets a neutral factor.
     void TydraMaterialConverter::ConvertOpenPBR(const lightusd::tydra::OpenPBRSurfaceShader& s, MaterialInfo& mat) const
     {
         const bool baseColor = FillTexture(s.base_color.texture_id, mat.albedo);
@@ -261,7 +257,6 @@ namespace Syn
         const auto& image = m_scene.images[static_cast<size_t>(texture.texture_image_id)];
         out.path = image.asset_identifier;
 
-        // Only USDZ textures carry bytes (still encoded); everything else is loaded by path.
         if (IsValidIndex(image.buffer_id, m_scene.buffers)) {
             const auto& buffer = m_scene.buffers[static_cast<size_t>(image.buffer_id)];
             out.embeddedData.assign(buffer.data.begin(), buffer.data.end());

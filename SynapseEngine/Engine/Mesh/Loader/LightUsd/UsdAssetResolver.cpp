@@ -125,8 +125,6 @@ namespace Syn
         return TryBase(m_sceneRoot, asset, outResolved) || ResolveFromSceneIndex(asset, outResolved);
     }
 
-    // Fallback for arcs whose authoring directory LightUSD loses (e.g. payloads inside variants):
-    // accept a file under the scene root whose path ends with the authored path, if it is unique.
     bool UsdAssetResolver::ResolveFromSceneIndex(const fs::path& asset, std::string& outResolved)
     {
         fs::path tail;

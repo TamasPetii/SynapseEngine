@@ -81,7 +81,6 @@ namespace Syn
             return uvs ? uvs->data : empty;
         }
 
-        // Everything BuildRawMesh reads, except the materials (compared separately).
         uint64_t HashGeometry(const TydraMesh& mesh, const std::vector<uint32_t>& faceMaterials)
         {
             uint64_t h = 0xcbf29ce484222325ULL ^ (mesh.is_rightHanded ? 1u : 2u) ^ (mesh.doubleSided ? 4u : 8u);
@@ -133,7 +132,6 @@ namespace Syn
             return true;
         }
 
-        // m_model.meshes is fully sized here and each task writes its own slot.
         tf::Taskflow taskflow;
         taskflow.for_each_index(size_t{ 0 }, m_tasks.size(), size_t{ 1 },
             [this](size_t i) { BuildRawMesh(m_tasks[i], m_model.meshes[m_tasks[i].rawMeshIndex]); },
@@ -242,7 +240,6 @@ namespace Syn
         return true;
     }
 
-    // Tydra flattens instanceable prims into one RenderMesh per instance; identical ones share RawMeshes.
     bool TydraMeshConverter::ReuseIdenticalMesh(size_t meshIndex, uint64_t key, const std::vector<uint32_t>& faceMaterials)
     {
         const auto it = m_geometryCache.find(key);

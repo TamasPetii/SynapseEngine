@@ -28,26 +28,12 @@
 #include <limits>
 #include <sstream>
 #include <utility>
- 
+
 namespace Syn
 {
     namespace
     {
         constexpr size_t MaxReportSamples = 24;
-        constexpr size_t MaxLoggedWarningChars = 4096;
-
-        void LogWarningText(const char* prefix, const std::string& warn)
-        {
-            if (warn.empty()) {
-                return;
-            }
-            if (warn.size() <= MaxLoggedWarningChars) {
-                Warning("{}{}", prefix, warn);
-            }
-            else {
-                Warning("{}{} ... ({} more characters)", prefix, warn.substr(0, MaxLoggedWarningChars), warn.size() - MaxLoggedWarningChars);
-            }
-        }
 
         lightusd::USDLoadOptions MakeLoadOptions(const UsdImportConfig& config)
         {
@@ -129,7 +115,7 @@ namespace Syn
             Error("LightUSD: failed to load USDZ '{}': {}", m_path.string(), err);
             return false;
         }
-        LogWarningText("LightUSD: ", warn);
+        LogLightUsdWarnings("LightUSD: ", warn);
         return true;
     }
 
@@ -161,7 +147,7 @@ namespace Syn
         m_report.indexResolved = assetResolver.GetIndexHits();
         m_report.ambiguous = assetResolver.GetAmbiguousHits();
         CollectMissingAssets(warn);
-        LogWarningText("LightUSD composition: ", warn);
+        LogLightUsdWarnings("LightUSD composition: ", warn);
         AnalyzeLayer(layer);
 
         if (!composed) {
@@ -175,7 +161,7 @@ namespace Syn
             Error("LightUSD: LayerToStage failed for '{}': {}", m_path.string(), err);
             return false;
         }
-        LogWarningText("LightUSD LayerToStage: ", stageWarn);
+        LogLightUsdWarnings("LightUSD LayerToStage: ", stageWarn);
         return true;
     }
 

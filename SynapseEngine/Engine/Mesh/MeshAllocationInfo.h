@@ -26,7 +26,9 @@ namespace Syn
     struct alignas(16) SYN_API MeshAllocationInfo
     {
         uint32_t descriptorIndex;
-        uint32_t padding[3];
+        uint32_t nodeIndex;
+        uint32_t colliderIndex;
+        uint32_t padding;
 
         uint32_t indirectIndices[PipelineRenderType::PipelineRenderTypeCount][MaterialRenderType::MaterialRenderTypeCount];
         uint32_t instanceOffsets[PipelineRenderType::PipelineRenderTypeCount][MaterialRenderType::MaterialRenderTypeCount];

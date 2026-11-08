@@ -37,6 +37,9 @@ layout(set = 2, binding = 0) uniform sampler2D depthPyramid;
 taskPayloadSharedEXT TaskPayload payload;
 shared uint survivingMeshletCount;
 
+shared mat4 sMeshletToWorld;
+shared mat4 sMeshletToWorldIT;
+
 #include "../../../Includes/PushConstants/TraditionalMeshletPassPC.glsl"
 
 layout(push_constant) uniform PushConstants {
@@ -60,8 +63,11 @@ void main() {
     uint mainCameraDenseIndex = GET_SPARSE_INDEX(ctx.cameraSparseMapBufferAddr, ctx.mainCameraEntity);
     uint activeCameraDenseIndex = GET_SPARSE_INDEX(ctx.cameraSparseMapBufferAddr, ctx.activeCameraEntity);
     uint modelDenseIndex = GET_SPARSE_INDEX(ctx.modelSparseMapBufferAddr, entityId);
+    bool isValidInstance = transformDenseIndex != INVALID_INDEX && mainCameraDenseIndex != INVALID_INDEX && modelDenseIndex != INVALID_INDEX;
 
-    // 1. Initialize shared memory and payload
+    GpuModelAddresses addrs = GET_MODEL_ADDRESSES(ctx.modelAddressBufferAddr, desc.modelIndex);
+
+    // 1. Initialize shared memory and payload, resolve the mesh-to-world matrices once per workgroup
     if (threadIdx == 0) {
         survivingMeshletCount = 0;
         payload.drawId = gl_DrawID;
@@ -69,31 +75,40 @@ void main() {
         payload.transformDenseIdx = transformDenseIndex;
         payload.activeCameraDenseIdx = activeCameraDenseIndex;
         payload.modelDenseIndex = modelDenseIndex;
+
+        if (isValidInstance) 
+        {
+            TransformComponent transform = GET_TRANSFORM(ctx.transformBufferAddr, transformDenseIndex);
+            GpuNodeTransform node = GET_NODE_TRANSFORM(addrs.nodeTransforms, desc.nodeIndex);
+            sMeshletToWorld = transform.transform * node.globalTransform;
+            sMeshletToWorldIT = transform.transformIT * node.globalTransformIT;
+        }
     }
 
     barrier();
 
-    // 3. Resolve Camera and Transform
-    TransformComponent transform = GET_TRANSFORM(ctx.transformBufferAddr, transformDenseIndex);
+    // 3. Resolve Camera
     CameraComponent camera = GET_CAMERA(ctx.cameraBufferAddr, mainCameraDenseIndex);
-    GpuModelAddresses addrs = GET_MODEL_ADDRESSES(ctx.modelAddressBufferAddr, desc.modelIndex);
 
     // 4. Resolve Meshlet range for this group
     uint flatLodIndex = (desc.meshIndex * 4) + desc.lodIndex; 
     GpuMeshletDrawDescriptor submeshData = GET_MESHLET_DRAW_DESC(addrs.meshletDrawDescriptors, flatLodIndex);
 
     uint currentMeshletIdx = meshletGroupOffset + threadIdx;
-    bool isVisible = (currentMeshletIdx < submeshData.meshletCount);
+    bool isVisible = isValidInstance && (currentMeshletIdx < submeshData.meshletCount);
 
-    if (transformDenseIndex == INVALID_INDEX || mainCameraDenseIndex == INVALID_INDEX || modelDenseIndex == INVALID_INDEX) {
-        isVisible = false;
-    }
-
-    if (isVisible) {
+    if (isVisible) 
+    {
         uint globalMeshletIdx = submeshData.meshletOffset + currentMeshletIdx;
+
+        // 5. Local collider -> world
         GpuMeshletCollider localCollider = GET_MESHLET_COLLIDER(addrs.meshletColliders, globalMeshletIdx);
 
-        // 5. Evaluate Animation frame collider if applicable
+        // TODO(animation): rewrite for the shared meshlet layout. Frame colliders must be indexed by the shared
+        // meshlet index, and skinned colliders are already in model space, so the node transform must be skipped
+        // (sMeshletToWorld = transform.transform only).
+
+        /*
         if (ctx.animationSparseMapBufferAddr != 0) {
             uint animIdx = GET_SPARSE_INDEX(ctx.animationSparseMapBufferAddr, entityId);
             if (animIdx != INVALID_INDEX) {
@@ -105,12 +120,12 @@ void main() {
                         uint frameOffset = animComp.frameIndex * animAddrs.descriptor.globalMeshletCount;
                         localCollider = GET_MESHLET_COLLIDER(animAddrs.frameMeshletColliders, frameOffset + globalMeshletIdx);
                     }
-
                 }
             }
         }
+        */
 
-        GpuMeshletCollider worldCollider = TransformCollider(localCollider, transform.transform, transform.transformIT);
+        GpuMeshletCollider worldCollider = TransformCollider(localCollider, sMeshletToWorld, sMeshletToWorldIT);
 
         // 7. Backface Cone Culling
         if ((pc.disableConeCulling == 0 && ctx.enableMeshletConeCulling == 1)) {

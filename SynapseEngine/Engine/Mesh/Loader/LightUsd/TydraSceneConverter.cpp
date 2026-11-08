@@ -65,9 +65,11 @@ namespace Syn
         scene.merge_meshes = false;
         scene.flatten_optimized_render_tree = false;
         scene.num_threads = 0;
+        // Tydra only resolves texture paths; the ImageManager loads and decodes them asynchronously.
         scene.load_texture_assets = false;
         scene.expand_point_instancers = m_config.expandPointInstancers;
         scene.enable_value_clips = false;
+        // Flattened instances get one copy of the material each; merge the identical ones.
         scene.dedup_materials_by_texture_identity = true;
 
         auto& mesh = env.mesh_config;
@@ -91,6 +93,7 @@ namespace Syn
         material.allow_missing_asset = true;
         material.strict_material_check = false;
 
+        // Both are referenced by env.asset_resolver until ConvertToRenderScene returns.
         lightusd::USDZAsset usdzAsset{};
         UsdAssetResolver assetResolver(path.parent_path());
 
@@ -115,9 +118,7 @@ namespace Syn
 
         lightusd::tydra::RenderSceneConverter converter;
         const bool ok = converter.ConvertToRenderScene(env, &outScene);
-        if (!converter.GetWarning().empty()) {
-            Warning("LightUSD Tydra: {}", converter.GetWarning());
-        }
+        LogLightUsdWarnings("LightUSD Tydra: ", converter.GetWarning());
         if (!ok) {
             Error("LightUSD: Tydra conversion failed for '{}': {}", pathStr, converter.GetError());
             return false;

@@ -66,11 +66,11 @@ namespace Syn
         pipeline->AddPass(std::make_unique<MainCameraGeometryCullingPipeline>());
 
         // Shadows (Static & Dynamic)
-        pipeline->AddPass(std::make_unique<DirectionLightCpuShadowPipeline>());
-        pipeline->AddPass(std::make_unique<DirectionLightStaticShadowPipeline>());
-        pipeline->AddPass(std::make_unique<DirectionLightDynamicShadowPipeline>());
-        pipeline->AddPass(std::make_unique<SpotLightShadowPipeline>());
-        pipeline->AddPass(std::make_unique<PointLightShadowPipeline>());
+        //pipeline->AddPass(std::make_unique<DirectionLightCpuShadowPipeline>());
+        //pipeline->AddPass(std::make_unique<DirectionLightStaticShadowPipeline>());
+        //pipeline->AddPass(std::make_unique<DirectionLightDynamicShadowPipeline>());
+        //pipeline->AddPass(std::make_unique<SpotLightShadowPipeline>());
+        //pipeline->AddPass(std::make_unique<PointLightShadowPipeline>());
         pipeline->AddPass(std::make_unique<ShadowFinalTransitionPass>());
 
         // Opaque Depth Prepasses
