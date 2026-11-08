@@ -35,6 +35,8 @@ layout(local_size_x = 32, local_size_y = 1, local_size_z = 1) in;
 taskPayloadSharedEXT ShadowTaskPayload payload;
 
 shared uint survivingMeshletCount;
+shared mat4 sMeshletToWorld;
+shared mat4 sMeshletToWorldIT;
 
 #include "../../../Includes/PushConstants/DirectionLightShadowTraditionalMeshletPassPC.glsl"
 layout(push_constant) uniform PushConstants {
@@ -67,7 +69,29 @@ void main() {
     uint lightDenseIdx = GET_SPARSE_INDEX(ctx.directionLightSparseMapBufferAddr, lightEntity);
     uint modelDenseIndex = GET_SPARSE_INDEX(ctx.modelSparseMapBufferAddr, entityId);
 
-    // 2. Initialize payload and shared memory
+    bool isValidInstance = transformDenseIndex != INVALID_INDEX && lightShadowDenseIdx != INVALID_INDEX && lightDenseIdx != INVALID_INDEX && modelDenseIndex != INVALID_INDEX;
+
+    GpuModelAddresses addrs = GET_MODEL_ADDRESSES(ctx.modelAddressBufferAddr, desc.modelIndex);
+
+    bool hasAnimation = false;
+    uint animFrameMeshletOffset = 0;
+    GpuAnimationAddresses animAddrs;
+
+    if (isValidInstance && ctx.animationSparseMapBufferAddr != 0) {
+        uint animIdx = GET_SPARSE_INDEX(ctx.animationSparseMapBufferAddr, entityId);
+        if (animIdx != INVALID_INDEX) {
+            AnimationComponent animComp = GET_ANIM_COMP(ctx.animationBufferAddr, animIdx);
+            if (animComp.animationIndex != INVALID_INDEX) {
+                animAddrs = GET_ANIM_ADDRESSES(ctx.animationAddressBufferAddr, animComp.animationIndex);
+                if (animAddrs.isReady == 1) {
+                    hasAnimation = true;
+                    animFrameMeshletOffset = animComp.frameIndex * animAddrs.descriptor.globalMeshletCount;
+                }
+            }
+        }
+    }
+
+    // 2. Initialize payload and shared memory, resolve the mesh-to-world matrices once per workgroup
     if (threadIdx == 0) {
         survivingMeshletCount = 0;
         payload.drawId = gl_DrawID;
@@ -76,50 +100,52 @@ void main() {
         payload.lightShadowDenseIdx = lightShadowDenseIdx;
         payload.cascadeIdx = cascadeIdx;
         payload.modelDenseIndex = modelDenseIndex;
+
+        if (isValidInstance) {
+            TransformComponent transform = GET_TRANSFORM(ctx.transformBufferAddr, transformDenseIndex);
+
+            // Skinned colliders are already in model space, the node transform is part of the bone matrices.
+            if (hasAnimation) {
+                sMeshletToWorld = transform.transform;
+                sMeshletToWorldIT = transform.transformIT;
+            } else {
+                GpuNodeTransform node = GET_NODE_TRANSFORM(addrs.nodeTransforms, desc.nodeIndex);
+                sMeshletToWorld = transform.transform * node.globalTransform;
+                sMeshletToWorldIT = transform.transformIT * node.globalTransformIT;
+            }
+        }
     }
 
     barrier();
 
     // 3. Resolve transforms, light and meshlet data
-    TransformComponent transform = GET_TRANSFORM(ctx.transformBufferAddr, transformDenseIndex);
     DirectionLightComponent lightComp = GET_DIRECTION_LIGHT(ctx.directionLightDataBufferAddr, lightDenseIdx);
     DirectionLightShadowColliderGPU shadowCollider = GET_DIRECTION_LIGHT_SHADOW_COLLIDER(ctx.directionLightShadowColliderDataBufferAddr, lightShadowDenseIdx);
     CascadeCollider cascade = shadowCollider.cascades[cascadeIdx];
 
-    GpuModelAddresses addrs = GET_MODEL_ADDRESSES(ctx.modelAddressBufferAddr, desc.modelIndex);
     uint flatLodIndex = (desc.meshIndex * 4) + desc.lodIndex;
     GpuMeshletDrawDescriptor submeshData = GET_MESHLET_DRAW_DESC(addrs.meshletDrawDescriptors, flatLodIndex);
 
     uint currentMeshletIdx = meshletGroupOffset + threadIdx;
     bool isVisible = (currentMeshletIdx < submeshData.meshletCount);
 
-    if (transformDenseIndex == INVALID_INDEX || lightShadowDenseIdx == INVALID_INDEX || lightDenseIdx == INVALID_INDEX || modelDenseIndex == INVALID_INDEX) {
+    if (!isValidInstance) {
         isVisible = false;
     }
 
     if (isVisible) {
         uint globalMeshletIdx = submeshData.meshletOffset + currentMeshletIdx;
-        GpuMeshletCollider localCollider = GET_MESHLET_COLLIDER(addrs.meshletColliders, globalMeshletIdx);
 
-        // 4. Handle animation frame collider
-        if (ctx.animationSparseMapBufferAddr != 0) {
-            uint animIdx = GET_SPARSE_INDEX(ctx.animationSparseMapBufferAddr, entityId);
-            if (animIdx != INVALID_INDEX) {
-                AnimationComponent animComp = GET_ANIM_COMP(ctx.animationBufferAddr, animIdx);
-                if (animComp.animationIndex != INVALID_INDEX) {
-                    GpuAnimationAddresses animAddrs = GET_ANIM_ADDRESSES(ctx.animationAddressBufferAddr, animComp.animationIndex);
-
-                    if (animAddrs.isReady == 1) {
-                        uint frameOffset = animComp.frameIndex * animAddrs.descriptor.globalMeshletCount;
-                        localCollider = GET_MESHLET_COLLIDER(animAddrs.frameMeshletColliders, frameOffset + globalMeshletIdx);
-                    }
-
-                }
-            }
+        // 4. Local (static) or model space (skinned, per frame) collider
+        GpuMeshletCollider localCollider;
+        if (hasAnimation) {
+            localCollider = GET_MESHLET_COLLIDER(animAddrs.frameMeshletColliders, animFrameMeshletOffset + globalMeshletIdx);
+        } else {
+            localCollider = GET_MESHLET_COLLIDER(addrs.meshletColliders, globalMeshletIdx);
         }
 
         // 5. Transform collider to world space
-        GpuMeshletCollider worldCollider = TransformCollider(localCollider, transform.transform, transform.transformIT);
+        GpuMeshletCollider worldCollider = TransformCollider(localCollider, sMeshletToWorld, sMeshletToWorldIT);
 
         // 8. Backface Cone Culling for Directional Light
         if (pc.disableConeCulling == 0 && ctx.enableMeshletConeCulling == 1) {

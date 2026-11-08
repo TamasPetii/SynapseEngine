@@ -26,7 +26,7 @@
   },
 
   "sponza": {
-    "enabled": true,
+    "enabled": false,
     "path": "../External/glTF-Sample-Assets/Models/Sponza/glTF/Sponza.gltf",
     "count": 1,
     "scale": 25,
@@ -40,7 +40,7 @@
   "bistro_exterior": {
     "enabled": true,
     "path": "C:\\Users\\User\\Desktop\\Models\\Bistro\\BistroExterior.fbx",
-    "count": 0,
+    "count": 1,
     "scale": 5,
     "first_at_origin": true,
     "spread": 400,
@@ -52,7 +52,7 @@
   "bistro_interior": {
     "enabled": true,
     "path": "C:\\Users\\User\\Desktop\\Models\\Bistro\\BistroInterior.fbx",
-    "count": 0,
+    "count": 1,
     "scale": 5,
     "first_at_origin": true,
     "spread": 400,
@@ -88,7 +88,7 @@
   "dragon": {
     "enabled": true,
     "path": "C:\\Users\\User\\Desktop\\Models\\Dragon\\dragon.obj",
-    "count": 2000,
+    "count": 100,
     "scale": 10,
     "first_at_origin": true,
     "spread": 400,
@@ -110,7 +110,7 @@
   },
 
   "characters": {
-    "enabled": false,
+    "enabled": true,
     "path": "../External/glTF-Sample-Assets/Models/BrainStem/glTF/BrainStem.gltf",
     "count": 100,
     "scale": 5,
@@ -147,7 +147,7 @@
   },
 
   "static_geometry": {
-    "count": 1000000,
+    "count": 100000,
     "spread": 800,
     "min_height": 5,
     "max_height": 805,
