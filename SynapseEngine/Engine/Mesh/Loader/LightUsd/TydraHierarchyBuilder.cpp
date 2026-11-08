@@ -38,7 +38,6 @@ namespace Syn
             return fallback;
         }
 
-        // USD stores row-vector matrices, glm column-vector column-major: the memory layout is identical.
         glm::mat4 ToGlm(const lightusd::value::matrix4d& mat)
         {
             glm::mat4 result(1.0f);
@@ -64,7 +63,6 @@ namespace Syn
             return basis;
         }
 
-        // Tiny threshold on purpose: centimetre scenes scaled by 0.01 have det ~1e-6.
         bool TryInverse(const glm::mat4& mat, glm::mat4& outInverse)
         {
             const float det = glm::determinant(mat);
@@ -141,7 +139,6 @@ namespace Syn
         return true;
     }
 
-    // Instances that Tydra lists without a node in the tree.
     bool TydraHierarchyBuilder::AppendOrphanInstances()
     {
         std::vector<uint32_t> instanceMeshes;
@@ -265,7 +262,6 @@ namespace Syn
         return m_materials.GetOrCreateDisplay(color);
     }
 
-    // RawMesh owns its material, so a per-instance material override needs a geometry copy.
     bool TydraHierarchyBuilder::GetOrCreateMaterialVariant(uint32_t srcMeshIndex, uint32_t materialIndex, uint32_t& outMeshIndex)
     {
         const uint64_t key = (static_cast<uint64_t>(srcMeshIndex) << 32) | materialIndex;

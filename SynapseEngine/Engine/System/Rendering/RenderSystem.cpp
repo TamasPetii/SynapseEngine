@@ -302,7 +302,6 @@ namespace Syn
             allocationInfo.meshAllocationCount = static_cast<uint32_t>(blueprints.size());
 
             const auto& meshNodeIndices = model->cpuData.meshNodeIndices;
-            assert(meshNodeIndices.size() == model->cpuData.globalMeshCount);
 
             for (size_t i = 0; i < blueprints.size(); ++i)
             {
@@ -311,6 +310,8 @@ namespace Syn
 
                 MeshAllocationInfo meshAlloc{};
                 meshAlloc.descriptorIndex = drawData->Models.activeDescriptorCount;
+                meshAlloc.nodeIndex = meshNodeIndices[meshIndex];
+				meshAlloc.colliderIndex = meshIndex;
 
                 for (int p = 0; p < PipelineRenderType::PipelineRenderTypeCount; ++p) {
                     for (int t = 0; t < MaterialRenderType::MaterialRenderTypeCount; ++t) {

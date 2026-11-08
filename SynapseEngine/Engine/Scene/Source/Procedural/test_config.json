@@ -1,35 +1,193 @@
 {
-  "environment": {
-    "spawn_sponza": false,
-    "spawn_floor": false,
-    "spawn_monkey": false,
-    "use_nvidia_bistro": false,
-    "path_nvidia_bistro": "C:\\Users\\User\\Desktop\\Models\\Bistro",
-    "spawn_usd_city": true,
-    "path_usd_city": "C:\\Users\\User\\Desktop\\Models\\CityTowerDemoPack\\Demos\\AEC\\TowerDemo\\CityTowerDemopack\\World_CityTowerDemopack.usd",
-    "use_Tree": false,
-    "path_Tree": "C:\\Users\\User\\Desktop\\Models\\Tree\\Tree.obj"
+  "random": {
+    "use_seed": true,
+    "seed": 42
   },
+
+  "environment": {
+    "environment_map": "Assets/Engine/Environment/MainScene.hdr"
+  },
+
+  "background_audio": {
+    "enabled": true,
+    "path": "Assets/Engine/Audio/creepy.mp3",
+    "volume": 0.1,
+    "loop": true
+  },
+
+  "video_local": {
+    "enabled": false,
+    "source": "Assets/Engine/Video/budapest.mp4"
+  },
+
+  "video_network": {
+    "enabled": false,
+    "source": "https://github.com/TamasPetii/SynapseEngine/releases/download/v1.0.0/network_test_video.mp4"
+  },
+
+  "sponza": {
+    "enabled": true,
+    "path": "../External/glTF-Sample-Assets/Models/Sponza/glTF/Sponza.gltf",
+    "count": 1,
+    "scale": 25,
+    "first_at_origin": true,
+    "spread": 400,
+    "min_height": 0,
+    "max_height": 0,
+    "random_rotation": false
+  },
+
+  "bistro_exterior": {
+    "enabled": true,
+    "path": "C:\\Users\\User\\Desktop\\Models\\Bistro\\BistroExterior.fbx",
+    "count": 0,
+    "scale": 5,
+    "first_at_origin": true,
+    "spread": 400,
+    "min_height": 0,
+    "max_height": 0,
+    "random_rotation": false
+  },
+
+  "bistro_interior": {
+    "enabled": true,
+    "path": "C:\\Users\\User\\Desktop\\Models\\Bistro\\BistroInterior.fbx",
+    "count": 0,
+    "scale": 5,
+    "first_at_origin": true,
+    "spread": 400,
+    "min_height": 0,
+    "max_height": 0,
+    "random_rotation": false
+  },
+
+  "usd_city": {
+    "enabled": false,
+    "path": "C:\\Users\\User\\Desktop\\Models\\CityTowerDemoPack\\Demos\\AEC\\TowerDemo\\CityTowerDemopack\\World_CityTowerDemopack.usd",
+    "count": 1,
+    "scale": 1,
+    "first_at_origin": true,
+    "spread": 400,
+    "min_height": 0,
+    "max_height": 0,
+    "random_rotation": false
+  },
+
+  "damaged_helmet": {
+    "enabled": false,
+    "path": "../External/glTF-Sample-Assets/Models/DamagedHelmet/glTF/DamagedHelmet.gltf",
+    "count": 1,
+    "scale": 5,
+    "first_at_origin": true,
+    "spread": 400,
+    "min_height": 0,
+    "max_height": 100,
+    "random_rotation": false
+  },
+
+  "dragon": {
+    "enabled": true,
+    "path": "C:\\Users\\User\\Desktop\\Models\\Dragon\\dragon.obj",
+    "count": 2000,
+    "scale": 10,
+    "first_at_origin": true,
+    "spread": 400,
+    "min_height": 0,
+    "max_height": 100,
+    "random_rotation": true
+  },
+
+  "tree": {
+    "enabled": false,
+    "path": "C:\\Users\\User\\Desktop\\Models\\Tree\\Tree.obj",
+    "count": 100,
+    "scale": 1.5,
+    "first_at_origin": false,
+    "spread": 400,
+    "min_height": 0,
+    "max_height": 0,
+    "random_rotation": false
+  },
+
+  "characters": {
+    "enabled": false,
+    "path": "../External/glTF-Sample-Assets/Models/BrainStem/glTF/BrainStem.gltf",
+    "count": 100,
+    "scale": 5,
+    "first_at_origin": false,
+    "spread": 400,
+    "min_height": 0,
+    "max_height": 0,
+    "random_rotation": false
+  },
+
+  "custom_shape": {
+    "enabled": false,
+    "shape": "Cube",
+    "count": 0,
+    "scale": 1,
+    "first_at_origin": false,
+    "spread": 800,
+    "min_height": 5,
+    "max_height": 105,
+    "random_rotation": true
+  },
+
+  "floor": {
+    "enabled": false,
+    "position": [ 0, -1, 0 ],
+    "scale": [ 500, 1, 500 ],
+    "color": [ 0.2, 0.2, 0.2, 1 ]
+  },
+
   "materials": {
     "use_unique_materials": false,
-    "shared_material_count": 100
+    "shared_material_count": 100,
+    "random_transparency": true
   },
-  "entities": {
-    "animated_characters": 0,
-    "static_geometry": 0,
-    "physics_boxes": 0,
-    "physics_spheres": 0,
-    "physics_capsules": 0,
-    "tree_geometry": 0,
-    "custom_shape_name": "Cube",
-    "custom_shape_count": 0
+
+  "static_geometry": {
+    "count": 1000000,
+    "spread": 800,
+    "min_height": 5,
+    "max_height": 805,
+    "random_rotation": true,
+    "pipeline": 1,
+    "random_pipeline": false
   },
+
+  "physics": {
+    "boxes": 0,
+    "spheres": 0,
+    "capsules": 0,
+    "spread": 100,
+    "min_height": 5,
+    "max_height": 205
+  },
+
   "lights": {
-    "directional_count": 1,
-    "directional_shadow_count": 0,
-    "point_count": 1,
-    "point_shadow_count": 0,
-    "spot_count": 1,
-    "spot_shadow_count": 0
+    "spread": 400,
+    "min_height": 0,
+    "max_height": 100,
+    "directional": {
+      "count": 1,
+      "shadow_count": 0,
+      "strength": 5,
+      "rotation": [ 92, 320, 215 ]
+    },
+    "point": {
+      "count": 1,
+      "shadow_count": 0,
+      "strength": 5,
+      "min_radius": 5,
+      "max_radius": 55
+    },
+    "spot": {
+      "count": 1,
+      "shadow_count": 0,
+      "strength": 5,
+      "min_range": 25,
+      "max_range": 75
+    }
   }
 }

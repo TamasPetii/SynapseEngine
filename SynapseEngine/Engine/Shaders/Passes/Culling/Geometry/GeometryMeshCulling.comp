@@ -113,18 +113,23 @@ void main() {
     bool enableDepthOcclusion = (ctx.enableMeshOcclusionCulling == 1);
 
     // 6. Collaborative Loop: Process all meshes of the current model
-    for (uint m = localThreadId; m < addrs.meshCount; m += gl_WorkGroupSize.x) {
-    
-        // Resolve local mesh collider (Handle animation frame data if skinned)
-        GpuMeshCollider localMeshCollider = GET_MESH_COLLIDER(addrs.meshColliders, m);
+    for (uint m = localThreadId; m < addrs.meshCount; m += gl_WorkGroupSize.x) 
+    {
+        MeshAllocationInfo baseAlloc = GET_MESH_ALLOC(ctx.globalMeshAllocationBufferAddr, mAlloc.meshAllocationOffset + (m * 4));
+
+        GpuMeshCollider localMeshCollider;
+        mat4 meshToWorld = transform.transform;
 
         if (hasAnimation) {
+            //TODO: ANIMATION 
             uint frameOffset = animFrameIndex * animAddrs.descriptor.globalMeshCount;
             localMeshCollider = GET_MESH_COLLIDER(animAddrs.frameMeshColliders, frameOffset + m);
+        } else {
+            localMeshCollider = GET_MESH_COLLIDER(addrs.meshColliders, baseAlloc.colliderIndex);
+            meshToWorld = transform.transform * GET_NODE_TRANSFORM(addrs.nodeTransforms, baseAlloc.nodeIndex).globalTransform;
         }
 
-        // Transform mesh collider to world space
-        GpuMeshCollider worldCollider = TransformCollider(localMeshCollider, transform.transform);
+        GpuMeshCollider worldCollider = TransformCollider(localMeshCollider, meshToWorld);
 
         // 7. Precise Frustum Test (Optimization: Skip if parent model is already fully inside)
         uint visibility = parentFullyInside ? INTERSECTION_INSIDE : INTERSECTION_INTERSECT;

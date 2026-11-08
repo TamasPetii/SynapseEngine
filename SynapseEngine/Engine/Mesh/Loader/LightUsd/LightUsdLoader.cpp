@@ -25,10 +25,45 @@
 #include <tydra/render-data.hh>
 #include <taskflow/taskflow.hpp>
 
+#include <algorithm>
+#include <cctype>
+
 namespace Syn
 {
     namespace
     {
+        constexpr size_t MaxLoggedWarnings = 3;
+        constexpr size_t MaxWarningLineChars = 300;
+
+        bool IsSourceLocation(std::string_view token)
+        {
+            for (std::string_view ext : { ".cc:", ".cpp:", ".hh:", ".h:" }) {
+                if (token.find(ext) != std::string_view::npos) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // Drops the "<file>.cc:Func():123" tokens LightUSD prefixes every message with.
+        std::string StripSourceLocations(std::string_view line)
+        {
+            std::string out;
+            size_t pos = 0;
+            while (pos < line.size() && out.size() < MaxWarningLineChars) {
+                const size_t end = std::min(line.find(' ', pos), line.size());
+                const std::string_view token = line.substr(pos, end - pos);
+                pos = end + 1;
+                if (token.empty() || IsSourceLocation(token)) {
+                    continue;
+                }
+                if (!out.empty()) out += ' ';
+                out += token;
+            }
+            return out;
+        }
+
+        // "drawn" counts every mesh descriptor: an engine that copies geometry per descriptor stores that much.
         void LogGeometryStats(const RawModel& model)
         {
             constexpr double MiB = 1024.0 * 1024.0;
@@ -50,6 +85,27 @@ namespace Syn
                 uniqueVertices, uniqueIndices / 3, mib(uniqueVertices, uniqueIndices),
                 drawnVertices, drawnIndices / 3, mib(drawnVertices, drawnIndices),
                 uniqueIndices > 0 ? static_cast<double>(drawnIndices) / static_cast<double>(uniqueIndices) : 0.0);
+        }
+    }
+
+    // Tydra writes one line per prim (e.g. a missing `extent` on every mesh): log only the first few and a count.
+    void LogLightUsdWarnings(std::string_view prefix, const std::string& text)
+    {
+        size_t total = 0;
+        size_t pos = 0;
+        while (pos < text.size()) {
+            const size_t end = std::min(text.find('\n', pos), text.size());
+            const std::string_view line(text.data() + pos, end - pos);
+            pos = end + 1;
+            if (line.find_first_not_of(" \t\r") == std::string_view::npos) {
+                continue;
+            }
+            if (total++ < MaxLoggedWarnings) {
+                Warning("{}{}", prefix, StripSourceLocations(line));
+            }
+        }
+        if (total > MaxLoggedWarnings) {
+            Warning("{}... {} more warnings not shown ({} total).", prefix, total - MaxLoggedWarnings, total);
         }
     }
 
