@@ -43,22 +43,12 @@ namespace Syn
     struct SYN_API GpuBatchedAnimation
     {
         GpuAnimationDescriptor descriptor;
-
         GpuMeshCollider globalCollider;
 
-        // Flattened by meshNodeDescriptors!
         std::vector<VertexSkinData> vertexSkinData;
-
-        // [Frame0_Node0... Frame0_NodeN | Frame1_Node0... Frame1_NodeN]
         std::vector<GpuNodeTransform> nodeTransforms;
-
-        // [Frame0, Frame1, Frame2...]
         std::vector<GpuMeshCollider> frameGlobalColliders;
-
-        // [Frame0_Instance0... Frame0_InstanceN | Frame1_Instance0... ]
         std::vector<GpuMeshCollider> frameMeshColliders;
-
-        // [Frame0_Meshlet0... Frame0_MeshletN | Frame1_Meshlet0... ]
         std::vector<GpuMeshletCollider> frameMeshletColliders;
 
         std::vector<BoneTrack> tracks;

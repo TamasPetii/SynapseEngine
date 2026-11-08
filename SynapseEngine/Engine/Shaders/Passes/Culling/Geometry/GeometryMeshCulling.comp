@@ -121,7 +121,6 @@ void main() {
         mat4 meshToWorld = transform.transform;
 
         if (hasAnimation) {
-            //TODO: ANIMATION 
             uint frameOffset = animFrameIndex * animAddrs.descriptor.globalMeshCount;
             localMeshCollider = GET_MESH_COLLIDER(animAddrs.frameMeshColliders, frameOffset + m);
         } else {

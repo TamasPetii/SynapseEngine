@@ -110,19 +110,24 @@ void main() {
         // Resolve Material and Render Type
         uint matIdx = GET_MATERIAL_INDEX(ctx.materialLookupBufferAddr, modelComp.materialOffset + m);
         Material mat = GET_MATERIAL(ctx.materialBufferAddr, matIdx);
-
         uint matType = GetMaterialRenderType(mat);
 
-        // Resolve local mesh collider (Handle animation frame data if skinned)
-        GpuMeshCollider localMeshCollider = GET_MESH_COLLIDER(addrs.meshColliders, m);
+        MeshAllocationInfo baseAlloc = GET_MESH_ALLOC(ctx.globalMeshAllocationBufferAddr, mAlloc.meshAllocationOffset + (m * 4));
 
+        GpuMeshCollider localMeshCollider;
+        mat4 meshToWorld = transform.transform;
+
+        // Skinned colliders are already in model space, the node transform is part of the bone matrices.
         if (hasAnimation) {
             uint frameOffset = animFrameIndex * animAddrs.descriptor.globalMeshCount;
             localMeshCollider = GET_MESH_COLLIDER(animAddrs.frameMeshColliders, frameOffset + m);
+        } else {
+            localMeshCollider = GET_MESH_COLLIDER(addrs.meshColliders, baseAlloc.colliderIndex);
+            meshToWorld = transform.transform * GET_NODE_TRANSFORM(addrs.nodeTransforms, baseAlloc.nodeIndex).globalTransform;
         }
 
         // Transform mesh collider to world space
-        GpuMeshCollider worldCollider = TransformCollider(localMeshCollider, transform.transform);
+        GpuMeshCollider worldCollider = TransformCollider(localMeshCollider, meshToWorld);
 
         // 9. Precise Frustum Culling (Skip if parent model was entirely inside the cascade)
         uint visibility = parentFullyInside ? INTERSECTION_INSIDE : INTERSECTION_INTERSECT;

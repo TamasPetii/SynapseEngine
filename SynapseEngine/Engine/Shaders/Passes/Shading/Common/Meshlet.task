@@ -67,6 +67,24 @@ void main() {
 
     GpuModelAddresses addrs = GET_MODEL_ADDRESSES(ctx.modelAddressBufferAddr, desc.modelIndex);
 
+    bool hasAnimation = false;
+    uint animFrameMeshletOffset = 0;
+    GpuAnimationAddresses animAddrs;
+
+    if (isValidInstance && ctx.animationSparseMapBufferAddr != 0) {
+        uint animIdx = GET_SPARSE_INDEX(ctx.animationSparseMapBufferAddr, entityId);
+        if (animIdx != INVALID_INDEX) {
+            AnimationComponent animComp = GET_ANIM_COMP(ctx.animationBufferAddr, animIdx);
+            if (animComp.animationIndex != INVALID_INDEX) {
+                animAddrs = GET_ANIM_ADDRESSES(ctx.animationAddressBufferAddr, animComp.animationIndex);
+                if (animAddrs.isReady == 1) {
+                    hasAnimation = true;
+                    animFrameMeshletOffset = animComp.frameIndex * animAddrs.descriptor.globalMeshletCount;
+                }
+            }
+        }
+    }
+
     // 1. Initialize shared memory and payload, resolve the mesh-to-world matrices once per workgroup
     if (threadIdx == 0) {
         survivingMeshletCount = 0;
@@ -79,9 +97,15 @@ void main() {
         if (isValidInstance) 
         {
             TransformComponent transform = GET_TRANSFORM(ctx.transformBufferAddr, transformDenseIndex);
-            GpuNodeTransform node = GET_NODE_TRANSFORM(addrs.nodeTransforms, desc.nodeIndex);
-            sMeshletToWorld = transform.transform * node.globalTransform;
-            sMeshletToWorldIT = transform.transformIT * node.globalTransformIT;
+
+            if (hasAnimation) {
+                sMeshletToWorld = transform.transform;
+                sMeshletToWorldIT = transform.transformIT;
+            } else {
+                GpuNodeTransform node = GET_NODE_TRANSFORM(addrs.nodeTransforms, desc.nodeIndex);
+                sMeshletToWorld = transform.transform * node.globalTransform;
+                sMeshletToWorldIT = transform.transformIT * node.globalTransformIT;
+            }
         }
     }
 
@@ -101,29 +125,14 @@ void main() {
     {
         uint globalMeshletIdx = submeshData.meshletOffset + currentMeshletIdx;
 
-        // 5. Local collider -> world
-        GpuMeshletCollider localCollider = GET_MESHLET_COLLIDER(addrs.meshletColliders, globalMeshletIdx);
+        // 5. Local (static) or model space (skinned, per frame) collider -> world
+        GpuMeshletCollider localCollider;
 
-        // TODO(animation): rewrite for the shared meshlet layout. Frame colliders must be indexed by the shared
-        // meshlet index, and skinned colliders are already in model space, so the node transform must be skipped
-        // (sMeshletToWorld = transform.transform only).
-
-        /*
-        if (ctx.animationSparseMapBufferAddr != 0) {
-            uint animIdx = GET_SPARSE_INDEX(ctx.animationSparseMapBufferAddr, entityId);
-            if (animIdx != INVALID_INDEX) {
-                AnimationComponent animComp = GET_ANIM_COMP(ctx.animationBufferAddr, animIdx);
-                if (animComp.animationIndex != INVALID_INDEX) {
-                    GpuAnimationAddresses animAddrs = GET_ANIM_ADDRESSES(ctx.animationAddressBufferAddr, animComp.animationIndex);
-
-                    if (animAddrs.isReady == 1) {
-                        uint frameOffset = animComp.frameIndex * animAddrs.descriptor.globalMeshletCount;
-                        localCollider = GET_MESHLET_COLLIDER(animAddrs.frameMeshletColliders, frameOffset + globalMeshletIdx);
-                    }
-                }
-            }
+        if (hasAnimation) {
+            localCollider = GET_MESHLET_COLLIDER(animAddrs.frameMeshletColliders, animFrameMeshletOffset + globalMeshletIdx);
+        } else {
+            localCollider = GET_MESHLET_COLLIDER(addrs.meshletColliders, globalMeshletIdx);
         }
-        */
 
         GpuMeshletCollider worldCollider = TransformCollider(localCollider, sMeshletToWorld, sMeshletToWorldIT);
 

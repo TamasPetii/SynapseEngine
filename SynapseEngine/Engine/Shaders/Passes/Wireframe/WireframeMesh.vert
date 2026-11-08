@@ -49,6 +49,7 @@ void main() {
     // 2. Fetch Collider
     GpuModelAddresses addrs = GET_MODEL_ADDRESSES(ctx.modelAddressBufferAddr, desc.modelIndex);
     GpuMeshCollider collider = GET_MESH_COLLIDER(addrs.meshColliders, desc.meshIndex);
+    bool hasAnimation = false;
 
     // Evaluate Animation Collider if active
     if (ctx.animationSparseMapBufferAddr != 0) {
@@ -61,6 +62,7 @@ void main() {
                 if (animAddrs.isReady == 1) {
                     uint frameOffset = animComp.frameIndex * animAddrs.descriptor.globalMeshCount;
                     collider = GET_MESH_COLLIDER(animAddrs.frameMeshColliders, frameOffset + desc.meshIndex);
+                    hasAnimation = true;
                 }
             }
         }
@@ -84,10 +86,16 @@ void main() {
     // 5. Apply Transform and Camera
     uint transformDenseIndex = GET_SPARSE_INDEX(ctx.transformSparseMapBufferAddr, entityId);
     TransformComponent transform = GET_TRANSFORM(ctx.transformBufferAddr, transformDenseIndex);
-    
+
+    // Static colliders are in mesh local space, skinned ones are already in model space.
+    mat4 meshToWorld = transform.transform;
+    if (!hasAnimation) {
+        meshToWorld = transform.transform * GET_NODE_TRANSFORM(addrs.nodeTransforms, desc.nodeIndex).globalTransform;
+    }
+
     uint cameraDenseIndex = GET_SPARSE_INDEX(ctx.cameraSparseMapBufferAddr, ctx.activeCameraEntity);
     CameraComponent camera = GET_CAMERA(ctx.cameraBufferAddr, cameraDenseIndex);
 
-    gl_Position = camera.viewProjVulkan * transform.transform * vec4(localPos, 1.0);
+    gl_Position = camera.viewProjVulkan * meshToWorld * vec4(localPos, 1.0);
     outColor = vec4(idToColor(entityId ^ desc.meshIndex ^ desc.lodIndex), 1.0);
 }

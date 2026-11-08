@@ -16,7 +16,9 @@
 
 #include "AnimationColliderProcessor.h"
 #include "Engine/ServiceLocator.h"
+#include <algorithm>
 #include <limits>
+#include <unordered_map>
 
 #include <meshoptimizer.h>
 #include <chrono>
@@ -30,6 +32,57 @@
 
 namespace Syn
 {
+    constexpr uint32_t MAX_LODS = 4;
+
+    namespace
+    {
+        struct SharedRange
+        {
+            uint32_t meshIndex = 0;
+            uint32_t vertexOffset = 0;
+            uint32_t vertexCount = 0;
+        };
+
+        void BuildSharedRanges(const CpuModelData& model, std::vector<SharedRange>& ranges, std::vector<uint32_t>& rangeOfMesh)
+        {
+            std::unordered_map<uint32_t, uint32_t> rangeByVertexOffset;
+            rangeOfMesh.resize(model.globalMeshCount);
+
+            for (uint32_t m = 0; m < model.globalMeshCount; ++m)
+            {
+                const auto& meshDesc = model.meshDescriptors[m * MAX_LODS];
+                auto [it, inserted] = rangeByVertexOffset.try_emplace(meshDesc.vertexOffset, static_cast<uint32_t>(ranges.size()));
+                rangeOfMesh[m] = it->second;
+
+                if (inserted)
+                    ranges.push_back({ m, meshDesc.vertexOffset, meshDesc.vertexCount });
+            }
+        }
+
+        glm::vec3 SkinPosition(const VertexSkinData& skin, const glm::vec3& position, const std::vector<TransformNode>& bones)
+        {
+            glm::mat4 skinMat(0.0f);
+            float totalWeight = 0.0f;
+
+            for (int i = 0; i < 4; ++i)
+            {
+                const uint32_t boneIdx = skin.boneIndices[i];
+                const float weight = skin.boneWeights[i];
+
+                if (boneIdx < bones.size() && weight > 0.0f)
+                {
+                    skinMat += bones[boneIdx].globalTransform * weight;
+                    totalWeight += weight;
+                }
+            }
+
+            if (totalWeight <= 0.0f)
+                return position;
+
+            return glm::vec3(skinMat * glm::vec4(position, 1.0f));
+        }
+    }
+
     void AnimationColliderProcessor::Process(CookedAnimation& inOutAnimation, const CpuModelData& baseModel)
     {
         tf::Taskflow taskflow;
@@ -43,7 +96,7 @@ namespace Syn
 
         ServiceLocator::Get<tf::Executor>()->run(taskflow).wait();
 
-		ComputeGlobalAnimationCollider(inOutAnimation);
+        ComputeGlobalAnimationCollider(inOutAnimation);
     }
 
     void AnimationColliderProcessor::ComputeGlobalAnimationCollider(CookedAnimation& anim)
@@ -82,45 +135,31 @@ namespace Syn
         CookedAnimationFrame& currentFrame = anim.frames[frameIndex];
         currentFrame.meshes.resize(model.globalMeshCount);
 
-        std::vector<glm::vec3> meshMins(model.globalMeshCount, glm::vec3(std::numeric_limits<float>::max()));
-        std::vector<glm::vec3> meshMaxs(model.globalMeshCount, glm::vec3(std::numeric_limits<float>::lowest()));
-        std::vector<glm::vec3> meshCenters(model.globalMeshCount);
-        std::vector<float> meshRadii(model.globalMeshCount);
-        std::vector<glm::vec3> deformedPositions(model.globalVertexCount);
+        std::vector<SharedRange> ranges;
+        std::vector<uint32_t> rangeOfMesh;
+        BuildSharedRanges(model, ranges, rangeOfMesh);
+
+        std::vector<glm::vec3> deformedPositions(model.vertices.size());
 
         tf::GuidedPartitioner partitioner(1);
 
-        subflow.for_each_index(size_t(0), static_cast<size_t>(model.globalMeshCount), size_t(1),
-            [&](size_t m) {
-                //Todo: Change to new cpu model!
-                const auto& meshDesc = model.meshDescriptors[m * 4];
-                uint32_t vOffset = meshDesc.vertexOffset;
-                uint32_t vCount = meshDesc.vertexCount;
+        subflow.for_each_index(size_t(0), ranges.size(), size_t(1),
+            [&](size_t r) {
+                const SharedRange& range = ranges[r];
+                const uint32_t m = range.meshIndex;
+                const auto& skinVertices = anim.meshSkins[m].vertices;
+                const uint32_t vertexCount = std::min<uint32_t>(range.vertexCount, static_cast<uint32_t>(skinVertices.size()));
 
-                const CookedAnimationMeshSkin& skinData = anim.meshSkins[m];
                 CookedAnimationFrameMesh& frameMesh = currentFrame.meshes[m];
 
                 glm::vec3 mMin(std::numeric_limits<float>::max());
                 glm::vec3 mMax(std::numeric_limits<float>::lowest());
 
-                for (size_t v = 0; v < vCount; ++v)
+                for (uint32_t v = 0; v < vertexCount; ++v)
                 {
-                    glm::mat4 skinMat(0.0f);
-
-                    for (int i = 0; i < 4; ++i)
-                    {
-                        uint32_t boneIdx = skinData.vertices[v].boneIndices[i];
-                        float weight = skinData.vertices[v].boneWeights[i];
-
-                        if (boneIdx != UINT32_MAX && weight > 0.0f)
-                        {
-                            skinMat += currentFrame.bakedNodeTransforms[boneIdx].globalTransform * weight;
-                        }
-                    }
-
-                    glm::vec3 originalPos = model.vertices[vOffset + v];
-                    glm::vec3 animPos = glm::vec3(skinMat * glm::vec4(originalPos, 1.0f));
-                    deformedPositions[vOffset + v] = animPos;
+                    const uint32_t vertexIndex = range.vertexOffset + v;
+                    const glm::vec3 animPos = SkinPosition(skinVertices[v], model.vertices[vertexIndex], currentFrame.bakedNodeTransforms);
+                    deformedPositions[vertexIndex] = animPos;
 
                     mMin = glm::min(mMin, animPos);
                     mMax = glm::max(mMax, animPos);
@@ -131,88 +170,85 @@ namespace Syn
                 frameMesh.collider.sphere.center = (mMin + mMax) * 0.5f;
 
                 float maxRadiusSq = 0.0f;
-                for (const auto& pos : deformedPositions) {
-                    float distSq = glm::length2(pos - frameMesh.collider.sphere.center);
-                    if (distSq > maxRadiusSq) maxRadiusSq = distSq;
+                for (uint32_t v = 0; v < vertexCount; ++v) {
+                    maxRadiusSq = std::max(maxRadiusSq, glm::length2(deformedPositions[range.vertexOffset + v] - frameMesh.collider.sphere.center));
                 }
                 frameMesh.collider.sphere.radius = std::sqrt(maxRadiusSq);
 
-                meshMins[m] = mMin;
-                meshMaxs[m] = mMax;
-                meshCenters[m] = frameMesh.collider.sphere.center;
-                meshRadii[m] = frameMesh.collider.sphere.radius;
+                frameMesh.lods.resize(MAX_LODS);
 
-                uint32_t lodCount = 4;
-                frameMesh.lods.resize(lodCount);
-
-                if (true /*model.meshletVertexIndices.has_value() && model.meshletTriangleIndices.has_value() && model.meshletDescriptors.has_value()*/)
+                for (uint32_t l = 0; l < MAX_LODS; ++l)
                 {
-                    const auto& rawVerts = model.meshletVertexIndices;
-                    const auto& rawTris = model.meshletTriangleIndices;
-                    const auto& meshletDescs = model.meshletDescriptors;
+                    const uint32_t lodDescIndex = m * MAX_LODS + l;
+                    if (lodDescIndex >= model.meshletDrawDescriptors.size())
+                        continue;
 
-                    for (size_t l = 0; l < lodCount; ++l)
-                    {
-                        uint32_t lodDescIndex = static_cast<uint32_t>((static_cast<uint32_t>(m) * 4) + l);
-                        if (lodDescIndex >= static_cast<uint32_t>(model.meshletDrawDescriptors.size())) continue;
+                    const auto& drawDesc = model.meshletDrawDescriptors[lodDescIndex];
+                    CookedAnimationFrameLod& frameLod = frameMesh.lods[l];
 
-                        const auto& drawDesc = model.meshletDrawDescriptors[lodDescIndex];
-                        uint32_t meshletOffset = drawDesc.meshletOffset;
-                        uint32_t meshletCount = drawDesc.meshletCount;
-
-                        CookedAnimationFrameLod& frameLod = frameMesh.lods[l];
-                        frameLod.meshlets.resize(meshletCount);
-
-                        for (size_t ml = 0; ml < meshletCount; ++ml)
-                        {
-                            uint32_t globalMeshletIdx = static_cast<uint32_t>(meshletOffset + ml);
-                            const auto& meshletDesc = meshletDescs[globalMeshletIdx];
-                            CookedAnimationFrameMeshlet& frameMeshlet = frameLod.meshlets[ml];
-
-                            const uint32_t* mVertices = &rawVerts[meshletDesc.vertexIndicesOffset];
-                            const uint8_t* mTriangles = &rawTris[meshletDesc.triangleIndicesOffset];
-
-                            meshopt_Bounds bounds = meshopt_computeMeshletBounds(
-                                mVertices,
-                                mTriangles,
-                                meshletDesc.triangleCount,
-                                &deformedPositions[0].x,
-                                deformedPositions.size(),
-                                sizeof(glm::vec3)
-                            );
-
-                            frameMeshlet.collider.sphere.center = glm::vec3(bounds.center[0], bounds.center[1], bounds.center[2]);
-                            frameMeshlet.collider.sphere.radius = bounds.radius;
-                            frameMeshlet.collider.cone.apex = glm::vec3(bounds.cone_apex[0], bounds.cone_apex[1], bounds.cone_apex[2]);
-                            frameMeshlet.collider.cone.axis = glm::vec3(bounds.cone_axis[0], bounds.cone_axis[1], bounds.cone_axis[2]);
-                            frameMeshlet.collider.cone.cutoff = bounds.cone_cutoff;
-
-                            glm::vec3 mlMin(std::numeric_limits<float>::max());
-                            glm::vec3 mlMax(std::numeric_limits<float>::lowest());
-
-                            for (uint32_t i = 0; i < meshletDesc.vertexCount; ++i) {
-                                uint32_t globalVIdx = mVertices[i];
-                                mlMin = glm::min(mlMin, deformedPositions[globalVIdx]);
-                                mlMax = glm::max(mlMax, deformedPositions[globalVIdx]);
-                            }
-
-                            frameMeshlet.collider.aabb.min = mlMin;
-                            frameMeshlet.collider.aabb.max = mlMax;
-                        }
+                    // Missing LODs repeat the last valid LOD's meshlet range.
+                    if (l > 0 && drawDesc.meshletOffset == model.meshletDrawDescriptors[lodDescIndex - 1].meshletOffset) {
+                        frameLod = frameMesh.lods[l - 1];
+                        continue;
                     }
-                }    
+
+                    frameLod.meshlets.resize(drawDesc.meshletCount);
+
+                    for (uint32_t ml = 0; ml < drawDesc.meshletCount; ++ml)
+                    {
+                        const uint32_t globalMeshletIdx = drawDesc.meshletOffset + ml;
+                        const auto& meshletDesc = model.meshletDescriptors[globalMeshletIdx];
+                        CookedAnimationFrameMeshlet& frameMeshlet = frameLod.meshlets[ml];
+
+                        const uint32_t* mVertices = &model.meshletVertexIndices[meshletDesc.vertexIndicesOffset];
+                        const uint8_t* mTriangles = &model.meshletTriangleIndices[meshletDesc.triangleIndicesOffset];
+
+                        meshopt_Bounds bounds = meshopt_computeMeshletBounds(
+                            mVertices,
+                            mTriangles,
+                            meshletDesc.triangleCount,
+                            &deformedPositions[0].x,
+                            deformedPositions.size(),
+                            sizeof(glm::vec3)
+                        );
+
+                        frameMeshlet.collider.sphere.center = glm::vec3(bounds.center[0], bounds.center[1], bounds.center[2]);
+                        frameMeshlet.collider.sphere.radius = bounds.radius;
+                        frameMeshlet.collider.cone.apex = glm::vec3(bounds.cone_apex[0], bounds.cone_apex[1], bounds.cone_apex[2]);
+                        frameMeshlet.collider.cone.axis = glm::vec3(bounds.cone_axis[0], bounds.cone_axis[1], bounds.cone_axis[2]);
+                        frameMeshlet.collider.cone.cutoff = bounds.cone_cutoff;
+
+                        glm::vec3 mlMin(std::numeric_limits<float>::max());
+                        glm::vec3 mlMax(std::numeric_limits<float>::lowest());
+
+                        for (uint32_t i = 0; i < meshletDesc.vertexCount; ++i) {
+                            mlMin = glm::min(mlMin, deformedPositions[mVertices[i]]);
+                            mlMax = glm::max(mlMax, deformedPositions[mVertices[i]]);
+                        }
+
+                        frameMeshlet.collider.aabb.min = mlMin;
+                        frameMeshlet.collider.aabb.max = mlMax;
+                    }
+                }
             },
             partitioner
         );
 
         subflow.join();
 
+        for (uint32_t m = 0; m < model.globalMeshCount; ++m) {
+            const uint32_t sourceMesh = ranges[rangeOfMesh[m]].meshIndex;
+            if (sourceMesh != m)
+                currentFrame.meshes[m] = currentFrame.meshes[sourceMesh];
+        }
+
         glm::vec3 globalMin(std::numeric_limits<float>::max());
         glm::vec3 globalMax(std::numeric_limits<float>::lowest());
 
-        for (size_t i = 0; i < model.globalMeshCount; ++i) {
-            globalMin = glm::min(globalMin, meshMins[i]);
-            globalMax = glm::max(globalMax, meshMaxs[i]);
+        for (const auto& range : ranges) {
+            const auto& collider = currentFrame.meshes[range.meshIndex].collider;
+            globalMin = glm::min(globalMin, collider.aabb.min);
+            globalMax = glm::max(globalMax, collider.aabb.max);
         }
 
         currentFrame.globalCollider.aabb.min = globalMin;
@@ -220,12 +256,10 @@ namespace Syn
         currentFrame.globalCollider.sphere.center = (globalMin + globalMax) * 0.5f;
 
         float globalMaxRadius = 0.0f;
-        for (size_t i = 0; i < model.globalMeshCount; ++i) {
-            float dist = glm::length(meshCenters[i] - currentFrame.globalCollider.sphere.center);
-            float boundsRadius = dist + meshRadii[i];
-            if (boundsRadius > globalMaxRadius) {
-                globalMaxRadius = boundsRadius;
-            }
+        for (const auto& range : ranges) {
+            const auto& collider = currentFrame.meshes[range.meshIndex].collider;
+            float dist = glm::length(collider.sphere.center - currentFrame.globalCollider.sphere.center);
+            globalMaxRadius = std::max(globalMaxRadius, dist + collider.sphere.radius);
         }
 
         currentFrame.globalCollider.sphere.radius = globalMaxRadius;
