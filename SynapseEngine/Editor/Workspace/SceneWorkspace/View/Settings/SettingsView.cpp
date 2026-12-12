@@ -154,6 +154,55 @@ namespace Syn {
                             ImGui::EndPopup();
                         }
 
+                        const char* cullingAlgoNames[] = {
+                            "Double Culling (Count -> Scan -> Write)",
+                            "Radix Sort (Pairs -> Sort -> Finalize)",
+                            "Bitmatrix (Cull -> Scan -> Compact)"
+                        };
+                        int currentAlgo = (int)settings.lighting.clusterLightCullingAlgorithm;
+
+                        Syn::UI::BeginProperty("Light Culling Path");
+                        if (ImGui::Combo("##FwPlusLightCullingAlgo", &currentAlgo, cullingAlgoNames, IM_ARRAYSIZE(cullingAlgoNames))) {
+                            settings.lighting.clusterLightCullingAlgorithm = (ClusterLightCullingAlgorithm)currentAlgo;
+                            changed = true;
+                        }
+
+                        const char* dispatchModeNames[] = {
+                            "Collaborative (32 Threads / Cluster)",
+                            "Native (1 Thread / Light)"
+                        };
+                        int currentDispatchMode = (int)settings.lighting.clusterLightDispatchMode;
+
+                        Syn::UI::BeginProperty("Light Dispatch Mode");
+                        if (ImGui::Combo("##FwPlusLightDispatchMode", &currentDispatchMode, dispatchModeNames, IM_ARRAYSIZE(dispatchModeNames))) {
+                            settings.lighting.clusterLightDispatchMode = (ClusterLightDispatchMode)currentDispatchMode;
+                            changed = true;
+                        }
+
+                        const char* cullingShapeNames[] = {
+                            "Volume (AABB / Cone)",
+                            "Frustum (6 Planes)"
+                        };
+                        int currentCullingShape = (int)settings.lighting.clusterLightCullingShape;
+
+                        Syn::UI::BeginProperty("Cluster Culling Shape");
+                        if (ImGui::Combo("##FwPlusCullingShape", &currentCullingShape, cullingShapeNames, IM_ARRAYSIZE(cullingShapeNames))) {
+                            settings.lighting.clusterLightCullingShape = (ClusterLightCullingShape)currentCullingShape;
+                            changed = true;
+                        }
+
+                        const char* collabThreadNames[] = {
+                            "32 Threads",
+                            "64 Threads"
+                        };
+                        int currentCollabThreads = (int)settings.lighting.clusterCollaborativeThreadCount;
+
+                        Syn::UI::BeginProperty("Collab Thread Count");
+                        if (ImGui::Combo("##FwPlusCollabThreads", &currentCollabThreads, collabThreadNames, IM_ARRAYSIZE(collabThreadNames))) {
+                            settings.lighting.clusterCollaborativeThreadCount = (ClusterCollaborativeThreadCount)currentCollabThreads;
+                            changed = true;
+                        }
+
                         const char* sliderNames[] = { "8", "16", "32", "64", "128", "256", "512" };
 
                         const uint32_t sizes[] = {

@@ -83,4 +83,13 @@ uint GetClusterSliceIndex(float viewSpaceDepth, float tileMinZ, float tileMaxZ, 
     return clamp(sliceIdx, 0, sliceCount - 1);
 }
 
+uint ConstructEntityDepthMask(float minZ, float maxZ, float depthRangeMin, float depthRangeRecip) {
+    uint maskStart = clamp(uint(floor((minZ - depthRangeMin) * depthRangeRecip)), 0u, 31u);
+    uint maskEnd   = clamp(uint(floor((maxZ - depthRangeMin) * depthRangeRecip)), 0u, 31u);
+    uint lightMask = 0xFFFFFFFFu;
+    lightMask >>= (31u - (maskEnd - maskStart));
+    lightMask <<= maskStart;
+    return lightMask;
+}
+
 #endif

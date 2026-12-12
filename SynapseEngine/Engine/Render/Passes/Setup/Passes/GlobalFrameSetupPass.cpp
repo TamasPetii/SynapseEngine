@@ -52,7 +52,18 @@ namespace Syn {
         uint32_t width = rtGroup->GetWidth();
         uint32_t height = rtGroup->GetHeight();
 
-        drawData->ForwardPlus.CheckResize(settings->lighting.tileSize, width, height, fIdx);
+        auto [modelPool, directionLightPool, pointLightPool, spotLightPool, cameraPool, transformPool] = scene->GetRegistry()->GetPools<ModelComponent, DirectionLightComponent, PointLightComponent, SpotLightComponent, CameraComponent, TransformComponent>();
+
+        drawData->ForwardPlus.CheckResize(
+            settings->lighting.tileSize,
+            width,
+            height,
+            fIdx,
+            static_cast<uint32_t>(pointLightPool->Size()),
+            static_cast<uint32_t>(spotLightPool->Size()),
+            settings->lighting.forwardPlusTechnique,
+            settings->lighting.clusterLightCullingAlgorithm
+        );
 
         auto modelManager = ServiceLocator::Get<ModelManager>();
         auto materialManager = ServiceLocator::Get<MaterialManager>();
@@ -274,8 +285,6 @@ namespace Syn {
 
         ctx.mainCameraEntity = scene->GetSceneCameraEntity();
         ctx.activeCameraEntity = settings->debug.useDebugCamera ? scene->GetDebugCameraEntity() : scene->GetSceneCameraEntity();
-
-		auto [modelPool, directionLightPool, pointLightPool, spotLightPool, cameraPool, transformPool] = scene->GetRegistry()->GetPools<ModelComponent, DirectionLightComponent, PointLightComponent, SpotLightComponent, CameraComponent, TransformComponent>();
 
 		ctx.staticChunkCount = drawData->Chunks.chunkCounter.load(std::memory_order_relaxed);
         ctx.modelCount = static_cast<uint32_t>(modelPool->Size());

@@ -1,0 +1,124 @@
+// Copyright (C) 2026 Tamás Péter
+// This file is part of SynapseEngine.
+//
+// SynapseEngine is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// SynapseEngine is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
+
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_buffer_reference2 : require
+#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
+#extension GL_KHR_shader_subgroup_basic : require
+#extension GL_KHR_shader_subgroup_arithmetic : require
+
+#include "../../../../../../Includes/Core.glsl"
+#include "../../../../../../Includes/Common/FrameGlobalContext.glsl"
+#include "../../../../../../Includes/Common/Cluster.glsl"
+#include "../../../../../../Includes/Common/SpotLight.glsl"
+#include "../../../../../../Includes/Common/IndirectCommand.glsl"
+
+#ifdef USE_CLUSTER_COLLAB_64_THREADS
+#define COLLAB_GROUP_SIZE 64
+#else
+#define COLLAB_GROUP_SIZE 32
+#endif
+
+layout(local_size_x = COLLAB_GROUP_SIZE, local_size_y = 1, local_size_z = 1) in;
+
+#include "../../../../../../Includes/PushConstants/ClusterBitmatrixPC.glsl"
+
+layout(push_constant) uniform PushConstants {
+    ClusterBitmatrixPC pc;
+};
+
+shared uint s_clusterLightCount;
+shared uint s_clusterLightOffset;
+shared uint s_subgroupSums[16];
+shared uint s_chunkTotal;
+
+void main() {
+    FrameGlobalContext ctx = GET_FRAME_CONTEXT(pc.frameGlobalContextBufferAddr);
+
+    uint threadId = gl_LocalInvocationID.x;
+    uint clusterIdx = gl_WorkGroupID.x;
+
+    uint activeClusterCount = GET_CLUSTER_COUNT(ctx.forwardPlusClusterCountBufferAddr);
+    if (clusterIdx >= activeClusterCount) return;
+
+    if (threadId == 0u) {
+        ClusterData cluster = GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, clusterIdx);
+        s_clusterLightCount = cluster.spotLightCount;
+        s_clusterLightOffset = cluster.spotLightOffset;
+    }
+
+    barrier();
+
+    if (s_clusterLightCount == 0u) return;
+
+    uint totalLights = GET_VK_DRAW_CMD(ctx.spotLightIndirectCommandBufferAddr, 0).instanceCount;
+    uint wordsPerCluster = (totalLights + 31u) / 32u;
+    uint clusterWordBase = clusterIdx * wordsPerCluster;
+    uint currentOutBase = s_clusterLightOffset;
+
+    // Each thread scans one 32-bit word -> 1024 (32 threads) or 2048 (64 threads) lights compacted per iteration.
+    for (uint baseWord = 0u; baseWord < wordsPerCluster; baseWord += gl_WorkGroupSize.x) {
+        uint wordIdx = baseWord + threadId;
+        uint wordMask = 0u;
+
+        if (wordIdx < wordsPerCluster) {
+            uint globalWordIdx = clusterWordBase + wordIdx;
+            if (globalWordIdx < pc.maxBitmatrixWords) {
+                wordMask = GET_BITMATRIX_WORD(pc.bitmatrixBufferAddr, globalWordIdx);
+            }
+        }
+
+        uint bits = bitCount(wordMask);
+        uint sgOffset = subgroupExclusiveAdd(bits);
+        uint sgTotal = subgroupAdd(bits);
+        uint localWriteOffset = sgOffset;
+        uint chunkTotal = sgTotal;
+
+        if (gl_SubgroupSize < gl_WorkGroupSize.x) {
+            if (subgroupElect()) {
+                s_subgroupSums[gl_SubgroupID] = sgTotal;
+            }
+            barrier();
+            if (threadId == 0u) {
+                uint acc = 0u;
+                for (uint sg = 0u; sg < gl_NumSubgroups; ++sg) {
+                    uint v = s_subgroupSums[sg];
+                    s_subgroupSums[sg] = acc;
+                    acc += v;
+                }
+                s_chunkTotal = acc;
+            }
+            barrier();
+            localWriteOffset = s_subgroupSums[gl_SubgroupID] + sgOffset;
+            chunkTotal = s_chunkTotal;
+            barrier();
+        }
+
+        uint outIdx = currentOutBase + localWriteOffset;
+        uint lightBase = wordIdx * 32u;
+
+        while (wordMask != 0u) {
+            uint bit = uint(findLSB(wordMask));
+            wordMask &= (wordMask - 1u);
+            uint entityIdx = GET_SPOT_VISIBLE_LIGHT(ctx.spotLightVisibleIndexBufferAddr, lightBase + bit);
+            GET_LIGHT_INDEX(ctx.forwardPlusSpotLightIndexListBufferAddr, outIdx) = entityIdx;
+            outIdx++;
+        }
+
+        currentOutBase += chunkTotal;
+    }
+}

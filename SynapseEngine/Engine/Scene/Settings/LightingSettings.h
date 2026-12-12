@@ -35,12 +35,41 @@ namespace Syn
         VFC
     };
 
+    enum SYN_API ClusterLightCullingAlgorithm
+    {
+        DoubleCulling,
+        RadixSort,
+        Bitmatrix
+    };
+
+    enum SYN_API ClusterLightDispatchMode
+    {
+        Collaborative,
+        Native
+    };
+
+    enum SYN_API ClusterLightCullingShape
+    {
+        Volume,
+        Frustum
+    };
+
+    enum SYN_API ClusterCollaborativeThreadCount
+    {
+        Threads32,
+        Threads64
+    };
+
     struct SYN_API LightingSettings
     {
         LightingSettings();
 
         PipelineType pipelineType;
         ForwardPlusTechnique forwardPlusTechnique;
+        ClusterLightCullingAlgorithm clusterLightCullingAlgorithm;
+        ClusterLightDispatchMode clusterLightDispatchMode;
+        ClusterLightCullingShape clusterLightCullingShape;
+        ClusterCollaborativeThreadCount clusterCollaborativeThreadCount;
 
         uint32_t tileSize;
         uint32_t msaaSamples;

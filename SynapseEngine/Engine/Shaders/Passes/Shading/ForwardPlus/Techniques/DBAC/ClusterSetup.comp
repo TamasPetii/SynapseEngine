@@ -89,6 +89,7 @@ void main() {
         clusterData.pointLightOffset = 0;
         clusterData.spotLightCount = 0;
         clusterData.spotLightOffset = 0;
+        clusterData.depthMask = 0xFFFFFFFFu;
 
         GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, finalIndex) = clusterData;
     }
