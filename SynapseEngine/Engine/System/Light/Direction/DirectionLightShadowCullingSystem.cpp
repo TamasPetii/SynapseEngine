@@ -47,7 +47,7 @@
 
 namespace Syn
 {
-	constexpr bool ENABLE_DEBUG_LOGGING = false;
+    constexpr bool ENABLE_DEBUG_LOGGING = false;
 
     struct LightVis {
         bool isVisible = false;
@@ -81,7 +81,7 @@ namespace Syn
             TypeInfo<AnimationSystem>::ID,
             TypeInfo<MaterialSystem>::ID,
             TypeInfo<CameraSystem>::ID,
-            TypeInfo<StaticSpatialSahSystem>::ID, 
+            TypeInfo<StaticSpatialSahSystem>::ID,
             TypeInfo<TagSystem>::ID,
             TypeInfo<PipelineOverrideSystem>::ID
         };
@@ -142,82 +142,82 @@ namespace Syn
 
         // Extract entity properties (runs exactly once per entity)
         auto withEntityData = [modelPool, transformPool, animPool, overridePool, pipeOverridePool, modelSnapshot, tagPool, animSnapshot, drawData]
-            (EntityID entity, auto&& nextFunc) {
-                if (!modelPool->Has(entity))
+        (EntityID entity, auto&& nextFunc) {
+            if (!modelPool->Has(entity))
+                return;
+
+            const auto& modelComp = modelPool->Get(entity);
+
+            if (modelComp.modelIndex == NULL_INDEX || modelComp.modelIndex >= drawData->Models.modelAllocations.Size())
+                return;
+
+            if (tagPool && tagPool->Has(entity)) {
+                const auto& tag = tagPool->Get(entity);
+
+                if (!tag.globalEnabled || !modelComp.castShadow) {
                     return;
+                }
+            }
 
-                const auto& modelComp = modelPool->Get(entity);
+            const auto& snapshotEntry = modelSnapshot[modelComp.modelIndex];
+            if (snapshotEntry.resource == nullptr || snapshotEntry.state != ResourceState::Ready)
+                return;
 
-                if (modelComp.modelIndex == NULL_INDEX || modelComp.modelIndex >= drawData->Models.modelAllocations.Size())
-                    return;
+            const auto& transformComp = transformPool->Get(entity);
+            const auto& modelAlloc = drawData->Models.modelAllocations[modelComp.modelIndex];
 
-                if (tagPool && tagPool->Has(entity)) {
-                    const auto& tag = tagPool->Get(entity);
+            bool hasAnimation = false;
+            uint32_t animFrameIndex = 0;
+            const Animation* animResource = nullptr;
 
-                    if (!tag.globalEnabled || !modelComp.castShadow) {
-                        return;
+            if (animPool && animPool->Has(entity)) {
+                const auto& animComp = animPool->Get(entity);
+                if (animComp.isReady && animComp.animationIndex != NULL_INDEX && animComp.animationIndex < animSnapshot.size()) {
+                    const auto& aSnapshotEntry = animSnapshot[animComp.animationIndex];
+                    if (aSnapshotEntry.resource != nullptr && aSnapshotEntry.state == ResourceState::Ready) {
+                        hasAnimation = true;
+                        animFrameIndex = animComp.frameIndex;
+                        animResource = static_cast<const Animation*>(aSnapshotEntry.resource.get());
                     }
                 }
+            }
 
-                const auto& snapshotEntry = modelSnapshot[modelComp.modelIndex];
-                if (snapshotEntry.resource == nullptr || snapshotEntry.state != ResourceState::Ready)
-                    return;
+            std::span<const uint32_t> overrides;
+            if (overridePool && overridePool->Has(entity)) {
+                overrides = overridePool->Get(entity).materials;
+            }
 
-                const auto& transformComp = transformPool->Get(entity);
-                const auto& modelAlloc = drawData->Models.modelAllocations[modelComp.modelIndex];
+            std::span<const uint32_t> pipeOverrides;
+            if (pipeOverridePool && pipeOverridePool->Has(entity)) {
+                pipeOverrides = pipeOverridePool->Get(entity).pipelines;
+            }
 
-                bool hasAnimation = false;
-                uint32_t animFrameIndex = 0;
-                const Animation* animResource = nullptr;
+            const StaticMesh* modelResource = static_cast<const StaticMesh*>(snapshotEntry.resource.get());
 
-                if (animPool && animPool->Has(entity)) {
-                    const auto& animComp = animPool->Get(entity);
-                    if (animComp.isReady && animComp.animationIndex != NULL_INDEX && animComp.animationIndex < animSnapshot.size()) {
-                        const auto& aSnapshotEntry = animSnapshot[animComp.animationIndex];
-                        if (aSnapshotEntry.resource != nullptr && aSnapshotEntry.state == ResourceState::Ready) {
-                            hasAnimation = true;
-                            animFrameIndex = animComp.frameIndex;
-                            animResource = static_cast<const Animation*>(aSnapshotEntry.resource.get());
-                        }
-                    }
-                }
+            // Calculate Global World Collider
+            GpuMeshCollider globalLocalCollider = modelResource->cpuData.globalCollider;
 
-                std::span<const uint32_t> overrides;
-                if (overridePool && overridePool->Has(entity)) {
-                    overrides = overridePool->Get(entity).materials;
-                }
+            if (hasAnimation) {
+                globalLocalCollider = animResource->cpuData.frameGlobalColliders[animFrameIndex];
+            }
 
-                std::span<const uint32_t> pipeOverrides;
-                if (pipeOverridePool && pipeOverridePool->Has(entity)) {
-                    pipeOverrides = pipeOverridePool->Get(entity).pipelines;
-                }
+            GpuMeshCollider worldCollider = MeshUtils::TransformCollider(globalLocalCollider, transformComp.transform);
 
-                const StaticMesh* modelResource = static_cast<const StaticMesh*>(snapshotEntry.resource.get());
+            EntityCullData data{
+                .entity = entity,
+                .transform = transformComp.transform,
+                .globalWorldCollider = worldCollider,
+                .meshCount = modelAlloc.meshAllocationCount / 4,
+                .modelResource = modelResource,
+                .modelAlloc = &modelAlloc,
+                .hasAnimation = hasAnimation,
+                .animFrameIndex = animFrameIndex,
+                .animResource = animResource,
+                .materialOverrides = overrides,
+                .pipelineOverrides = pipeOverrides
+            };
 
-                // Calculate Global World Collider
-                GpuMeshCollider globalLocalCollider = modelResource->cpuData.globalCollider;
-
-                if (hasAnimation) {
-                    globalLocalCollider = animResource->cpuData.frameGlobalColliders[animFrameIndex];
-                }
-
-                GpuMeshCollider worldCollider = MeshUtils::TransformCollider(globalLocalCollider, transformComp.transform);
-
-                EntityCullData data{
-                    .entity = entity,
-                    .transform = transformComp.transform,
-                    .globalWorldCollider = worldCollider,
-                    .meshCount = modelAlloc.meshAllocationCount / 4,
-                    .modelResource = modelResource,
-                    .modelAlloc = &modelAlloc,
-                    .hasAnimation = hasAnimation,
-                    .animFrameIndex = animFrameIndex,
-                    .animResource = animResource,
-                    .materialOverrides = overrides,
-                    .pipelineOverrides = pipeOverrides
-                };
-
-                nextFunc(data);
+            nextFunc(data);
             };
 
 
@@ -244,16 +244,21 @@ namespace Syn
                 if (data.meshCount > 1)
                 {
                     GpuMeshCollider localCollider;
+                    glm::mat4 meshToWorld = data.transform;
 
+                    // Skinned colliders are already in model space; static ones are mesh-local and need the node transform.
                     if (data.hasAnimation) {
                         uint32_t frameOffset = data.animFrameIndex * data.animResource->cpuData.descriptor.globalMeshCount;
                         localCollider = data.animResource->cpuData.frameMeshColliders[frameOffset + m];
                     }
                     else {
                         localCollider = data.modelResource->cpuData.meshColliders[m];
+                        uint32_t nodeIdx = drawData->Models.meshAllocations[data.modelAlloc->meshAllocationOffset + (m * 4)].nodeIndex;
+                        if (nodeIdx < data.modelResource->cpuData.nodeTransforms.size())
+                            meshToWorld = data.transform * data.modelResource->cpuData.nodeTransforms[nodeIdx];
                     }
 
-                    worldCollider = MeshUtils::TransformCollider(localCollider, data.transform);
+                    worldCollider = MeshUtils::TransformCollider(localCollider, meshToWorld);
 
                     if (!parentFullyInside && settings->culling.enableFrustumCulling && settings->culling.enableMeshFrustumCulling)
                         isVisible = CollisionTester::IsInFrustum(worldCollider, frustum);
@@ -424,7 +429,7 @@ namespace Syn
                     }
 
                     // Prune chunk entirely if no directional light cascade intersects it
-                    if (!isVisibleInAnyLight) 
+                    if (!isVisibleInAnyLight)
                         return;
 
                     // Register chunk as visible for shadow pass
@@ -468,7 +473,7 @@ namespace Syn
             auto& mainGroup = drawData->Models;
             auto& shadowGroup = drawData->DirectionLightShadow;
 
-            if (settings->culling.directionLightShadowCullingDevice == CPU )
+            if (settings->culling.directionLightShadowCullingDevice == CPU)
             {
                 // Sync CPU counters to indirect commands
                 for (uint32_t i = 0; i < mainGroup.activeTraditionalCount; ++i) {
@@ -503,7 +508,7 @@ namespace Syn
                     size_t meshletGpuOffset = tradSize;
                     shadowGroup.indirectBuffer.Write(frameIndex, shadowGroup.meshletCmds.Data(), meshletSize, meshletGpuOffset);
                 }
-            }        
+            }
             });
     }
 }

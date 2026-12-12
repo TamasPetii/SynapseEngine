@@ -22,15 +22,47 @@
 #define MAX_FAST_PATH_LIGHTS 512
 
 struct ForwardPlusDispatchArgs {
-    uvec4 pointFastPath;
+    // Shared Fast Path (<= MAX_FAST_PATH_LIGHTS)
+    uvec4 pointFastPathCollab;
+    uvec4 pointFastPathNative;
+    uvec4 spotFastPathCollab;
+    uvec4 spotFastPathNative;
+
+    // Double Culling (Collaborative)
     uvec4 pointScalableCount;
     uvec4 pointScalablePrefixSum;
     uvec4 pointScalableWrite;
 
-    uvec4 spotFastPath;
     uvec4 spotScalableCount;
     uvec4 spotScalablePrefixSum;
     uvec4 spotScalableWrite;
+
+    // Double Culling (Native 1 Thread / Light)
+    uvec4 pointNativeCount;
+    uvec4 pointNativePrefixSum;
+    uvec4 pointNativeWrite;
+
+    uvec4 spotNativeCount;
+    uvec4 spotNativePrefixSum;
+    uvec4 spotNativeWrite;
+
+    // Radix Sort Pairs
+    uvec4 pointRadixEmitCollab;
+    uvec4 pointRadixEmitNative;
+    uvec4 pointRadixFinalize;
+
+    uvec4 spotRadixEmitCollab;
+    uvec4 spotRadixEmitNative;
+    uvec4 spotRadixFinalize;
+
+    // Bitmatrix
+    uvec4 pointBitmatrixCullCollab;
+    uvec4 pointBitmatrixCullNative;
+    uvec4 pointBitmatrixCompact;
+
+    uvec4 spotBitmatrixCullCollab;
+    uvec4 spotBitmatrixCullNative;
+    uvec4 spotBitmatrixCompact;
 };
 
 layout(buffer_reference, std430) restrict buffer ForwardPlusDispatchArgsBuffer { 

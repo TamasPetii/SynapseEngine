@@ -37,6 +37,8 @@ struct ClusterData {
     uint pointLightOffset;
     uint spotLightCount;
     uint spotLightOffset;
+
+    uint depthMask;
 };
 
 layout(buffer_reference, std430) restrict buffer TileGridBuffer { 
@@ -51,10 +53,25 @@ layout(buffer_reference, std430) restrict buffer LightIndexListBuffer {
     uint data[]; 
 };
 
+layout(buffer_reference, std430) restrict buffer ClusterPairCountBuffer {
+    uint data;
+};
+
+layout(buffer_reference, std430) restrict buffer ClusterPairKeyBuffer {
+    uint data[];
+};
+
+layout(buffer_reference, std430) restrict buffer ClusterBitmatrixBuffer {
+    uint data[];
+};
+
 
 #define GET_TILE_DATA(addr, idx)         TileGridBuffer(addr).data[idx]
 #define GET_CLUSTER_DATA(addr, idx)      ClusterListBuffer(addr).data[idx]
 #define GET_LIGHT_INDEX(addr, idx)       LightIndexListBuffer(addr).data[idx]
 #define GET_CLUSTER_COUNT(addr)          GET_VK_DISPATCH_CMD(addr).groupCountX
+#define GET_RADIX_PAIR_COUNT(addr)       ClusterPairCountBuffer(addr).data
+#define GET_RADIX_PAIR_KEY(addr, idx)    ClusterPairKeyBuffer(addr).data[idx]
+#define GET_BITMATRIX_WORD(addr, idx)    ClusterBitmatrixBuffer(addr).data[idx]
 
 #endif

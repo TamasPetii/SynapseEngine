@@ -23,6 +23,9 @@ namespace Syn
     {
         static constexpr const char* EnableAlphaTest = "ENABLE_ALPHA_TEST";
         static constexpr const char* EnableWorkGraph = "ENABLE_WORK_GRAPH";
+        static constexpr const char* UseClusterFrustumPointCulling = "USE_CLUSTER_FRUSTUM_VS_POINT_SPHERE_CULLING";
+        static constexpr const char* UseClusterFrustumSpotCulling = "USE_CLUSTER_FRUSTUM_VS_SPOT_SPHERE_CULLING";
+        static constexpr const char* UseClusterCollab64Threads = "USE_CLUSTER_COLLAB_64_THREADS";
     };
 
     struct SYN_API ShaderNames
@@ -70,15 +73,47 @@ namespace Syn
         static constexpr const char* DeferredDirectionLightVert = "Engine/Shaders/Passes/Shading/Deferred/Lighting/DeferredDirectionLight.vert";
         static constexpr const char* DeferredDirectionLightFrag = "Engine/Shaders/Passes/Shading/Deferred/Lighting/DeferredDirectionLight.frag";
 
-        static constexpr const char* ClusterSpotLightSingle = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/ClusterSpotLightSingle.comp";
-        static constexpr const char* ClusterPointLightSingle = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/ClusterPointLightSingle.comp";
-        static constexpr const char* ClusterDispatchSetup = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/ClusterDispatchSetup.comp";
-        static constexpr const char* ClusterPointLightCount = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/ClusterPointLightCount.comp";
-        static constexpr const char* ClusterSpotLightCount = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/ClusterSpotLightCount.comp";
+        // Forward+ Cluster Light Culling - Shared Fast Path (<= MAX_FAST_PATH_LIGHTS) & PrefixSum
+        static constexpr const char* ClusterPointLightSingleCollab = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/ClusterPointLightSingleCollab.comp";
+        static constexpr const char* ClusterPointLightSingleNative = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/ClusterPointLightSingleNative.comp";
+        static constexpr const char* ClusterSpotLightSingleCollab = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/ClusterSpotLightSingleCollab.comp";
+        static constexpr const char* ClusterSpotLightSingleNative = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/ClusterSpotLightSingleNative.comp";
         static constexpr const char* ClusterPointLightPrefixSum = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/ClusterPointLightPrefixSum.comp";
         static constexpr const char* ClusterSpotLightPrefixSum = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/ClusterSpotLightPrefixSum.comp";
-        static constexpr const char* ClusterPointLightWrite = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/ClusterPointLightWrite.comp";
-        static constexpr const char* ClusterSpotLightWrite = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/ClusterSpotLightWrite.comp";
+
+        // Forward+ Cluster Light Culling - Double Culling (Collaborative & Native)
+        static constexpr const char* ClusterDoubleCullingCollabDispatchSetup = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/DoubleCulling/ClusterDoubleCullingCollabDispatchSetup.comp";
+        static constexpr const char* ClusterPointLightCountCollab = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/DoubleCulling/ClusterPointLightCountCollab.comp";
+        static constexpr const char* ClusterSpotLightCountCollab = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/DoubleCulling/ClusterSpotLightCountCollab.comp";
+        static constexpr const char* ClusterPointLightWriteCollab = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/DoubleCulling/ClusterPointLightWriteCollab.comp";
+        static constexpr const char* ClusterSpotLightWriteCollab = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/DoubleCulling/ClusterSpotLightWriteCollab.comp";
+        static constexpr const char* ClusterDoubleCullingDispatchSetup = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/DoubleCulling/ClusterDoubleCullingDispatchSetup.comp";
+        static constexpr const char* ClusterPointLightCountNative = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/DoubleCulling/ClusterPointLightCountNative.comp";
+        static constexpr const char* ClusterPointLightPrefixSumReset = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/DoubleCulling/ClusterPointLightPrefixSumReset.comp";
+        static constexpr const char* ClusterPointLightWriteNative = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/DoubleCulling/ClusterPointLightWriteNative.comp";
+        static constexpr const char* ClusterSpotLightCountNative = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/DoubleCulling/ClusterSpotLightCountNative.comp";
+        static constexpr const char* ClusterSpotLightPrefixSumReset = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/DoubleCulling/ClusterSpotLightPrefixSumReset.comp";
+        static constexpr const char* ClusterSpotLightWriteNative = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/DoubleCulling/ClusterSpotLightWriteNative.comp";
+
+        // Forward+ Cluster Light Culling - Radix Sort Pairs
+        static constexpr const char* ClusterRadixDispatchSetup = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/RadixSort/ClusterRadixDispatchSetup.comp";
+        static constexpr const char* ClusterPointLightEmitPairsCollab = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/RadixSort/ClusterPointLightEmitPairsCollab.comp";
+        static constexpr const char* ClusterPointLightEmitPairsNative = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/RadixSort/ClusterPointLightEmitPairsNative.comp";
+        static constexpr const char* ClusterPointLightRadixFinalizeSetup = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/RadixSort/ClusterPointLightRadixFinalizeSetup.comp";
+        static constexpr const char* ClusterPointLightRadixFinalize = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/RadixSort/ClusterPointLightRadixFinalize.comp";
+        static constexpr const char* ClusterSpotLightEmitPairsCollab = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/RadixSort/ClusterSpotLightEmitPairsCollab.comp";
+        static constexpr const char* ClusterSpotLightEmitPairsNative = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/RadixSort/ClusterSpotLightEmitPairsNative.comp";
+        static constexpr const char* ClusterSpotLightRadixFinalizeSetup = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/RadixSort/ClusterSpotLightRadixFinalizeSetup.comp";
+        static constexpr const char* ClusterSpotLightRadixFinalize = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/RadixSort/ClusterSpotLightRadixFinalize.comp";
+
+        // Forward+ Cluster Light Culling - Bitmatrix
+        static constexpr const char* ClusterBitmatrixDispatchSetup = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/Bitmatrix/ClusterBitmatrixDispatchSetup.comp";
+        static constexpr const char* ClusterPointLightBitmatrixCullCollab = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/Bitmatrix/ClusterPointLightBitmatrixCullCollab.comp";
+        static constexpr const char* ClusterPointLightBitmatrixCullNative = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/Bitmatrix/ClusterPointLightBitmatrixCullNative.comp";
+        static constexpr const char* ClusterPointLightBitmatrixCompact = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/Bitmatrix/ClusterPointLightBitmatrixCompact.comp";
+        static constexpr const char* ClusterSpotLightBitmatrixCullCollab = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/Bitmatrix/ClusterSpotLightBitmatrixCullCollab.comp";
+        static constexpr const char* ClusterSpotLightBitmatrixCullNative = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/Bitmatrix/ClusterSpotLightBitmatrixCullNative.comp";
+        static constexpr const char* ClusterSpotLightBitmatrixCompact = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/Bitmatrix/ClusterSpotLightBitmatrixCompact.comp";
         
         static constexpr const char* ClusterSetupDHAC = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/DHAC/ClusterSetup.comp";
 
@@ -87,8 +122,8 @@ namespace Syn
         static constexpr const char* TileSetupDBAC = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/DBAC/TileSetup.comp";
         static constexpr const char* ClusterSetupDBAC = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/DBAC/ClusterSetup.comp";
 
-        static constexpr const char* ClusterUberCullingDBC = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/DBC/ClusterUberCulling.comp";
-        static constexpr const char* ClusterUberCullingDBBC = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/DBBC/ClusterUberCulling.comp";
+        static constexpr const char* ClusterSetupDBC = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/DBC/ClusterSetup.comp";
+        static constexpr const char* ClusterSetupDBBC = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/DBBC/ClusterSetup.comp";
 
         static constexpr const char* PreDepthFrag = "Engine/Shaders/Passes/Shading/ForwardPlus/DepthPrepass/PreDepth.frag";
         static constexpr const char* MeshletPreDepthMesh = "Engine/Shaders/Passes/Shading/ForwardPlus/DepthPrepass/MeshletPreDepth.mesh";

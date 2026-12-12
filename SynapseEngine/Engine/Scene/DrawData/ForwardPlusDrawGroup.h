@@ -17,6 +17,7 @@
 #pragma once
 #include "IDrawGroup.h"
 #include "Engine/Render/ComputeGroupSize.h"
+#include "Engine/Scene/Settings/LightingSettings.h"
 
 namespace Syn
 {
@@ -25,22 +26,63 @@ namespace Syn
     };
 
     struct SYN_API ForwardPlusDispatchArgs {
-        ForwardPlusDispatchCmd pointFastPath;
+        // Shared Fast Path (<= MAX_FAST_PATH_LIGHTS)
+        ForwardPlusDispatchCmd pointFastPathCollab;
+        ForwardPlusDispatchCmd pointFastPathNative;
+        ForwardPlusDispatchCmd spotFastPathCollab;
+        ForwardPlusDispatchCmd spotFastPathNative;
+
+        // Double Culling (Collaborative)
         ForwardPlusDispatchCmd pointScalableCount;
         ForwardPlusDispatchCmd pointScalablePrefixSum;
         ForwardPlusDispatchCmd pointScalableWrite;
 
-        ForwardPlusDispatchCmd spotFastPath;
         ForwardPlusDispatchCmd spotScalableCount;
         ForwardPlusDispatchCmd spotScalablePrefixSum;
         ForwardPlusDispatchCmd spotScalableWrite;
+
+        // Double Culling (Native 1 Thread / Light)
+        ForwardPlusDispatchCmd pointNativeCount;
+        ForwardPlusDispatchCmd pointNativePrefixSum;
+        ForwardPlusDispatchCmd pointNativeWrite;
+
+        ForwardPlusDispatchCmd spotNativeCount;
+        ForwardPlusDispatchCmd spotNativePrefixSum;
+        ForwardPlusDispatchCmd spotNativeWrite;
+
+        // Radix Sort Pairs
+        ForwardPlusDispatchCmd pointRadixEmitCollab;
+        ForwardPlusDispatchCmd pointRadixEmitNative;
+        ForwardPlusDispatchCmd pointRadixFinalize;
+
+        ForwardPlusDispatchCmd spotRadixEmitCollab;
+        ForwardPlusDispatchCmd spotRadixEmitNative;
+        ForwardPlusDispatchCmd spotRadixFinalize;
+
+        // Bitmatrix
+        ForwardPlusDispatchCmd pointBitmatrixCullCollab;
+        ForwardPlusDispatchCmd pointBitmatrixCullNative;
+        ForwardPlusDispatchCmd pointBitmatrixCompact;
+
+        ForwardPlusDispatchCmd spotBitmatrixCullCollab;
+        ForwardPlusDispatchCmd spotBitmatrixCullNative;
+        ForwardPlusDispatchCmd spotBitmatrixCompact;
     };
 
     struct SYN_API ForwardPlusDrawGroup : public IDrawGroup 
     {
         ForwardPlusDrawGroup(uint32_t frameCount);	
         virtual void CoherentToGpuBufferSync(VkCommandBuffer cmd, uint32_t frameIndex) override;
-        void CheckResize(uint32_t tileSize,uint32_t width, uint32_t height, uint32_t frameIndex);
+        void CheckResize(
+            uint32_t tileSize,
+            uint32_t width,
+            uint32_t height,
+            uint32_t frameIndex,
+            uint32_t pointLightCount = 0,
+            uint32_t spotLightCount = 0,
+            ForwardPlusTechnique technique = ForwardPlusTechnique::DHAC,
+            ClusterLightCullingAlgorithm algorithm = ClusterLightCullingAlgorithm::DoubleCulling
+        );
 
         RenderBuffer tileGridBuffer;
         RenderBuffer clusterListBuffer;
@@ -50,6 +92,18 @@ namespace Syn
 
         RenderBuffer pointLightIndexBuffer;
         RenderBuffer spotLightIndexBuffer;
+
+        // Radix Sort Pairs buffers (allocated lazily when RadixSort algorithm is active)
+        RenderBuffer pointRadixKeyBuffer;
+        RenderBuffer spotRadixKeyBuffer;
+        RenderBuffer pointRadixPairCountBuffer;
+        RenderBuffer spotRadixPairCountBuffer;
+        RenderBuffer pointRadixTempBuffer;
+        RenderBuffer spotRadixTempBuffer;
+
+        // Bitmatrix buffers (allocated lazily when Bitmatrix algorithm is active)
+        RenderBuffer pointBitmatrixBuffer;
+        RenderBuffer spotBitmatrixBuffer;
 
         uint32_t maxClusters = 0;
     };

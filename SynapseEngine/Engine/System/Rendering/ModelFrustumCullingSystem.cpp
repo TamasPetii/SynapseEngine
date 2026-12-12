@@ -42,7 +42,7 @@ namespace Syn
     constexpr bool ENABLE_DEBUG_LOGGING = false;
 
     std::vector<TypeID> ModelFrustumCullingSystem::GetReadDependencies() const {
-        return { 
+        return {
             TypeInfo<ModelSystem>::ID,
             TypeInfo<TransformSystem>::ID,
             TypeInfo<RenderSystem>::ID,
@@ -104,7 +104,7 @@ namespace Syn
                     return;
                 }
             }
-            
+
             const FrustumCollider& frustum = cameraComp.frustum;
             const auto& transformComp = transformPool->Get(entity);
 
@@ -179,16 +179,21 @@ namespace Syn
                 if (meshCount > 1)
                 {
                     GpuMeshCollider localCollider;
+                    glm::mat4 meshToWorld = transform;
 
+                    // Skinned colliders are already in model space; static ones are mesh-local and need the node transform.
                     if (hasAnimation) {
                         uint32_t frameOffset = animFrameIndex * animResource->cpuData.descriptor.globalMeshCount;
                         localCollider = animResource->cpuData.frameMeshColliders[frameOffset + m];
                     }
                     else {
                         localCollider = resource->cpuData.meshColliders[m];
+                        uint32_t nodeIdx = drawData->Models.meshAllocations[modelAlloc.meshAllocationOffset + (m * 4)].nodeIndex;
+                        if (nodeIdx < resource->cpuData.nodeTransforms.size())
+                            meshToWorld = transform * resource->cpuData.nodeTransforms[nodeIdx];
                     }
 
-                    worldCollider = MeshUtils::TransformCollider(localCollider, transform);
+                    worldCollider = MeshUtils::TransformCollider(localCollider, meshToWorld);
 
                     if (!parentFullyInside && settings->culling.enableFrustumCulling && settings->culling.enableMeshFrustumCulling)
                         isVisible = CollisionTester::IsInFrustum(worldCollider, frustum);
@@ -203,7 +208,7 @@ namespace Syn
                         worldCollider.center, worldCollider.radius,
                         cameraComp.view, cameraComp.proj, cameraComp.nearPlane, screenRes);
 
-                    if (screenSizePixels < 1.0f) 
+                    if (screenSizePixels < 1.0f)
                         continue;
 
                     uint32_t lod = CollisionTester::CalculateLodFromScreenSize(screenSizePixels);
@@ -259,9 +264,9 @@ namespace Syn
                             drawData->Models.instances[bufferIndex] = payload;
                         }
                     }
-                }      
+                }
             }
-        };
+            };
 
         const auto& staticEntities = transformPool->GetStorage().GetStaticEntities();
         const auto& dynamicEntities = transformPool->GetStorage().GetDynamicEntities();
@@ -362,7 +367,7 @@ namespace Syn
                     drawData->Models.indirectBuffer.Write(frameIndex, drawData->Models.meshletCmds.Data(), meshletSize, meshletGpuOffset);
                 }
 
-				auto totalCommandCount = drawData->Models.activeTraditionalCount + drawData->Models.activeMeshletCount;
+                auto totalCommandCount = drawData->Models.activeTraditionalCount + drawData->Models.activeMeshletCount;
                 if (totalCommandCount > 0)
                 {
                     drawData->Debug.modelAabbIndirectBuffer.Write(frameIndex, drawData->Debug.modelAabbCmds.Data(), totalCommandCount * sizeof(VkDrawIndirectCommand), 0);

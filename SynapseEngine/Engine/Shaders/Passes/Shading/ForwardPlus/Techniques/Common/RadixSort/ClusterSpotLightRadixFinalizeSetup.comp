@@ -1,0 +1,43 @@
+// Copyright (C) 2026 Tamás Péter
+// This file is part of SynapseEngine.
+//
+// SynapseEngine is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// SynapseEngine is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
+
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_buffer_reference2 : require
+#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
+
+#include "../../../../../../Includes/Core.glsl"
+#include "../../../../../../Includes/Common/Cluster.glsl"
+#include "../../../../../../Includes/Common/ForwardPlusDispatch.glsl"
+
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1) in;
+
+#include "../../../../../../Includes/PushConstants/ClusterRadixPC.glsl"
+
+layout(push_constant) uniform PushConstants {
+    ClusterRadixPC pc;
+};
+
+void main() {
+    uint rawPairCount = GET_RADIX_PAIR_COUNT(pc.pairCountBufferAddr);
+    uint clampedCount = min(rawPairCount, pc.maxPairCapacity);
+
+    // Clamp pairCount before vrdxCmdSort so radix sort never reads out of bounds.
+    GET_RADIX_PAIR_COUNT(pc.pairCountBufferAddr) = clampedCount;
+
+    uint groupCountX = (clampedCount + 255u) / 256u;
+    GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).spotRadixFinalize = uvec4(groupCountX, 1, 1, 0);
+}

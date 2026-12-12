@@ -1,14 +1,14 @@
 #include "ForwardPlusPipelineDBC.h"
 #include "Engine/Scene/Scene.h"
-#include "Engine/Render/Passes/Shading/ForwardPlus/Techniques/DBC/Passes/ClusterUberCullingPassDBC.h"
-#include "Engine/Render/Passes/Shading/ForwardPlus/Techniques/DBC/Passes/ClusterLightWriteSyncPassDBC.h"
+#include "Engine/Render/Passes/Shading/ForwardPlus/Techniques/DBC/Passes/ClusterSetupPassDBC.h"
+#include "Engine/Render/Passes/Shading/ForwardPlus/Techniques/Common/ClusterLightCullingPipeline.h"
 
 namespace Syn {
     ForwardPlusPipelineDBC::ForwardPlusPipelineDBC()
         : RenderPipeline("ForwardPlusPipelineDBC", PassGroupNames::UndefinedPasses)
     {
-        AddPass(std::make_unique<ClusterUberCullingPassDBC>());
-        AddPass(std::make_unique<ClusterLightWriteSyncPassDBC>());
+        AddPass(std::make_unique<ClusterSetupPassDBC>());
+        AddPass(std::make_unique<ClusterLightCullingPipeline>());
     }
 
     bool ForwardPlusPipelineDBC::ShouldExecute(const RenderContext& context) const {

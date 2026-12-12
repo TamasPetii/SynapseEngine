@@ -26,7 +26,7 @@
   },
 
   "sponza": {
-    "enabled": false,
+    "enabled": true,
     "path": "../External/glTF-Sample-Assets/Models/Sponza/glTF/Sponza.gltf",
     "count": 1,
     "scale": 25,
@@ -38,7 +38,7 @@
   },
 
   "bistro_exterior": {
-    "enabled": true,
+    "enabled": false,
     "path": "C:\\Users\\User\\Desktop\\Models\\Bistro\\BistroExterior.fbx",
     "count": 1,
     "scale": 5,
@@ -50,7 +50,7 @@
   },
 
   "bistro_interior": {
-    "enabled": true,
+    "enabled": false,
     "path": "C:\\Users\\User\\Desktop\\Models\\Bistro\\BistroInterior.fbx",
     "count": 1,
     "scale": 5,
@@ -63,7 +63,7 @@
 
   "usd_city": {
     "enabled": false,
-    "path": "C:\\Users\\User\\Desktop\\Models\\CityTowerDemoPack\\Demos\\AEC\\TowerDemo\\CityTowerDemopack\\World_CityTowerDemopack.usd",
+    "path": "C:\\Users\\User\\Desktop\\Models\\CityDemoPack\\Demos\\AEC\\TowerDemo\\CityDemopack\\World_CityDemopack.usd",
     "count": 1,
     "scale": 1,
     "first_at_origin": true,
@@ -74,9 +74,9 @@
   },
 
   "damaged_helmet": {
-    "enabled": false,
+    "enabled": true,
     "path": "../External/glTF-Sample-Assets/Models/DamagedHelmet/glTF/DamagedHelmet.gltf",
-    "count": 1,
+    "count": 5,
     "scale": 5,
     "first_at_origin": true,
     "spread": 400,
@@ -88,7 +88,7 @@
   "dragon": {
     "enabled": true,
     "path": "C:\\Users\\User\\Desktop\\Models\\Dragon\\dragon.obj",
-    "count": 100,
+    "count": 25,
     "scale": 10,
     "first_at_origin": true,
     "spread": 400,
@@ -110,9 +110,9 @@
   },
 
   "characters": {
-    "enabled": true,
+    "enabled": false,
     "path": "../External/glTF-Sample-Assets/Models/BrainStem/glTF/BrainStem.gltf",
-    "count": 100,
+    "count": 1000,
     "scale": 5,
     "first_at_origin": false,
     "spread": 400,
@@ -124,7 +124,7 @@
   "custom_shape": {
     "enabled": false,
     "shape": "Cube",
-    "count": 0,
+    "count": 10000,
     "scale": 1,
     "first_at_origin": false,
     "spread": 800,
@@ -142,8 +142,8 @@
 
   "materials": {
     "use_unique_materials": false,
-    "shared_material_count": 100,
-    "random_transparency": true
+    "shared_material_count": 1000,
+    "random_transparency": false
   },
 
   "static_geometry": {
@@ -166,9 +166,9 @@
   },
 
   "lights": {
-    "spread": 400,
+    "spread": 300,
     "min_height": 0,
-    "max_height": 100,
+    "max_height": 150,
     "directional": {
       "count": 1,
       "shadow_count": 0,
@@ -176,18 +176,18 @@
       "rotation": [ 92, 320, 215 ]
     },
     "point": {
-      "count": 1,
+      "count": 2048,
       "shadow_count": 0,
-      "strength": 5,
+      "strength": 3,
       "min_radius": 5,
-      "max_radius": 55
+      "max_radius": 20
     },
     "spot": {
-      "count": 1,
+      "count": 2048,
       "shadow_count": 0,
-      "strength": 5,
-      "min_range": 25,
-      "max_range": 75
+      "strength": 3,
+      "min_range": 10,
+      "max_range": 45
     }
   }
 }

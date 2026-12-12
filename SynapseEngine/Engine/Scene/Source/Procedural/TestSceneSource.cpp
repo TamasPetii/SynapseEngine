@@ -48,7 +48,7 @@
 #include "Engine/Audio/AudioManager.h"
 #include "Engine/Video/VideoManager.h"
 #include "Engine/Environment/EnvironmentManager.h"
-
+ 
 #include <random>
 #include <fstream>
 #include <string>
@@ -591,7 +591,6 @@ namespace Syn
                     registry.AddComponent<ModelComponent>(e);
                     registry.AddComponent<MaterialOverrideComponent>(e);
                     registry.AddComponent<PipelineOverrideComponent>(e);
-                    registry.AddComponent<AudioSourceComponent>(e);
 
                     auto& transform = registry.GetComponent<TransformComponent>(e);
                     if (i > 0 || !firstAtOrigin) {
@@ -601,22 +600,26 @@ namespace Syn
                     }
                     transform.scale = glm::vec3(scale);
 
-                    registry.GetComponent<ModelComponent>(e).modelIndex = modelId;
-                    auto& audio = registry.GetComponent<AudioSourceComponent>(e);
-                    audio.soundIndex = soundId;
-                    audio.isSpatialized = true;
-                    audio.loop = true;
-                    audio.play = true;
-                    audio.volume = 0.3f;
-                    audio.minDistance = 2.0f;
-                    audio.maxDistance = 50.0f;
+                    if (i == 0)
+                    {
+                        registry.AddComponent<AudioSourceComponent>(e);
+                        registry.GetComponent<ModelComponent>(e).modelIndex = modelId;
+                        auto& audio = registry.GetComponent<AudioSourceComponent>(e);
+                        audio.soundIndex = soundId;
+                        audio.isSpatialized = true;
+                        audio.loop = true;
+                        audio.play = true;
+                        audio.volume = 0.3f;
+                        audio.minDistance = 2.0f;
+                        audio.maxDistance = 50.0f;
+                        registry.GetPool<AudioSourceComponent>()->SetCategory(e, StorageCategory::Static);
+                    }
 
                     registry.GetPool<TransformComponent>()->SetCategory(e, StorageCategory::Static);
                     registry.GetPool<ModelComponent>()->SetCategory(e, StorageCategory::Static);
                     registry.GetPool<MaterialOverrideComponent>()->SetCategory(e, StorageCategory::Static);
                     registry.GetPool<PipelineOverrideComponent>()->SetCategory(e, StorageCategory::Static);
                     registry.GetPool<TagComponent>()->SetCategory(e, StorageCategory::Static);
-                    registry.GetPool<AudioSourceComponent>()->SetCategory(e, StorageCategory::Static);
 
                     hm->AttachChild(rootEnvironment, e);
                 }

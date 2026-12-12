@@ -205,15 +205,15 @@ namespace Syn
             GpuMeshCollider worldCollider = MeshUtils::TransformCollider(globalLocalCollider, transformComp.transform);
 
             EntityCullData data{
-                .entity = entity, 
-                .transform = transformComp.transform, 
+                .entity = entity,
+                .transform = transformComp.transform,
                 .globalWorldCollider = worldCollider,
-                .meshCount = modelAlloc.meshAllocationCount / 4, 
+                .meshCount = modelAlloc.meshAllocationCount / 4,
                 .modelResource = modelResource,
-                .modelAlloc = &modelAlloc, 
-                .hasAnimation = hasAnimation, 
+                .modelAlloc = &modelAlloc,
+                .hasAnimation = hasAnimation,
                 .animFrameIndex = animFrameIndex,
-                .animResource = animResource, 
+                .animResource = animResource,
                 .materialOverrides = overrides,
                 .pipelineOverrides = pipeOverrides
             };
@@ -245,7 +245,15 @@ namespace Syn
                         data.animResource->cpuData.frameMeshColliders[(data.animFrameIndex * data.animResource->cpuData.descriptor.globalMeshCount) + m] :
                         data.modelResource->cpuData.meshColliders[m];
 
-                    worldCollider = MeshUtils::TransformCollider(localCollider, data.transform);
+                    // Skinned colliders are already in model space; static ones are mesh-local and need the node transform.
+                    glm::mat4 meshToWorld = data.transform;
+                    if (!data.hasAnimation) {
+                        uint32_t nodeIdx = drawData->Models.meshAllocations[data.modelAlloc->meshAllocationOffset + (m * 4)].nodeIndex;
+                        if (nodeIdx < data.modelResource->cpuData.nodeTransforms.size())
+                            meshToWorld = data.transform * data.modelResource->cpuData.nodeTransforms[nodeIdx];
+                    }
+
+                    worldCollider = MeshUtils::TransformCollider(localCollider, meshToWorld);
 
                     if (!parentFullyInside && settings->culling.enableFrustumCulling && settings->culling.enableMeshFrustumCulling) {
                         isVisible = CollisionTester::TestConeSphere(
@@ -317,14 +325,14 @@ namespace Syn
 
             IntersectionType visibility = chunkVisibility;
 
-            if (visibility == IntersectionType::Intersect && settings->culling.enableFrustumCulling && settings->culling.enableModelFrustumCulling) 
+            if (visibility == IntersectionType::Intersect && settings->culling.enableFrustumCulling && settings->culling.enableModelFrustumCulling)
             {
                 visibility = CollisionTester::TestConeSphereIntersectionType(
                     cone.pos, cone.dir, cone.range, cone.cosAngle, cone.sinAngle,
                     data.globalWorldCollider.center, data.globalWorldCollider.radius
                 );
 
-                if (visibility == IntersectionType::Outside) 
+                if (visibility == IntersectionType::Outside)
                     return;
             }
             else if (visibility == IntersectionType::Outside) {
@@ -393,7 +401,7 @@ namespace Syn
                         }
                     }
 
-                    if (!isVisibleInAnyLight) 
+                    if (!isVisibleInAnyLight)
                         return;
 
                     uint32_t slot = drawData->SpotLightShadow.visibleChunkCount.fetch_add(1, std::memory_order_relaxed);
@@ -456,7 +464,7 @@ namespace Syn
             for (uint32_t i = 0; i < appendedCount; ++i)
             {
                 const auto& item = _sortBuffer[i];
-				auto& mainGroup = drawData->Models;
+                auto& mainGroup = drawData->Models;
 
                 uint32_t isMeshlet = (item.drawCallKey >> 31) & 1;
                 uint32_t indirectIdx = item.drawCallKey & 0x7FFFFFFF;

@@ -24,6 +24,14 @@ namespace Syn {
         auto drawData = context.scene->GetSceneDrawData();
         uint32_t fIdx = context.frameIndex;
 
+        Vk::BufferBarrierInfo clusterBarrier{};
+        clusterBarrier.buffer = drawData->ForwardPlus.clusterListBuffer.GetHandle(fIdx);
+        clusterBarrier.srcStage = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
+        clusterBarrier.srcAccess = VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT;
+        clusterBarrier.dstStage = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
+        clusterBarrier.dstAccess = VK_ACCESS_2_SHADER_STORAGE_READ_BIT;
+        Vk::BufferUtils::InsertBarrier(context.cmd, clusterBarrier);
+
         Vk::BufferBarrierInfo pBarrier{};
         pBarrier.buffer = drawData->ForwardPlus.pointLightIndexBuffer.GetHandle(fIdx);
         pBarrier.srcStage = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
