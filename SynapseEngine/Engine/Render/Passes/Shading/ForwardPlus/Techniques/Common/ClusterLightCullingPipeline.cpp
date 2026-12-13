@@ -24,6 +24,7 @@
 #include "Engine/Render/Passes/Shading/ForwardPlus/Techniques/Common/DoubleCulling/Pipeline/ClusterDoubleCullingNativePipeline.h"
 #include "Engine/Render/Passes/Shading/ForwardPlus/Techniques/Common/RadixSort/Pipeline/ClusterRadixSortPipeline.h"
 #include "Engine/Render/Passes/Shading/ForwardPlus/Techniques/Common/Bitmatrix/Pipeline/ClusterBitmatrixPipeline.h"
+#include "Engine/Render/Passes/Shading/ForwardPlus/Techniques/Common/LinkedList/Pipeline/ClusterLinkedListPipeline.h"
 
 namespace Syn {
     ClusterLightCullingPipeline::ClusterLightCullingPipeline()
@@ -34,6 +35,7 @@ namespace Syn {
         AddPass(std::make_unique<ClusterDoubleCullingNativePipeline>());
         AddPass(std::make_unique<ClusterRadixSortPipeline>());
         AddPass(std::make_unique<ClusterBitmatrixPipeline>());
+        AddPass(std::make_unique<ClusterLinkedListPipeline>());
 
         // Shared Single Fast Path (dispatched when 0 < visibleLights <= MAX_FAST_PATH_LIGHTS)
         AddPass(std::make_unique<ClusterPointLightSingleCollabPass>());

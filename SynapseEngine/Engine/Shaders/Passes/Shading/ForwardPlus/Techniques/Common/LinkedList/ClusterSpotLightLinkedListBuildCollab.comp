@@ -1,0 +1,179 @@
+// Copyright (C) 2026 Tamás Péter
+// This file is part of SynapseEngine.
+//
+// SynapseEngine is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// SynapseEngine is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
+
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_buffer_reference2 : require
+#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
+#extension GL_KHR_shader_subgroup_basic : require
+#extension GL_KHR_shader_subgroup_arithmetic : require
+#extension GL_KHR_shader_subgroup_ballot : require
+
+#include "../../../../../../Includes/Core.glsl"
+#include "../../../../../../Includes/Common/FrameGlobalContext.glsl"
+#include "../../../../../../Includes/Common/Camera.glsl"
+#include "../../../../../../Includes/Common/Cluster.glsl"
+#include "../../../../../../Includes/Common/SpotLight.glsl"
+#include "../../../../../../Includes/Common/IndirectCommand.glsl"
+#include "../../../../../../Includes/Utils/CullingMath.glsl"
+#include "../../../../../../Includes/Utils/ClusterMath.glsl"
+#include "../../../../../../Includes/Utils/CullingUtils.glsl"
+
+#ifdef USE_CLUSTER_COLLAB_64_THREADS
+#define COLLAB_GROUP_SIZE 64
+#else
+#define COLLAB_GROUP_SIZE 32
+#endif
+
+layout(local_size_x = COLLAB_GROUP_SIZE, local_size_y = 1, local_size_z = 1) in;
+
+#include "../../../../../../Includes/PushConstants/ClusterLinkedListPC.glsl"
+
+layout(push_constant) uniform PushConstants {
+    ClusterLinkedListPC pc;
+};
+
+shared vec3 s_clusterSphereCenter;
+shared float s_clusterSphereRadius;
+shared float s_clusterMinZ;
+shared float s_clusterMaxZ;
+shared uint s_clusterDepthMask;
+shared uint s_clusterHead;
+shared uint s_clusterCount;
+
+#ifdef USE_CLUSTER_FRUSTUM_VS_SPOT_SPHERE_CULLING
+shared vec4 s_clusterPlanes[6];
+#endif
+
+void main() {
+    FrameGlobalContext ctx = GET_FRAME_CONTEXT(pc.frameGlobalContextBufferAddr);
+
+    uint threadId = gl_LocalInvocationID.x;
+    uint clusterIdx = gl_WorkGroupID.x;
+
+    uint activeClusterCount = GET_CLUSTER_COUNT(ctx.forwardPlusClusterCountBufferAddr);
+    if (clusterIdx >= activeClusterCount) return;
+
+    uint totalLights = GET_VK_DRAW_CMD(ctx.spotLightIndirectCommandBufferAddr, 0).instanceCount;
+    if (totalLights == 0u) return;
+
+    uint cameraIdx = GET_SPARSE_INDEX(ctx.cameraSparseMapBufferAddr, ctx.mainCameraEntity);
+    CameraComponent camera = GET_CAMERA(ctx.cameraBufferAddr, cameraIdx);
+
+    if (threadId == 0u) {
+        ClusterData cluster = GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, clusterIdx);
+        s_clusterMinZ = cluster.minZ;
+        s_clusterMaxZ = cluster.maxZ;
+        s_clusterDepthMask = cluster.depthMask;
+        s_clusterHead = INVALID_INDEX;
+        s_clusterCount = 0u;
+
+        vec3 aabbMin, aabbMax;
+        GetClusterViewSpaceAABB(
+            cluster.tileIndex, ctx.tileCountX, ctx.tileSize, ctx.screenWidth, ctx.screenHeight,
+            cluster.minZ, cluster.maxZ, camera.projVulkanInv,
+            aabbMin, aabbMax
+        );
+
+        vec3 extents = (aabbMax - aabbMin) * 0.5;
+        s_clusterSphereCenter = aabbMin + extents;
+        s_clusterSphereRadius = length(extents);
+
+#ifdef USE_CLUSTER_FRUSTUM_VS_SPOT_SPHERE_CULLING
+        ivec2 tileId = ivec2(cluster.tileIndex % ctx.tileCountX, cluster.tileIndex / ctx.tileCountX);
+        GetClusterFrustumPlanes(
+            tileId, ctx.tileSize, ctx.screenWidth, ctx.screenHeight,
+            cluster.minZ, cluster.maxZ, camera.projVulkanInv,
+            s_clusterPlanes
+        );
+#endif
+    }
+
+    barrier();
+
+    float depthRangeRecip = 31.0 / max(0.0001, s_clusterMaxZ - s_clusterMinZ);
+
+    for (uint base = 0u; base < totalLights; base += gl_WorkGroupSize.x) {
+        uint i = base + threadId;
+        uint entityIdx = INVALID_INDEX;
+        bool isIntersecting = false;
+
+        if (i < totalLights) {
+            entityIdx = GET_SPOT_VISIBLE_LIGHT(ctx.spotLightVisibleIndexBufferAddr, i);
+            uint denseIdx = GET_SPARSE_INDEX(ctx.spotLightSparseMapBufferAddr, entityIdx);
+            SpotLightColliderGPU collider = GET_SPOT_LIGHT_COLLIDER(ctx.spotLightColliderBufferAddr, denseIdx);
+
+            vec3 viewSpacePos = (camera.view * vec4(collider.worldPos, 1.0)).xyz;
+            vec3 viewSpaceDir = normalize(mat3(camera.view) * collider.worldDir);
+
+#ifdef USE_CLUSTER_FRUSTUM_VS_SPOT_SPHERE_CULLING
+            uint cullResult = TestSphereFrustum(viewSpacePos, collider.range, s_clusterPlanes);
+            isIntersecting = (cullResult != 0u);
+#else
+            isIntersecting = TestConeSphere(
+                viewSpacePos, viewSpaceDir,
+                collider.range, collider.outerAngleCos, collider.outerAngleSin,
+                s_clusterSphereCenter, s_clusterSphereRadius
+            );
+#endif
+
+            if (isIntersecting && s_clusterDepthMask != 0xFFFFFFFFu) {
+                float viewZPos = abs(viewSpacePos.z);
+                uint lightMask = ConstructEntityDepthMask(viewZPos - collider.range, viewZPos + collider.range, s_clusterMinZ, depthRangeRecip);
+                if ((s_clusterDepthMask & lightMask) == 0u) {
+                    isIntersecting = false;
+                }
+            }
+        }
+
+        uvec4 ballot = subgroupBallot(isIntersecting);
+        uint activeCount = subgroupBallotBitCount(ballot);
+
+        uint baseLink = 0u;
+        uint validCount = 0u;
+        uint prevHead = INVALID_INDEX;
+
+        if (subgroupElect() && activeCount > 0u) {
+            baseLink = atomicAdd(GET_LINKED_LIST_NEXT_LINK(pc.counterBufferAddr), activeCount);
+            if (baseLink < pc.maxNodeCapacity) {
+                validCount = min(activeCount, pc.maxNodeCapacity - baseLink);
+                prevHead = atomicExchange(s_clusterHead, baseLink + validCount - 1u);
+                atomicAdd(s_clusterCount, validCount);
+            }
+        }
+
+        baseLink = subgroupBroadcastFirst(baseLink);
+        validCount = subgroupBroadcastFirst(validCount);
+        prevHead = subgroupBroadcastFirst(prevHead);
+
+        uint localIdx = subgroupBallotExclusiveBitCount(ballot);
+
+        if (isIntersecting && localIdx < validCount) {
+            uint nodeIdx = baseLink + localIdx;
+            ClusterLightLinkNode node;
+            node.lightIndex = entityIdx;
+            node.nextLink = (localIdx == 0u) ? prevHead : (nodeIdx - 1u);
+            GET_LINKED_LIST_NODE(pc.nodeBufferAddr, nodeIdx) = node;
+        }
+    }
+
+    barrier();
+
+    if (threadId == 0u) {
+        GET_LINKED_LIST_HEAD(pc.headBufferAddr, clusterIdx) = s_clusterHead;
+        GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, clusterIdx).spotLightCount = s_clusterCount;
+    }
+}

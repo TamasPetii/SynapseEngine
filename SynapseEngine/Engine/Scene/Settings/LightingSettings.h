@@ -39,7 +39,8 @@ namespace Syn
     {
         DoubleCulling,
         RadixSort,
-        Bitmatrix
+        Bitmatrix,
+        LinkedList
     };
 
     enum SYN_API ClusterLightDispatchMode

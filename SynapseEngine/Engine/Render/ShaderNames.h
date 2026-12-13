@@ -114,6 +114,15 @@ namespace Syn
         static constexpr const char* ClusterSpotLightBitmatrixCullCollab = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/Bitmatrix/ClusterSpotLightBitmatrixCullCollab.comp";
         static constexpr const char* ClusterSpotLightBitmatrixCullNative = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/Bitmatrix/ClusterSpotLightBitmatrixCullNative.comp";
         static constexpr const char* ClusterSpotLightBitmatrixCompact = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/Bitmatrix/ClusterSpotLightBitmatrixCompact.comp";
+
+        // Forward+ Cluster Light Culling - Linked List (UE-style)
+        static constexpr const char* ClusterLinkedListDispatchSetup = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/LinkedList/ClusterLinkedListDispatchSetup.comp";
+        static constexpr const char* ClusterPointLightLinkedListBuildCollab = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/LinkedList/ClusterPointLightLinkedListBuildCollab.comp";
+        static constexpr const char* ClusterPointLightLinkedListBuildNative = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/LinkedList/ClusterPointLightLinkedListBuildNative.comp";
+        static constexpr const char* ClusterPointLightLinkedListCompact = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/LinkedList/ClusterPointLightLinkedListCompact.comp";
+        static constexpr const char* ClusterSpotLightLinkedListBuildCollab = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/LinkedList/ClusterSpotLightLinkedListBuildCollab.comp";
+        static constexpr const char* ClusterSpotLightLinkedListBuildNative = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/LinkedList/ClusterSpotLightLinkedListBuildNative.comp";
+        static constexpr const char* ClusterSpotLightLinkedListCompact = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/LinkedList/ClusterSpotLightLinkedListCompact.comp";
         
         static constexpr const char* ClusterSetupDHAC = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/DHAC/ClusterSetup.comp";
 

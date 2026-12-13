@@ -67,6 +67,27 @@ namespace Syn
 
         spotBitmatrixBuffer.Initialize({ "ForwardPlusDrawGroup_SpotBitmatrixBuffer", BufferStrategy::GpuOnly, frameCount, sizeof(uint32_t), storageUsage, 65536, 131072 });
         spotBitmatrixBuffer.UpdateCapacityAll(1);
+
+        // Linked List (UE-style) buffers
+        pointLinkedListHeadBuffer.Initialize({ "ForwardPlusDrawGroup_PointLinkedListHeadBuffer", BufferStrategy::GpuOnly, frameCount, sizeof(uint32_t), storageTransferUsage, 48000, 96000 });
+        pointLinkedListHeadBuffer.UpdateCapacityAll(1);
+
+        spotLinkedListHeadBuffer.Initialize({ "ForwardPlusDrawGroup_SpotLinkedListHeadBuffer", BufferStrategy::GpuOnly, frameCount, sizeof(uint32_t), storageTransferUsage, 48000, 96000 });
+        spotLinkedListHeadBuffer.UpdateCapacityAll(1);
+
+        // 8 bytes per ClusterLightLinkNode { uint lightIndex; uint nextLink; }
+        pointLinkedListNodeBuffer.Initialize({ "ForwardPlusDrawGroup_PointLinkedListNodeBuffer", BufferStrategy::GpuOnly, frameCount, sizeof(uint32_t) * 2, storageUsage, 65536, 131072 });
+        pointLinkedListNodeBuffer.UpdateCapacityAll(1);
+
+        spotLinkedListNodeBuffer.Initialize({ "ForwardPlusDrawGroup_SpotLinkedListNodeBuffer", BufferStrategy::GpuOnly, frameCount, sizeof(uint32_t) * 2, storageUsage, 65536, 131072 });
+        spotLinkedListNodeBuffer.UpdateCapacityAll(1);
+
+        // 2 uint32 counters: [0] = nextLink, [1] = nextCompactOffset
+        pointLinkedListCounterBuffer.Initialize({ "ForwardPlusDrawGroup_PointLinkedListCounterBuffer", BufferStrategy::GpuOnly, frameCount, sizeof(uint32_t) * 2, storageTransferUsage, 1, 1 });
+        pointLinkedListCounterBuffer.UpdateCapacityAll(1);
+
+        spotLinkedListCounterBuffer.Initialize({ "ForwardPlusDrawGroup_SpotLinkedListCounterBuffer", BufferStrategy::GpuOnly, frameCount, sizeof(uint32_t) * 2, storageTransferUsage, 1, 1 });
+        spotLinkedListCounterBuffer.UpdateCapacityAll(1);
     }
 
     void ForwardPlusDrawGroup::CoherentToGpuBufferSync(VkCommandBuffer cmd, uint32_t frameIndex) {
@@ -133,6 +154,25 @@ namespace Syn
 
             pointBitmatrixBuffer.UpdateCapacity(frameIndex, std::max<uint64_t>(pointBitmatrixWords, 1ull));
             spotBitmatrixBuffer.UpdateCapacity(frameIndex, std::max<uint64_t>(spotBitmatrixWords, 1ull));
+        }
+        else if (algorithm == ClusterLightCullingAlgorithm::LinkedList) {
+            constexpr uint64_t MAX_LINKED_LIST_NODES = 16'777'216ull;
+
+            uint64_t headCap = std::max<uint64_t>(maxClusters, 1ull);
+            pointLinkedListHeadBuffer.UpdateCapacity(frameIndex, headCap);
+            spotLinkedListHeadBuffer.UpdateCapacity(frameIndex, headCap);
+
+            uint64_t pointNodeCap = std::min<uint64_t>(
+                pointLightIndexBuffer.GetElementCount(frameIndex),
+                std::min<uint64_t>(techniqueMaxClusters * std::max<uint64_t>(pointLightCount, 1ull), MAX_LINKED_LIST_NODES)
+            );
+            uint64_t spotNodeCap = std::min<uint64_t>(
+                spotLightIndexBuffer.GetElementCount(frameIndex),
+                std::min<uint64_t>(techniqueMaxClusters * std::max<uint64_t>(spotLightCount, 1ull), MAX_LINKED_LIST_NODES)
+            );
+
+            pointLinkedListNodeBuffer.UpdateCapacity(frameIndex, std::max<uint64_t>(pointNodeCap, 1ull));
+            spotLinkedListNodeBuffer.UpdateCapacity(frameIndex, std::max<uint64_t>(spotNodeCap, 1ull));
         }
     }
 }

@@ -67,6 +67,15 @@ namespace Syn
         ForwardPlusDispatchCmd spotBitmatrixCullCollab;
         ForwardPlusDispatchCmd spotBitmatrixCullNative;
         ForwardPlusDispatchCmd spotBitmatrixCompact;
+
+        // Linked List (UE-style)
+        ForwardPlusDispatchCmd pointLinkedListBuildCollab;
+        ForwardPlusDispatchCmd pointLinkedListBuildNative;
+        ForwardPlusDispatchCmd pointLinkedListCompact;
+
+        ForwardPlusDispatchCmd spotLinkedListBuildCollab;
+        ForwardPlusDispatchCmd spotLinkedListBuildNative;
+        ForwardPlusDispatchCmd spotLinkedListCompact;
     };
 
     struct SYN_API ForwardPlusDrawGroup : public IDrawGroup 
@@ -104,6 +113,14 @@ namespace Syn
         // Bitmatrix buffers (allocated lazily when Bitmatrix algorithm is active)
         RenderBuffer pointBitmatrixBuffer;
         RenderBuffer spotBitmatrixBuffer;
+
+        // Linked List buffers (allocated lazily when LinkedList algorithm is active)
+        RenderBuffer pointLinkedListHeadBuffer;
+        RenderBuffer spotLinkedListHeadBuffer;
+        RenderBuffer pointLinkedListNodeBuffer;
+        RenderBuffer spotLinkedListNodeBuffer;
+        RenderBuffer pointLinkedListCounterBuffer;
+        RenderBuffer spotLinkedListCounterBuffer;
 
         uint32_t maxClusters = 0;
     };
