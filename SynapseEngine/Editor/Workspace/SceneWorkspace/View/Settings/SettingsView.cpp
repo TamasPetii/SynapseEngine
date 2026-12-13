@@ -155,9 +155,10 @@ namespace Syn {
                         }
 
                         const char* cullingAlgoNames[] = {
-                            "Double Culling (Count -> Scan -> Write)",
-                            "Radix Sort (Pairs -> Sort -> Finalize)",
-                            "Bitmatrix (Cull -> Scan -> Compact)"
+                            "Double Culling",
+                            "Radix Sort",
+                            "Bitmatrix",
+                            "Linked List"
                         };
                         int currentAlgo = (int)settings.lighting.clusterLightCullingAlgorithm;
 
@@ -168,8 +169,8 @@ namespace Syn {
                         }
 
                         const char* dispatchModeNames[] = {
-                            "Collaborative (32 Threads / Cluster)",
-                            "Native (1 Thread / Light)"
+                            "Collaborative",
+                            "Native 1 Thread"
                         };
                         int currentDispatchMode = (int)settings.lighting.clusterLightDispatchMode;
 

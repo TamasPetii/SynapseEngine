@@ -63,6 +63,15 @@ struct ForwardPlusDispatchArgs {
     uvec4 spotBitmatrixCullCollab;
     uvec4 spotBitmatrixCullNative;
     uvec4 spotBitmatrixCompact;
+
+    // Linked List (UE-style)
+    uvec4 pointLinkedListBuildCollab;
+    uvec4 pointLinkedListBuildNative;
+    uvec4 pointLinkedListCompact;
+
+    uvec4 spotLinkedListBuildCollab;
+    uvec4 spotLinkedListBuildNative;
+    uvec4 spotLinkedListCompact;
 };
 
 layout(buffer_reference, std430) restrict buffer ForwardPlusDispatchArgsBuffer { 
