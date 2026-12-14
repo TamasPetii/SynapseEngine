@@ -85,6 +85,8 @@ namespace Syn
         bool enableDeferredDirectionalLights;
 
         // Forward+ Features Toggles
+        bool enableForwardPlusOpaqueClustering;
+        bool enableForwardPlusTransparentClustering;
         bool enableForwardPlusEmissiveAo;
         bool enableForwardPlusPointLights;
         bool enableForwardPlusSpotLights;

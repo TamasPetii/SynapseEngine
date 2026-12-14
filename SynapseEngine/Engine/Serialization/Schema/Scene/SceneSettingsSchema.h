@@ -100,6 +100,8 @@ namespace Syn
             ar.Property("enableDeferredDirectionalLights", settings.enableDeferredDirectionalLights);
 
             // Forward+ Features Toggles
+            ar.Property("enableForwardPlusOpaqueClustering", settings.enableForwardPlusOpaqueClustering);
+            ar.Property("enableForwardPlusTransparentClustering", settings.enableForwardPlusTransparentClustering);
             ar.Property("enableForwardPlusEmissiveAo", settings.enableForwardPlusEmissiveAo);
             ar.Property("enableForwardPlusPointLights", settings.enableForwardPlusPointLights);
             ar.Property("enableForwardPlusSpotLights", settings.enableForwardPlusSpotLights);
@@ -169,6 +171,10 @@ namespace Syn
             ar.Property("enableSpotLightAabbWireframe", settings.enableSpotLightAabbWireframe);
             ar.Property("enableSpotLightConeWireframe", settings.enableSpotLightConeWireframe);
             ar.Property("enableSpotLightPyramidWireframe", settings.enableSpotLightPyramidWireframe);
+
+            // Forward+ Cluster Wireframes
+            ar.Property("enableForwardPlusOpaqueClusterWireframe", settings.enableForwardPlusOpaqueClusterWireframe);
+            ar.Property("enableForwardPlusTransparentClusterWireframe", settings.enableForwardPlusTransparentClusterWireframe);
 
             // Physics Colliders
             ar.Property("enablePhysicsWireframe", settings.enablePhysicsWireframe);

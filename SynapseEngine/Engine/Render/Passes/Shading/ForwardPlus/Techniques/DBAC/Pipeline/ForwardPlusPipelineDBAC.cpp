@@ -12,7 +12,8 @@ namespace Syn
     {
         AddPass(std::make_unique<TileSetupPassDBAC>());
         AddPass(std::make_unique<ClusterSetupPassDBAC>());
-        AddPass(std::make_unique<ClusterLightCullingPipeline>());
+        AddPass(std::make_unique<ClusterLightCullingPipeline>(ClusterPassDomain::Opaque));
+        AddPass(std::make_unique<ClusterLightCullingPipeline>(ClusterPassDomain::Transparent));
     }
 
     bool ForwardPlusPipelineDBAC::ShouldExecute(const RenderContext& context) const {

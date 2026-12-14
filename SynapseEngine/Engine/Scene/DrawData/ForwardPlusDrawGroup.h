@@ -115,7 +115,9 @@ namespace Syn
         RenderBuffer transparentSpotLightIndexBuffer;
 
         static bool UsesSeparatedTransparentClusters(ForwardPlusTechnique technique) {
-            return technique == ForwardPlusTechnique::DBC || technique == ForwardPlusTechnique::DBBC;
+            return technique == ForwardPlusTechnique::DBC
+                || technique == ForwardPlusTechnique::DBBC
+                || technique == ForwardPlusTechnique::DBAC;
         }
 
         RenderBuffer& GetTileGridBuffer(ClusterPassDomain domain) {
@@ -133,6 +135,13 @@ namespace Syn
         RenderBuffer& GetSpotLightIndexBuffer(ClusterPassDomain domain) {
             return (domain == ClusterPassDomain::Transparent) ? transparentSpotLightIndexBuffer : spotLightIndexBuffer;
         }
+        RenderBuffer& GetClusterWireframeCmdBuffer(ClusterPassDomain domain) {
+            return (domain == ClusterPassDomain::Transparent) ? transparentClusterWireframeCmdBuffer : opaqueClusterWireframeCmdBuffer;
+        }
+
+        // Debug cluster wireframe indirect draw command buffers (VkDrawIndirectCommand)
+        RenderBuffer opaqueClusterWireframeCmdBuffer;
+        RenderBuffer transparentClusterWireframeCmdBuffer;
 
         // Radix Sort Pairs buffers (allocated lazily when RadixSort algorithm is active)
         RenderBuffer pointRadixKeyBuffer;

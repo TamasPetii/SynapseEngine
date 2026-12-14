@@ -59,6 +59,10 @@ namespace Syn
         bool enableSpotLightConeWireframe;
         bool enableSpotLightPyramidWireframe;
 
+        // Forward+ Cluster Wireframes
+        bool enableForwardPlusOpaqueClusterWireframe;
+        bool enableForwardPlusTransparentClusterWireframe;
+
         // Physics Colliders
         bool enablePhysicsWireframe;
 

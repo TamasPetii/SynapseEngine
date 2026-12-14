@@ -228,6 +228,9 @@ namespace Syn {
                             settings.lighting.tileSize = sizes[currentTileSizeIndex];
                             changed = true;
                         }
+
+                        changed |= Syn::UI::PropertyCheckbox("Opaque Light Culling", settings.lighting.enableForwardPlusOpaqueClustering);
+                        changed |= Syn::UI::PropertyCheckbox("Transparent Light Culling", settings.lighting.enableForwardPlusTransparentClustering);
                     }
 
                     Syn::UI::PropertySeparator();
@@ -496,6 +499,12 @@ namespace Syn {
                     changed |= Syn::UI::PropertyCheckbox("Static Chunk AABB", settings.debug.enableStaticChunkAabbWireframe);
                     changed |= Syn::UI::PropertyCheckbox("Morton Chunk AABB", settings.debug.enableMortonChunkAabbWireframe);
                     changed |= Syn::UI::PropertyCheckbox("Meshlet Cone", settings.debug.enableWireframeMeshletCone);
+
+                    Syn::UI::PropertySeparator();
+
+                    drawSectionHeader("Forward+ Clusters");
+                    changed |= Syn::UI::PropertyCheckbox("Opaque Clusters", settings.debug.enableForwardPlusOpaqueClusterWireframe);
+                    changed |= Syn::UI::PropertyCheckbox("Transparent Clusters", settings.debug.enableForwardPlusTransparentClusterWireframe);
 
                     Syn::UI::PropertySeparator();
 

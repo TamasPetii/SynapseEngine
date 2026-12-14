@@ -36,6 +36,8 @@ namespace Syn
     }
 
     bool ForwardPlusClusteringPipeline::ShouldExecute(const RenderContext& context) const {
-        return context.scene->GetSettings()->lighting.pipelineType == PipelineType::ForwardPlus;
+        const auto& lighting = context.scene->GetSettings()->lighting;
+        return lighting.pipelineType == PipelineType::ForwardPlus
+            && (lighting.enableForwardPlusOpaqueClustering || lighting.enableForwardPlusTransparentClustering);
     }
 }

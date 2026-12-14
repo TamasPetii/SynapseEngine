@@ -22,7 +22,7 @@ namespace Syn
     {
         VkBufferUsageFlags storageUsage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
         VkBufferUsageFlags storageTransferUsage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
-        VkBufferUsageFlags indirectUsage = VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
+        VkBufferUsageFlags indirectUsage = VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
 
         tileGridBuffer.Initialize({ "ForwardPlusDrawGroup_TileGridBuffer", BufferStrategy::GpuOnly, frameCount, 16, storageUsage, 3000, 6000 });
 		tileGridBuffer.UpdateCapacityAll(1); 
@@ -57,6 +57,13 @@ namespace Syn
 
         transparentSpotLightIndexBuffer.Initialize({ "ForwardPlusDrawGroup_TransparentSpotLightIndexBuffer", BufferStrategy::GpuOnly, frameCount, sizeof(uint32_t), storageUsage, 10000, 20000 });
         transparentSpotLightIndexBuffer.UpdateCapacityAll(1);
+
+        // Debug cluster wireframe indirect draw command buffers
+        opaqueClusterWireframeCmdBuffer.Initialize({ "ForwardPlusDrawGroup_OpaqueClusterWireframeCmdBuffer", BufferStrategy::GpuOnly, frameCount, sizeof(VkDrawIndirectCommand), indirectUsage, 1, 1 });
+        opaqueClusterWireframeCmdBuffer.UpdateCapacityAll(1);
+
+        transparentClusterWireframeCmdBuffer.Initialize({ "ForwardPlusDrawGroup_TransparentClusterWireframeCmdBuffer", BufferStrategy::GpuOnly, frameCount, sizeof(VkDrawIndirectCommand), indirectUsage, 1, 1 });
+        transparentClusterWireframeCmdBuffer.UpdateCapacityAll(1);
 
         // Radix Sort Pairs buffers
         pointRadixKeyBuffer.Initialize({ "ForwardPlusDrawGroup_PointRadixKeyBuffer", BufferStrategy::GpuOnly, frameCount, sizeof(uint32_t), storageTransferUsage, 65536, 131072 });
@@ -158,7 +165,7 @@ namespace Syn
         uint64_t scratchMaxSpotIndices = spotLightIndexBuffer.GetElementCount(frameIndex);
 
         if (UsesSeparatedTransparentClusters(technique)) {
-            uint64_t transparentMaxSlices = 1ull; // 1 slice for DBC/DBBC; future separated DHAC can use 16ull here.
+            uint64_t transparentMaxSlices = (technique == ForwardPlusTechnique::DBAC) ? 16ull : 1ull;
             uint64_t transparentClusterCap = static_cast<uint64_t>(gridX) * static_cast<uint64_t>(gridY) * transparentMaxSlices;
             transparentMaxClusters = static_cast<uint32_t>(std::max<uint64_t>(transparentClusterCap, 1ull));
 

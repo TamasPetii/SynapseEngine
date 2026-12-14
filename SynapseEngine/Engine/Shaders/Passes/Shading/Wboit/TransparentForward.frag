@@ -106,15 +106,52 @@ void main()
     float viewDepth = abs(viewPos.z);
     vec3 viewDir = normalize(camera.eye.xyz - worldPos);
 
-    uint tileX = uint(gl_FragCoord.x) / ctx.tileSize;
-    uint tileY = uint(gl_FragCoord.y) / ctx.tileSize;
-    uint tileIndex = tileY * ctx.tileCountX + tileX;
+    ClusterData cluster;
+    cluster.pointLightCount = 0u;
+    cluster.pointLightOffset = 0u;
+    cluster.spotLightCount = 0u;
+    cluster.spotLightOffset = 0u;
+    float mainViewDepth = viewDepth;
 
-    TileData tile = GET_TILE_DATA(ctx.forwardPlusTransparentTileGridListBufferAddr, tileIndex);
-    uint sliceIdx = GetClusterSliceIndex(viewDepth, tile.minZ, tile.maxZ, tile.sliceCount);
-    
-    uint clusterIndex = tile.clusterBaseOffset + sliceIdx;
-    ClusterData cluster = GET_CLUSTER_DATA(ctx.forwardPlusTransparentClusterListBufferAddr, clusterIndex);
+    if (ctx.activeCameraEntity == ctx.mainCameraEntity) {
+        uint tileX = min(uint(gl_FragCoord.x) / ctx.tileSize, ctx.tileCountX - 1u);
+        uint tileY = min(uint(gl_FragCoord.y) / ctx.tileSize, ctx.tileCountY - 1u);
+        uint tileIndex = tileY * ctx.tileCountX + tileX;
+
+        TileData tile = GET_TILE_DATA(ctx.forwardPlusTransparentTileGridListBufferAddr, tileIndex);
+        if (tile.sliceCount > 0u) {
+            uint sliceIdx = GetClusterSliceIndex(viewDepth, tile.minZ, tile.maxZ, tile.sliceCount);
+            uint clusterIndex = tile.clusterBaseOffset + sliceIdx;
+            cluster = GET_CLUSTER_DATA(ctx.forwardPlusTransparentClusterListBufferAddr, clusterIndex);
+        }
+    } else {
+        uint mainCameraDenseIndex = GET_SPARSE_INDEX(ctx.cameraSparseMapBufferAddr, ctx.mainCameraEntity);
+        CameraComponent mainCamera = GET_CAMERA(ctx.cameraBufferAddr, mainCameraDenseIndex);
+
+        vec4 mainViewPos = mainCamera.view * vec4(worldPos, 1.0);
+        mainViewDepth = abs(mainViewPos.z);
+
+        vec4 mainClipPos = mainCamera.viewProjVulkan * vec4(worldPos, 1.0);
+        if (mainClipPos.w > 0.0) {
+            vec3 mainNdc = mainClipPos.xyz / mainClipPos.w;
+            vec2 mainUV = mainNdc.xy * 0.5 + 0.5;
+            if (mainUV.x >= 0.0 && mainUV.x < 1.0 &&
+                mainUV.y >= 0.0 && mainUV.y < 1.0 &&
+                mainNdc.z >= 0.0 && mainNdc.z <= 1.0)
+            {
+                uint tileX = min(uint(mainUV.x * ctx.screenWidth) / ctx.tileSize, ctx.tileCountX - 1u);
+                uint tileY = min(uint(mainUV.y * ctx.screenHeight) / ctx.tileSize, ctx.tileCountY - 1u);
+                uint tileIndex = tileY * ctx.tileCountX + tileX;
+
+                TileData tile = GET_TILE_DATA(ctx.forwardPlusTransparentTileGridListBufferAddr, tileIndex);
+                if (tile.sliceCount > 0u) {
+                    uint sliceIdx = GetClusterSliceIndex(mainViewDepth, tile.minZ, tile.maxZ, tile.sliceCount);
+                    uint clusterIndex = tile.clusterBaseOffset + sliceIdx;
+                    cluster = GET_CLUSTER_DATA(ctx.forwardPlusTransparentClusterListBufferAddr, clusterIndex);
+                }
+            }
+        }
+    }
 
     //7. Simulate Lighting
     vec3 totalRadiance = vec3(0.0);
@@ -135,7 +172,7 @@ void main()
             worldPos,
             finalNormal,
             lightDir,
-            viewDepth,
+            mainViewDepth,
             dirLightShadowAtlas,
             dirLightShadowColorAtlas,
             dirLightStaticShadowAtlas,
@@ -152,7 +189,7 @@ void main()
         totalRadiance += lightContribution * shadowFactor;
     }
 
-    for (uint i = 0; i < cluster.pointLightCount && tile.sliceCount > 0 && ctx.enableForwardPlusPointLights == 1; ++i) {
+    for (uint i = 0; i < cluster.pointLightCount && ctx.enableForwardPlusPointLights == 1; ++i) {
         uint globalLightIndex = cluster.pointLightOffset + i;
         uint lightEntityIndex = GET_LIGHT_INDEX(ctx.forwardPlusTransparentPointLightIndexListBufferAddr, globalLightIndex);
         uint lightDenseIndex = GET_SPARSE_INDEX(ctx.pointLightSparseMapBufferAddr, lightEntityIndex);
@@ -179,7 +216,7 @@ void main()
         totalRadiance += shadowFactor * lightContribution;
     }
 
-    for (uint i = 0; i < cluster.spotLightCount && tile.sliceCount > 0 && ctx.enableForwardPlusSpotLights == 1; ++i) {
+    for (uint i = 0; i < cluster.spotLightCount && ctx.enableForwardPlusSpotLights == 1; ++i) {
         uint globalLightIndex = cluster.spotLightOffset + i;
         uint lightEntityIndex = GET_LIGHT_INDEX(ctx.forwardPlusTransparentSpotLightIndexListBufferAddr, globalLightIndex);
         uint lightDenseIndex = GET_SPARSE_INDEX(ctx.spotLightSparseMapBufferAddr, lightEntityIndex);
