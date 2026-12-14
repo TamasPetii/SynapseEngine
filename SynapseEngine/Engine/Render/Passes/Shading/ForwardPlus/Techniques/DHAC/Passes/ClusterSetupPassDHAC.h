@@ -18,6 +18,7 @@
 #include "Engine/SynApi.h"
 #include "Engine/Render/Passes/ComputePass.h"
 #include "Engine/Render/ComputeGroupSize.h"
+#include <array>
 
 namespace Syn {
     class SYN_API ClusterSetupPassDHAC : public ComputePass {
@@ -26,8 +27,12 @@ namespace Syn {
         std::string GetGroup() const override { return PassGroupNames::ForwardPlusClusterPasses; }
         void Initialize() override;
     protected:
+        void PrepareFrame(const RenderContext& context) override;
         void PushConstants(const RenderContext& context) override;
         void BindDescriptors(const RenderContext& context) override;
         void Dispatch(const RenderContext& context) override;
+    private:
+        std::array<uint32_t, 2> _shaderProgramIds{ UINT32_MAX, UINT32_MAX };
+        std::array<Vk::ShaderProgram*, 2> _shaderPrograms{ nullptr, nullptr };
     };
 }

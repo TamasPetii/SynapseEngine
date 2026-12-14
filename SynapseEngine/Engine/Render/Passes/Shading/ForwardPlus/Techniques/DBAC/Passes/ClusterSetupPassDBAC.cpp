@@ -12,12 +12,24 @@ namespace Syn {
 
     void ClusterSetupPassDBAC::Initialize() {
         auto shaderManager = ServiceLocator::Get<ShaderManager>();
-        Vk::ShaderProgramConfig config;
-        config.useDescriptorBuffers = false;
 
-        _shaderProgramId = shaderManager->LoadProgramAsync("ClusterSetupProgramDBAC", {
-            ShaderNames::ClusterSetupDBAC
-            }, config);
+        auto loadVariant = [&](size_t idx, const char* name, std::vector<std::string> defines) {
+            Vk::ShaderProgramConfig config;
+            config.useDescriptorBuffers = false;
+            config.defines = std::move(defines);
+            _shaderProgramIds[idx] = shaderManager->LoadProgramAsync(name, { ShaderNames::ClusterSetupDBAC }, config);
+        };
+
+        loadVariant(0, "ClusterSetupProgramDBAC_Log", {});
+        loadVariant(1, "ClusterSetupProgramDBAC_Linear", { ShaderDefines::UseClusterLinearSlicing });
+    }
+
+    void ClusterSetupPassDBAC::PrepareFrame(const RenderContext& context) {
+        size_t idx = (context.scene->GetSettings()->lighting.clusterSlicingMode == ClusterSlicingMode::Linear) ? 1u : 0u;
+        if (!_shaderPrograms[idx] && _shaderProgramIds[idx] != UINT32_MAX) {
+            _shaderPrograms[idx] = ServiceLocator::Get<ShaderManager>()->GetResource(_shaderProgramIds[idx]).get();
+        }
+        _shaderProgram = _shaderPrograms[idx];
     }
 
     void ClusterSetupPassDBAC::PushConstants(const RenderContext& context) {

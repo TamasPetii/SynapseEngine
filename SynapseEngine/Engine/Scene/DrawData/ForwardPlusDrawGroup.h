@@ -95,7 +95,8 @@ namespace Syn
             uint32_t pointLightCount = 0,
             uint32_t spotLightCount = 0,
             ForwardPlusTechnique technique = ForwardPlusTechnique::DHAC,
-            ClusterLightCullingAlgorithm algorithm = ClusterLightCullingAlgorithm::DoubleCulling
+            ClusterLightCullingAlgorithm algorithm = ClusterLightCullingAlgorithm::Bitmatrix,
+            uint32_t maxSlicesPerTile = 32
         );
 
         RenderBuffer tileGridBuffer;

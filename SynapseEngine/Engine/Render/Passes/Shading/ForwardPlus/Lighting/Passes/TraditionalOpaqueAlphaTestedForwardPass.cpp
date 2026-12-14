@@ -65,21 +65,25 @@ namespace Syn {
         auto videoManager = ServiceLocator::Get<VideoManager>();
         auto descriptorManager = ServiceLocator::Get<DescriptorManager>();
 
-        Vk::ShaderProgramConfig config;
-        config.useDescriptorBuffers = true;
-        config.defines = { ShaderDefines::EnableAlphaTest };
-        config.layoutOverride = [descriptorManager](uint32_t setIndex) {
-            if (setIndex == 0) {
-                return descriptorManager->GetBindlessLayout();
-            }
-            return VkDescriptorSetLayout{};
+        auto loadVariant = [&](size_t idx, const char* name, std::vector<std::string> defines) {
+            Vk::ShaderProgramConfig config;
+            config.useDescriptorBuffers = true;
+            config.defines = std::move(defines);
+            config.layoutOverride = [descriptorManager](uint32_t setIndex) {
+                if (setIndex == 0) {
+                    return descriptorManager->GetBindlessLayout();
+                }
+                return VkDescriptorSetLayout{};
             };
 
-
-        _shaderProgramId = shaderManager->LoadProgramAsync("TraditionalOpaqueAlphaTestedForwardProgram", {
-            ShaderNames::TraditionalVert,
-            ShaderNames::OpaqueForwardFrag
+            _shaderProgramIds[idx] = shaderManager->LoadProgramAsync(name, {
+                ShaderNames::TraditionalVert,
+                ShaderNames::OpaqueForwardFrag
             }, config);
+        };
+
+        loadVariant(0, "TraditionalOpaqueAlphaTestedForwardProgram_Log", { ShaderDefines::EnableAlphaTest });
+        loadVariant(1, "TraditionalOpaqueAlphaTestedForwardProgram_Linear", { ShaderDefines::EnableAlphaTest, ShaderDefines::UseClusterLinearSlicing });
 
         VkCullModeFlags cullMode = (_renderType == MaterialRenderType::AlphaTestedOpaque2Sided) ? VK_CULL_MODE_NONE : VK_CULL_MODE_BACK_BIT;
 
@@ -113,6 +117,12 @@ namespace Syn {
     }
 
     void TraditionalOpaqueAlphaTestedForwardPass::PrepareFrame(const RenderContext& context) {
+        size_t variantIdx = (context.scene->GetSettings()->lighting.clusterSlicingMode == ClusterSlicingMode::Linear) ? 1u : 0u;
+        if (!_shaderPrograms[variantIdx] && _shaderProgramIds[variantIdx] != UINT32_MAX) {
+            _shaderPrograms[variantIdx] = ServiceLocator::Get<ShaderManager>()->GetResource(_shaderProgramIds[variantIdx]).get();
+        }
+        _shaderProgram = _shaderPrograms[variantIdx];
+
         auto group = context.renderTargetManager->GetGroup(RenderTargetGroupNames::Main, context.frameIndex);
         VkExtent2D extent = { group->GetWidth(), group->GetHeight() };
         _graphicsState.renderArea = extent;

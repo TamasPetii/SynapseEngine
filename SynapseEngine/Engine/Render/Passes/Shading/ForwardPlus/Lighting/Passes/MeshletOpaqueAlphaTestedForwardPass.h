@@ -18,6 +18,7 @@
 #include "Engine/SynApi.h"
 #include "Engine/Render/Passes/GraphicsPass.h"
 #include "Engine/Material/MaterialRenderType.h"
+#include <array>
 
 namespace Syn {
     class SYN_API MeshletOpaqueAlphaTestedForwardPass : public GraphicsPass {
@@ -37,5 +38,7 @@ namespace Syn {
     private:
         MaterialRenderType _renderType;
         std::string _passName;
+        std::array<uint32_t, 2> _shaderProgramIds{ UINT32_MAX, UINT32_MAX };
+        std::array<Vk::ShaderProgram*, 2> _shaderPrograms{ nullptr, nullptr };
     };
 }

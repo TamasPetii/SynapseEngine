@@ -200,10 +200,10 @@ struct FrameGlobalContext {
     uint enablePointLightOcclusionCulling;
     uint enableSpotLightOcclusionCulling;
 
-    uint enableForwardPlusEmissiveAo;
-    uint enableForwardPlusPointLights;
-    uint enableForwardPlusSpotLights;
-    uint enableForwardPlusDirectionalLights;
+    uint enableEmissiveAo;
+    uint enablePointLights;
+    uint enableSpotLights;
+    uint enableDirectionalLights;
 
     uint globalIndirectCommandCount;
     uint globalTraditionalCommandsCount;
@@ -233,6 +233,7 @@ struct FrameGlobalContext {
     uint tileSize;
     uint tileCountX;
     uint tileCountY;
+    uint maxSlicesPerTile;
     float hizMipLevel;
     float sliceScaleFactor;
     uint forwardPlusMaxPointLightIndices;

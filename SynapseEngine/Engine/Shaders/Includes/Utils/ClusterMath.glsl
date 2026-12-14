@@ -58,29 +58,53 @@ void GetClusterViewSpaceAABB(
     aabbMax = max(max(max(minP0, minP1), max(minP2, minP3)), max(max(maxP0, maxP1), max(maxP2, maxP3)));
 }
 
-uint CalculateClusterSliceCount(float tileMinZ, float tileMaxZ, float sliceScaleFactor) {
+uint CalculateClusterSliceCount(float tileMinZ, float tileMaxZ, float sliceScaleFactor, uint maxSlices) {
     float range = tileMaxZ - tileMinZ;
-    if (range < 0.1) return 1;
+    if (range < 0.1 || maxSlices <= 1u) return 1u;
 
-    float ratio = tileMaxZ / tileMinZ;
+    float ratio = tileMaxZ / max(tileMinZ, 0.0001);
     uint slices = uint(log2(ratio) * sliceScaleFactor);
     
-    return clamp(slices + 1, 1, 16);
+    return clamp(slices + 1u, 1u, maxSlices);
+}
+
+void GetClusterSliceBounds(uint sliceIdx, uint sliceCount, float tileMinZ, float tileMaxZ, out float sliceMinZ, out float sliceMaxZ) {
+    if (sliceCount <= 1u) {
+        sliceMinZ = tileMinZ;
+        sliceMaxZ = tileMaxZ;
+        return;
+    }
+
+    float t0 = float(sliceIdx) / float(sliceCount);
+    float t1 = float(sliceIdx + 1u) / float(sliceCount);
+
+#ifdef USE_CLUSTER_LINEAR_SLICING
+    sliceMinZ = mix(tileMinZ, tileMaxZ, t0);
+    sliceMaxZ = mix(tileMinZ, tileMaxZ, t1);
+#else
+    float ratio = tileMaxZ / max(tileMinZ, 0.0001);
+    sliceMinZ = tileMinZ * pow(ratio, t0);
+    sliceMaxZ = tileMinZ * pow(ratio, t1);
+#endif
 }
 
 uint GetClusterSliceIndex(float viewSpaceDepth, float tileMinZ, float tileMaxZ, uint sliceCount) {
-    if (sliceCount == 0) return 0;
-    if (viewSpaceDepth <= tileMinZ) return 0;
-    if (viewSpaceDepth >= tileMaxZ) return sliceCount - 1;
-    if (sliceCount <= 1) return 0;
+    if (sliceCount <= 1u) return 0u;
+    if (viewSpaceDepth <= tileMinZ) return 0u;
+    if (viewSpaceDepth >= tileMaxZ) return sliceCount - 1u;
 
-    float ratio = tileMaxZ / tileMinZ;
+#ifdef USE_CLUSTER_LINEAR_SLICING
+    float range = max(tileMaxZ - tileMinZ, 0.0001);
+    float t = (viewSpaceDepth - tileMinZ) / range;
+    uint sliceIdx = uint(t * float(sliceCount));
+#else
+    float ratio = tileMaxZ / max(tileMinZ, 0.0001);
     float logTileRatio = log2(ratio);
-    float logDepthRatio = log2(viewSpaceDepth / tileMinZ);
-    
-    uint sliceIdx = uint((logDepthRatio / logTileRatio) * float(sliceCount));
+    float logDepthRatio = log2(viewSpaceDepth / max(tileMinZ, 0.0001));
+    uint sliceIdx = uint((logDepthRatio / max(logTileRatio, 0.0001)) * float(sliceCount));
+#endif
 
-    return clamp(sliceIdx, 0, sliceCount - 1);
+    return clamp(sliceIdx, 0u, sliceCount - 1u);
 }
 
 uint ConstructEntityDepthMask(float minZ, float maxZ, float depthRangeMin, float depthRangeRecip) {

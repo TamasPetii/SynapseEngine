@@ -125,15 +125,15 @@ namespace Syn
         uint32_t pointLightCount,
         uint32_t spotLightCount,
         ForwardPlusTechnique technique,
-        ClusterLightCullingAlgorithm algorithm)
+        ClusterLightCullingAlgorithm algorithm,
+        uint32_t maxSlicesPerTile)
     {
         uint32_t gridX = ComputeGroupSize::CalculateDispatchCount(width, tileSize);
         uint32_t gridY = ComputeGroupSize::CalculateDispatchCount(height, tileSize);
 
-        uint64_t techniqueMaxSlices = 16ull;
-        if (technique == ForwardPlusTechnique::VFC) {
-            techniqueMaxSlices = 32ull;
-        } else if (technique == ForwardPlusTechnique::DBC || technique == ForwardPlusTechnique::DBBC) {
+        uint64_t clampedMaxSlices = std::clamp<uint64_t>(maxSlicesPerTile, 1ull, 64ull);
+        uint64_t techniqueMaxSlices = clampedMaxSlices;
+        if (technique == ForwardPlusTechnique::DBC || technique == ForwardPlusTechnique::DBBC) {
             techniqueMaxSlices = 1ull;
         }
 
@@ -165,7 +165,7 @@ namespace Syn
         uint64_t scratchMaxSpotIndices = spotLightIndexBuffer.GetElementCount(frameIndex);
 
         if (UsesSeparatedTransparentClusters(technique)) {
-            uint64_t transparentMaxSlices = (technique == ForwardPlusTechnique::DBAC) ? 16ull : 1ull;
+            uint64_t transparentMaxSlices = (technique == ForwardPlusTechnique::DBAC) ? clampedMaxSlices : 1ull;
             uint64_t transparentClusterCap = static_cast<uint64_t>(gridX) * static_cast<uint64_t>(gridY) * transparentMaxSlices;
             transparentMaxClusters = static_cast<uint32_t>(std::max<uint64_t>(transparentClusterCap, 1ull));
 

@@ -168,18 +168,6 @@ namespace Syn {
                             changed = true;
                         }
 
-                        const char* dispatchModeNames[] = {
-                            "Collaborative",
-                            "Native 1 Thread"
-                        };
-                        int currentDispatchMode = (int)settings.lighting.clusterLightDispatchMode;
-
-                        Syn::UI::BeginProperty("Light Dispatch Mode");
-                        if (ImGui::Combo("##FwPlusLightDispatchMode", &currentDispatchMode, dispatchModeNames, IM_ARRAYSIZE(dispatchModeNames))) {
-                            settings.lighting.clusterLightDispatchMode = (ClusterLightDispatchMode)currentDispatchMode;
-                            changed = true;
-                        }
-
                         const char* cullingShapeNames[] = {
                             "Volume (AABB / Cone)",
                             "Frustum (6 Planes)"
@@ -189,6 +177,18 @@ namespace Syn {
                         Syn::UI::BeginProperty("Cluster Culling Shape");
                         if (ImGui::Combo("##FwPlusCullingShape", &currentCullingShape, cullingShapeNames, IM_ARRAYSIZE(cullingShapeNames))) {
                             settings.lighting.clusterLightCullingShape = (ClusterLightCullingShape)currentCullingShape;
+                            changed = true;
+                        }
+
+                        const char* dispatchModeNames[] = {
+                            "Collaborative",
+                            "Native 1 Thread"
+                        };
+                        int currentDispatchMode = (int)settings.lighting.clusterLightDispatchMode;
+
+                        Syn::UI::BeginProperty("Light Dispatch Mode");
+                        if (ImGui::Combo("##FwPlusLightDispatchMode", &currentDispatchMode, dispatchModeNames, IM_ARRAYSIZE(dispatchModeNames))) {
+                            settings.lighting.clusterLightDispatchMode = (ClusterLightDispatchMode)currentDispatchMode;
                             changed = true;
                         }
 
@@ -204,6 +204,18 @@ namespace Syn {
                             changed = true;
                         }
 
+                        const char* slicingModeNames[] = {
+                            "Logarithmic",
+                            "Linear"
+                        };
+                        int currentSlicingMode = (int)settings.lighting.clusterSlicingMode;
+
+                        Syn::UI::BeginProperty("Cluster Slicing Mode");
+                        if (ImGui::Combo("##FwPlusSlicingMode", &currentSlicingMode, slicingModeNames, IM_ARRAYSIZE(slicingModeNames))) {
+                            settings.lighting.clusterSlicingMode = (ClusterSlicingMode)currentSlicingMode;
+                            changed = true;
+                        }
+
                         const char* sliderNames[] = { "8", "16", "32", "64", "128", "256", "512" };
 
                         const uint32_t sizes[] = {
@@ -216,7 +228,7 @@ namespace Syn {
                             ComputeGroupSize::Image512D
                         };
 
-                        int currentTileSizeIndex = 0;
+                        int currentTileSizeIndex = 2; // default 32
                         for (int i = 0; i < IM_ARRAYSIZE(sizes); ++i) {
                             if (settings.lighting.tileSize == sizes[i]) {
                                 currentTileSizeIndex = i; break;
@@ -226,6 +238,22 @@ namespace Syn {
                         Syn::UI::BeginProperty("Compute Tile Size");
                         if (ImGui::Combo("##TileSize", &currentTileSizeIndex, sliderNames, IM_ARRAYSIZE(sliderNames))) {
                             settings.lighting.tileSize = sizes[currentTileSizeIndex];
+                            changed = true;
+                        }
+
+                        const char* maxSliceNames[] = { "1", "2", "4", "8", "16", "24", "32", "48", "64" };
+                        const uint32_t maxSliceValues[] = { 1, 2, 4, 8, 16, 24, 32, 48, 64 };
+                        int currentMaxSlicesIndex = 6; // default 32
+                        for (int i = 0; i < IM_ARRAYSIZE(maxSliceValues); ++i) {
+                            if (settings.lighting.maxSlicesPerTile == maxSliceValues[i]) {
+                                currentMaxSlicesIndex = i;
+                                break;
+                            }
+                        }
+
+                        Syn::UI::BeginProperty("Max Slices / Tile");
+                        if (ImGui::Combo("##FwPlusMaxSlices", &currentMaxSlicesIndex, maxSliceNames, IM_ARRAYSIZE(maxSliceNames))) {
+                            settings.lighting.maxSlicesPerTile = maxSliceValues[currentMaxSlicesIndex];
                             changed = true;
                         }
 
@@ -368,20 +396,10 @@ namespace Syn {
             if (Syn::UI::BeginCard(CardLightingTitle, SYN_ICON_LIGHTBULB, getCardState(CardLightingTitle))) {
 
                 if (Syn::UI::BeginPropertyGrid("LightingFeaturesGrid")) {
-                    if (settings.lighting.pipelineType == PipelineType::Deferred) {
-                        drawSectionHeader("Deferred Renderer Active");
-                        changed |= Syn::UI::PropertyCheckbox("Emissive AO", settings.lighting.enableDeferredEmissiveAo);
-                        changed |= Syn::UI::PropertyCheckbox("Directional Lights", settings.lighting.enableDeferredDirectionalLights);
-                        changed |= Syn::UI::PropertyCheckbox("Point Lights", settings.lighting.enableDeferredPointLights);
-                        changed |= Syn::UI::PropertyCheckbox("Spot Lights", settings.lighting.enableDeferredSpotLights);
-                    }
-                    else if (settings.lighting.pipelineType == PipelineType::ForwardPlus) {
-                        drawSectionHeader("Forward+ Renderer Active");
-                        changed |= Syn::UI::PropertyCheckbox("Emissive AO", settings.lighting.enableForwardPlusEmissiveAo);
-                        changed |= Syn::UI::PropertyCheckbox("Directional Lights", settings.lighting.enableForwardPlusDirectionalLights);
-                        changed |= Syn::UI::PropertyCheckbox("Point Lights", settings.lighting.enableForwardPlusPointLights);
-                        changed |= Syn::UI::PropertyCheckbox("Spot Lights", settings.lighting.enableForwardPlusSpotLights);
-                    }
+                    changed |= Syn::UI::PropertyCheckbox("Emissive AO", settings.lighting.enableEmissiveAo);
+                    changed |= Syn::UI::PropertyCheckbox("Directional Lights", settings.lighting.enableDirectionalLights);
+                    changed |= Syn::UI::PropertyCheckbox("Point Lights", settings.lighting.enablePointLights);
+                    changed |= Syn::UI::PropertyCheckbox("Spot Lights", settings.lighting.enableSpotLights);
 
                     Syn::UI::EndPropertyGrid();
                 }

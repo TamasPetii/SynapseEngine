@@ -62,7 +62,8 @@ namespace Syn {
             static_cast<uint32_t>(pointLightPool->Size()),
             static_cast<uint32_t>(spotLightPool->Size()),
             settings->lighting.forwardPlusTechnique,
-            settings->lighting.clusterLightCullingAlgorithm
+            settings->lighting.clusterLightCullingAlgorithm,
+            settings->lighting.maxSlicesPerTile
         );
 
         auto modelManager = ServiceLocator::Get<ModelManager>();
@@ -293,10 +294,10 @@ namespace Syn {
         ctx.enablePointLightOcclusionCulling = settings->culling.enableFrustumCulling && settings->culling.enablePointLightOcclusionCulling ? 1 : 0;
         ctx.enableSpotLightOcclusionCulling = settings->culling.enableFrustumCulling && settings->culling.enableSpotLightOcclusionCulling ? 1 : 0;
 
-        ctx.enableForwardPlusEmissiveAo = settings->lighting.enableForwardPlusEmissiveAo ? 1 : 0;
-        ctx.enableForwardPlusPointLights = settings->lighting.enableForwardPlusPointLights ? 1 : 0;
-        ctx.enableForwardPlusSpotLights = settings->lighting.enableForwardPlusSpotLights ? 1 : 0;
-        ctx.enableForwardPlusDirectionalLights = settings->lighting.enableForwardPlusDirectionalLights ? 1 : 0;
+        ctx.enableEmissiveAo = settings->lighting.enableEmissiveAo ? 1 : 0;
+        ctx.enablePointLights = settings->lighting.enablePointLights ? 1 : 0;
+        ctx.enableSpotLights = settings->lighting.enableSpotLights ? 1 : 0;
+        ctx.enableDirectionalLights = settings->lighting.enableDirectionalLights ? 1 : 0;
 
         ctx.globalIndirectCommandCount = drawData->Models.activeTraditionalCount + drawData->Models.activeMeshletCount;
         ctx.globalTraditionalCommandsCount = drawData->Models.activeTraditionalCount;
@@ -326,6 +327,7 @@ namespace Syn {
         ctx.tileSize = settings->lighting.tileSize;
         ctx.tileCountX = ComputeGroupSize::CalculateDispatchCount(rtGroup->GetWidth(), ctx.tileSize);
         ctx.tileCountY = ComputeGroupSize::CalculateDispatchCount(rtGroup->GetHeight(), ctx.tileSize);
+        ctx.maxSlicesPerTile = std::clamp(settings->lighting.maxSlicesPerTile, 1u, 64u);
         ctx.hizMipLevel = std::log2(static_cast<float>(ctx.tileSize));
 
         float tanHalfFov = std::tan(glm::radians(cameraPool->Get(ctx.mainCameraEntity).fov) * 0.5f);

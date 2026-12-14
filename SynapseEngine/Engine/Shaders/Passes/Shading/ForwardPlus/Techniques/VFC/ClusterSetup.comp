@@ -25,9 +25,7 @@
 #include "../../../../../Includes/Common/Cluster.glsl"
 #include "../../../../../Includes/Utils/ClusterMath.glsl"
 
-#define CLUSTER_SLICE_COUNT 32
-
-layout(local_size_x = CLUSTER_SLICE_COUNT, local_size_y = 1, local_size_z = 1) in;
+layout(local_size_x = 32, local_size_y = 1, local_size_z = 1) in;
 
 #include "../../../../../Includes/PushConstants/ClusterSetupPC.glsl"
 
@@ -44,39 +42,41 @@ void main() {
 
     uint cameraIdx = GET_SPARSE_INDEX(ctx.cameraSparseMapBufferAddr, ctx.mainCameraEntity);
     CameraComponent camera = GET_CAMERA(ctx.cameraBufferAddr, cameraIdx);
-    
+
     float near = GET_CAMERA_NEAR(camera);
-    float far  = GET_CAMERA_FAR(camera); 
+    float far  = GET_CAMERA_FAR(camera);
 
-    float ratio = far / near;
-    float sliceMinZ = near * pow(ratio, float(threadId) / float(CLUSTER_SLICE_COUNT));
-    float sliceMaxZ = near * pow(ratio, float(threadId + 1) / float(CLUSTER_SLICE_COUNT));
+    uint sliceCount = max(ctx.maxSlicesPerTile, 1u);
+    uint baseOffset = flattenTileIdx * sliceCount;
 
-    uint baseOffset = flattenTileIdx * CLUSTER_SLICE_COUNT;
-
-    if (threadId == 0) {
+    if (threadId == 0u) {
         TileData tileData;
         tileData.minZ = near;
         tileData.maxZ = far;
-        tileData.sliceCount = CLUSTER_SLICE_COUNT;
+        tileData.sliceCount = sliceCount;
         tileData.clusterBaseOffset = baseOffset;
         GET_TILE_DATA(ctx.forwardPlusTileGridListBufferAddr, flattenTileIdx) = tileData;
 
-        atomicAdd(GET_CLUSTER_COUNT(ctx.forwardPlusClusterCountBufferAddr), CLUSTER_SLICE_COUNT);
+        atomicAdd(GET_CLUSTER_COUNT(ctx.forwardPlusClusterCountBufferAddr), sliceCount);
     }
 
-    uint finalIndex = baseOffset + threadId;
+    for (uint sliceIdx = threadId; sliceIdx < sliceCount; sliceIdx += 32u) {
+        float sliceMinZ, sliceMaxZ;
+        GetClusterSliceBounds(sliceIdx, sliceCount, near, far, sliceMinZ, sliceMaxZ);
 
-    ClusterData clusterData;
-    clusterData.tileIndex = flattenTileIdx;
-    clusterData.sliceIndex = threadId;
-    clusterData.minZ = sliceMinZ;
-    clusterData.maxZ = sliceMaxZ;
-    clusterData.pointLightCount = 0;
-    clusterData.pointLightOffset = 0;
-    clusterData.spotLightCount = 0;
-    clusterData.spotLightOffset = 0;
-    clusterData.depthMask = 0xFFFFFFFFu;
+        uint finalIndex = baseOffset + sliceIdx;
 
-    GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, finalIndex) = clusterData;
+        ClusterData clusterData;
+        clusterData.tileIndex = flattenTileIdx;
+        clusterData.sliceIndex = sliceIdx;
+        clusterData.minZ = sliceMinZ;
+        clusterData.maxZ = sliceMaxZ;
+        clusterData.pointLightCount = 0u;
+        clusterData.pointLightOffset = 0u;
+        clusterData.spotLightCount = 0u;
+        clusterData.spotLightOffset = 0u;
+        clusterData.depthMask = 0xFFFFFFFFu;
+
+        GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, finalIndex) = clusterData;
+    }
 }

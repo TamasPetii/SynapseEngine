@@ -26,6 +26,7 @@ namespace Syn
         static constexpr const char* UseClusterFrustumPointCulling = "USE_CLUSTER_FRUSTUM_VS_POINT_SPHERE_CULLING";
         static constexpr const char* UseClusterFrustumSpotCulling = "USE_CLUSTER_FRUSTUM_VS_SPOT_SPHERE_CULLING";
         static constexpr const char* UseClusterCollab64Threads = "USE_CLUSTER_COLLAB_64_THREADS";
+        static constexpr const char* UseClusterLinearSlicing = "USE_CLUSTER_LINEAR_SLICING";
     };
 
     struct SYN_API ShaderNames

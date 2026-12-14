@@ -13,12 +13,23 @@ namespace Syn {
     void ClusterSetupPassVFC::Initialize() {
         auto shaderManager = ServiceLocator::Get<ShaderManager>();
 
-        Vk::ShaderProgramConfig config;
-        config.useDescriptorBuffers = false;
+        auto loadVariant = [&](size_t idx, const char* name, std::vector<std::string> defines) {
+            Vk::ShaderProgramConfig config;
+            config.useDescriptorBuffers = false;
+            config.defines = std::move(defines);
+            _shaderProgramIds[idx] = shaderManager->LoadProgramAsync(name, { ShaderNames::ClusterSetupVFC }, config);
+        };
 
-        _shaderProgramId = shaderManager->LoadProgramAsync("ClusterSetupProgramVFC", {
-            ShaderNames::ClusterSetupVFC
-            }, config);
+        loadVariant(0, "ClusterSetupProgramVFC_Log", {});
+        loadVariant(1, "ClusterSetupProgramVFC_Linear", { ShaderDefines::UseClusterLinearSlicing });
+    }
+
+    void ClusterSetupPassVFC::PrepareFrame(const RenderContext& context) {
+        size_t idx = (context.scene->GetSettings()->lighting.clusterSlicingMode == ClusterSlicingMode::Linear) ? 1u : 0u;
+        if (!_shaderPrograms[idx] && _shaderProgramIds[idx] != UINT32_MAX) {
+            _shaderPrograms[idx] = ServiceLocator::Get<ShaderManager>()->GetResource(_shaderProgramIds[idx]).get();
+        }
+        _shaderProgram = _shaderPrograms[idx];
     }
 
     void ClusterSetupPassVFC::PushConstants(const RenderContext& context) {

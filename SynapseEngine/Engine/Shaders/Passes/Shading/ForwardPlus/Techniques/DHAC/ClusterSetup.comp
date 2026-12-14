@@ -18,9 +18,6 @@
 #extension GL_GOOGLE_include_directive : require
 #extension GL_EXT_buffer_reference2 : require
 #extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
-#extension GL_KHR_shader_subgroup_basic : require
-#extension GL_KHR_shader_subgroup_arithmetic : require
-#extension GL_KHR_shader_subgroup_ballot : require
 
 #include "../../../../../Includes/Core.glsl"
 #include "../../../../../Includes/Common/FrameGlobalContext.glsl"
@@ -28,7 +25,7 @@
 #include "../../../../../Includes/Common/Cluster.glsl"
 #include "../../../../../Includes/Utils/ClusterMath.glsl"
 
-layout(local_size_x = 16, local_size_y = 1, local_size_z = 1) in;
+layout(local_size_x = 32, local_size_y = 1, local_size_z = 1) in;
 
 #include "../../../../../Includes/PushConstants/ClusterSetupPC.glsl"
 
@@ -36,11 +33,12 @@ layout(push_constant) uniform PushConstants {
     ClusterSetupPC pc;
 };
 
-layout(set = 2, binding = 0) uniform sampler2D hizDepth; 
+layout(set = 2, binding = 0) uniform sampler2D hizDepth;
 
 shared float s_minZ;
 shared float s_maxZ;
 shared uint s_sliceCount;
+shared uint s_baseOffset;
 
 void main() {
     FrameGlobalContext ctx = GET_FRAME_CONTEXT(pc.frameGlobalContextBufferAddr);
@@ -49,18 +47,11 @@ void main() {
     ivec2 tileId = ivec2(gl_WorkGroupID.xy);
     uint flattenTileIdx = tileId.y * ctx.tileCountX + tileId.x;
 
-    if (threadId == 0) {
+    if (threadId == 0u) {
         uint cameraIdx = GET_SPARSE_INDEX(ctx.cameraSparseMapBufferAddr, ctx.mainCameraEntity);
         CameraComponent camera = GET_CAMERA(ctx.cameraBufferAddr, cameraIdx);
         float near = GET_CAMERA_NEAR(camera);
         float far  = GET_CAMERA_FAR(camera);
-
-        /*
-        //DO NOT USE THIS: TILE VISIBLILITY PROBLEMS!!! NEED PIXEL PERFECT SAMPLING
-        vec2 halfTile = vec2(float(ctx.tileSize) * 0.5);
-        vec2 uv = (vec2(tileId * ctx.tileSize) + halfTile) / vec2(ctx.screenWidth, ctx.screenHeight);
-        vec2 hizValue = textureLod(hizDepth, uv, ctx.hizMipLevel).xy;
-        */
 
         ivec2 mipSize = textureSize(hizDepth, int(ctx.hizMipLevel));
         ivec2 texelCoord = min(tileId, mipSize - 1);
@@ -69,63 +60,44 @@ void main() {
         float zMax = near + hizValue.x * (far - near);
         float zMin = near + hizValue.y * (far - near);
 
-        //Background -> Skip
+        // Background -> Skip
         if (hizValue.y >= 0.9999) {
-            s_sliceCount = 0;
-        } 
-        else {
-            s_minZ = max(zMin, near);
-            s_maxZ = min(zMax, far);
-            s_sliceCount = CalculateClusterSliceCount(s_minZ, s_maxZ, ctx.sliceScaleFactor);
+            s_minZ = near;
+            s_maxZ = far;
+            s_sliceCount = 0u;
+            s_baseOffset = 0u;
+        } else {
+            s_minZ = clamp(zMin, near, far);
+            s_maxZ = clamp(zMax, s_minZ, far);
+            s_sliceCount = CalculateClusterSliceCount(s_minZ, s_maxZ, ctx.sliceScaleFactor, ctx.maxSlicesPerTile);
+            s_baseOffset = atomicAdd(GET_CLUSTER_COUNT(ctx.forwardPlusClusterCountBufferAddr), s_sliceCount);
         }
-    }
 
-    barrier();
-
-    uint needsWrite = (threadId < s_sliceCount) ? 1 : 0;
-    uint subgroupWriteCount = subgroupAdd(needsWrite);
-    uint localOffset = subgroupExclusiveAdd(needsWrite);
-    uint baseOffset = 0;
-
-    if (subgroupElect() && subgroupWriteCount > 0) {
-        baseOffset = atomicAdd(GET_CLUSTER_COUNT(ctx.forwardPlusClusterCountBufferAddr), subgroupWriteCount);
-    }
-
-    baseOffset = subgroupBroadcastFirst(baseOffset);
-
-    if (threadId == 0) {
         TileData tileData;
         tileData.minZ = s_minZ;
         tileData.maxZ = s_maxZ;
         tileData.sliceCount = s_sliceCount;
-        tileData.clusterBaseOffset = baseOffset;
+        tileData.clusterBaseOffset = s_baseOffset;
         GET_TILE_DATA(ctx.forwardPlusTileGridListBufferAddr, flattenTileIdx) = tileData;
     }
 
-    if (needsWrite == 1) {
+    barrier();
+
+    for (uint sliceIdx = threadId; sliceIdx < s_sliceCount; sliceIdx += 32u) {
         float sliceMinZ, sliceMaxZ;
+        GetClusterSliceBounds(sliceIdx, s_sliceCount, s_minZ, s_maxZ, sliceMinZ, sliceMaxZ);
 
-        if (s_sliceCount == 1) {
-            sliceMinZ = s_minZ;
-            sliceMaxZ = s_maxZ;
-        } 
-        else {
-            float ratio = s_maxZ / s_minZ;
-            sliceMinZ = s_minZ * pow(ratio, float(threadId) / float(s_sliceCount));
-            sliceMaxZ = s_minZ * pow(ratio, float(threadId + 1) / float(s_sliceCount));
-        }
-
-        uint finalIndex = baseOffset + localOffset;
+        uint finalIndex = s_baseOffset + sliceIdx;
 
         ClusterData clusterData;
         clusterData.tileIndex = flattenTileIdx;
-        clusterData.sliceIndex = threadId;
+        clusterData.sliceIndex = sliceIdx;
         clusterData.minZ = sliceMinZ;
         clusterData.maxZ = sliceMaxZ;
-        clusterData.pointLightCount = 0;
-        clusterData.pointLightOffset = 0;
-        clusterData.spotLightCount = 0;
-        clusterData.spotLightOffset = 0;
+        clusterData.pointLightCount = 0u;
+        clusterData.pointLightOffset = 0u;
+        clusterData.spotLightCount = 0u;
+        clusterData.spotLightOffset = 0u;
         clusterData.depthMask = 0xFFFFFFFFu;
 
         GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, finalIndex) = clusterData;

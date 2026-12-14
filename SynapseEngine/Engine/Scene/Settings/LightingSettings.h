@@ -61,6 +61,12 @@ namespace Syn
         Threads64
     };
 
+    enum SYN_API ClusterSlicingMode
+    {
+        Logarithmic,
+        Linear
+    };
+
     struct SYN_API LightingSettings
     {
         LightingSettings();
@@ -71,25 +77,23 @@ namespace Syn
         ClusterLightDispatchMode clusterLightDispatchMode;
         ClusterLightCullingShape clusterLightCullingShape;
         ClusterCollaborativeThreadCount clusterCollaborativeThreadCount;
+        ClusterSlicingMode clusterSlicingMode;
 
         uint32_t tileSize;
+        uint32_t maxSlicesPerTile;
         uint32_t msaaSamples;
 
         float ambientStrength;
         float emissiveStrength;
 
-        // Deferred Features Toggles
-        bool enableDeferredEmissiveAo;
-        bool enableDeferredPointLights;
-        bool enableDeferredSpotLights;
-        bool enableDeferredDirectionalLights;
+        // Lighting Features Toggles (Shared: Deferred & Forward+)
+        bool enableEmissiveAo;
+        bool enablePointLights;
+        bool enableSpotLights;
+        bool enableDirectionalLights;
 
-        // Forward+ Features Toggles
+        // Forward+ Clustering Toggles
         bool enableForwardPlusOpaqueClustering;
         bool enableForwardPlusTransparentClustering;
-        bool enableForwardPlusEmissiveAo;
-        bool enableForwardPlusPointLights;
-        bool enableForwardPlusSpotLights;
-        bool enableForwardPlusDirectionalLights;
     };
 }
