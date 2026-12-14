@@ -36,7 +36,7 @@ layout(push_constant) uniform PushConstants {
     ClusterSetupPC pc;
 };
 
-layout(set = 2, binding = 0) uniform sampler2D opaqueDepth;
+layout(set = 2, binding = 0) uniform sampler2D depthPyramid;
 
 shared uint s_rawMinZ_uint;
 shared uint s_rawMaxZ_uint;
@@ -69,28 +69,28 @@ void main() {
     uint startX = tileId.x * ctx.tileSize + gl_LocalInvocationID.x * pixelsPerThreadX;
     uint startY = tileId.y * ctx.tileSize + gl_LocalInvocationID.y * pixelsPerThreadY;
 
-    float threadRawMinZ = 2.0;
-    float threadRawMaxZ = 0.0;
+    float threadMinZ = 2.0;
+    float threadMaxZ = 0.0;
 
     for (uint y = 0u; y < pixelsPerThreadY; ++y) {
         for (uint x = 0u; x < pixelsPerThreadX; ++x) {
             ivec2 pixelCoord = min(ivec2(startX + x, startY + y), ivec2(ctx.screenWidth - 1.0, ctx.screenHeight - 1.0));
-            float rawDepth = texelFetch(opaqueDepth, pixelCoord, 0).r;
+            float linearDepth = texelFetch(depthPyramid, pixelCoord, 0).r;
 
-            if (rawDepth >= 0.99999) continue;
+            if (linearDepth >= 0.9999) continue;
 
-            threadRawMinZ = min(threadRawMinZ, rawDepth);
-            threadRawMaxZ = max(threadRawMaxZ, rawDepth);
+            threadMinZ = min(threadMinZ, linearDepth);
+            threadMaxZ = max(threadMaxZ, linearDepth);
         }
     }
 
-    float sgRawMinZ = subgroupMin(threadRawMinZ);
-    float sgRawMaxZ = subgroupMax(threadRawMaxZ);
+    float sgMinZ = subgroupMin(threadMinZ);
+    float sgMaxZ = subgroupMax(threadMaxZ);
 
     if (subgroupElect()) {
-        if (sgRawMinZ <= 1.0) {
-            atomicMin(s_rawMinZ_uint, floatBitsToUint(sgRawMinZ));
-            atomicMax(s_rawMaxZ_uint, floatBitsToUint(sgRawMaxZ));
+        if (sgMinZ <= 1.0) {
+            atomicMin(s_rawMinZ_uint, floatBitsToUint(sgMinZ));
+            atomicMax(s_rawMaxZ_uint, floatBitsToUint(sgMaxZ));
         }
     }
 
@@ -103,11 +103,8 @@ void main() {
         float rawMaxZ = uintBitsToFloat(s_rawMaxZ_uint);
 
         if (rawMinZ <= 1.0) {
-            vec4 minView = camera.projVulkanInv * vec4(0.0, 0.0, rawMinZ, 1.0);
-            vec4 maxView = camera.projVulkanInv * vec4(0.0, 0.0, rawMaxZ, 1.0);
-
-            s_finalMinZ = clamp(abs(minView.z / minView.w), near, far);
-            s_finalMaxZ = clamp(abs(maxView.z / maxView.w), s_finalMinZ, far);
+            s_finalMinZ = clamp(near + rawMinZ * (far - near), near, far);
+            s_finalMaxZ = clamp(near + rawMaxZ * (far - near), s_finalMinZ, far);
             s_hasGeometry = 1u;
         } else {
             TileData tileData;
@@ -151,22 +148,18 @@ void main() {
     float depthRangeRecip = 31.0 / max(0.0001, (finalMaxZ - finalMinZ));
     uint threadDepthMask = 0u;
 
-    float pInv22 = camera.projVulkanInv[2][2];
-    float pInv32 = camera.projVulkanInv[3][2];
-    float pInv23 = camera.projVulkanInv[2][3];
-    float pInv33 = camera.projVulkanInv[3][3];
+    float near = GET_CAMERA_NEAR(camera);
+    float far  = GET_CAMERA_FAR(camera);
+    float depthSpan = far - near;
 
     for (uint y = 0u; y < pixelsPerThreadY; ++y) {
         for (uint x = 0u; x < pixelsPerThreadX; ++x) {
             ivec2 pixelCoord = min(ivec2(startX + x, startY + y), ivec2(ctx.screenWidth - 1.0, ctx.screenHeight - 1.0));
-            float rawDepth = texelFetch(opaqueDepth, pixelCoord, 0).r;
+            float linearDepth = texelFetch(depthPyramid, pixelCoord, 0).r;
 
-            if (rawDepth >= 0.99999) continue;
+            if (linearDepth >= 0.9999) continue;
 
-            float vz = pInv22 * rawDepth + pInv32;
-            float vw = pInv23 * rawDepth + pInv33;
-            float viewZ = abs(vz / vw);
-
+            float viewZ = near + linearDepth * depthSpan;
             uint cellIndex = clamp(uint(floor((viewZ - finalMinZ) * depthRangeRecip)), 0u, 31u);
             threadDepthMask |= (1u << cellIndex);
         }

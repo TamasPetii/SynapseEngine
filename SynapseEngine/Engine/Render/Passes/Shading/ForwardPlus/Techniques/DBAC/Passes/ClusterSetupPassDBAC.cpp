@@ -44,6 +44,13 @@ namespace Syn {
         updateInfo.pData = &resetCmd;
         Vk::BufferUtils::UpdateBuffer(context.cmd, updateInfo);
 
+        Vk::BufferUpdateInfo transUpdateInfo{};
+        transUpdateInfo.buffer = drawData->ForwardPlus.transparentClusterCountBuffer.GetHandle(fIdx);
+        transUpdateInfo.offset = 0;
+        transUpdateInfo.size = sizeof(VkDispatchIndirectCommand);
+        transUpdateInfo.pData = &resetCmd;
+        Vk::BufferUtils::UpdateBuffer(context.cmd, transUpdateInfo);
+
         Vk::BufferBarrierInfo updateBarrier{};
         updateBarrier.buffer = updateInfo.buffer;
         updateBarrier.srcStage = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
@@ -51,6 +58,10 @@ namespace Syn {
         updateBarrier.dstStage = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
         updateBarrier.dstAccess = VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT;
         Vk::BufferUtils::InsertBarrier(context.cmd, updateBarrier);
+
+        Vk::BufferBarrierInfo transUpdateBarrier = updateBarrier;
+        transUpdateBarrier.buffer = transUpdateInfo.buffer;
+        Vk::BufferUtils::InsertBarrier(context.cmd, transUpdateBarrier);
 
         vkCmdDispatch(context.cmd, groupCountX, groupCountY, 1);
 
@@ -77,5 +88,17 @@ namespace Syn {
         countBarrier.dstStage = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT;
         countBarrier.dstAccess = VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_INDIRECT_COMMAND_READ_BIT;
         Vk::BufferUtils::InsertBarrier(context.cmd, countBarrier);
+
+        Vk::BufferBarrierInfo transTileGridBarrier = tileGridBarrier;
+        transTileGridBarrier.buffer = drawData->ForwardPlus.transparentTileGridBuffer.GetHandle(fIdx);
+        Vk::BufferUtils::InsertBarrier(context.cmd, transTileGridBarrier);
+
+        Vk::BufferBarrierInfo transClusterListBarrier = clusterListBarrier;
+        transClusterListBarrier.buffer = drawData->ForwardPlus.transparentClusterListBuffer.GetHandle(fIdx);
+        Vk::BufferUtils::InsertBarrier(context.cmd, transClusterListBarrier);
+
+        Vk::BufferBarrierInfo transCountBarrier = countBarrier;
+        transCountBarrier.buffer = drawData->ForwardPlus.transparentClusterCountBuffer.GetHandle(fIdx);
+        Vk::BufferUtils::InsertBarrier(context.cmd, transCountBarrier);
     }
 }

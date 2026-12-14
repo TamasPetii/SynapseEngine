@@ -34,6 +34,8 @@ namespace Syn
         , enableDeferredPointLights(true)
         , enableDeferredSpotLights(true)
         , enableDeferredDirectionalLights(true)
+        , enableForwardPlusOpaqueClustering(true)
+        , enableForwardPlusTransparentClustering(true)
         , enableForwardPlusEmissiveAo(true)
         , enableForwardPlusPointLights(true)
         , enableForwardPlusSpotLights(true)

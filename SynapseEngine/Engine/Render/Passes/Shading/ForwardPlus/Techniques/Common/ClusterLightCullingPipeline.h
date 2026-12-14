@@ -22,6 +22,9 @@ namespace Syn {
     class SYN_API ClusterLightCullingPipeline : public RenderPipeline {
     public:
         explicit ClusterLightCullingPipeline(ClusterPassDomain domain = ClusterPassDomain::Opaque);
+        bool ShouldExecute(const RenderContext& context) const override;
         bool IsProfileable() const override { return false; }
+    private:
+        ClusterPassDomain _domain = ClusterPassDomain::Opaque;
     };
 }

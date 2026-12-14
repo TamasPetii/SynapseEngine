@@ -26,6 +26,7 @@
 #include "Engine/Render/Passes/Wireframe/Passes/Light/SpotLightPyramidWireframePass.h"
 #include "Engine/Render/Passes/Wireframe/Passes/Chunk/StaticChunkAabbWireframePass.h"
 #include "Engine/Render/Passes/Wireframe/Passes/Chunk/MortonChunkAabbWireframePass.h"
+#include "Engine/Render/Passes/Wireframe/Passes/Cluster/ForwardPlusClusterWireframePass.h"
 #include "Engine/Render/Passes/Wireframe/Passes/Physics/WireframePhysicsPass.h"
 #include "Engine/Render/Passes/Wireframe/Passes/Meshlet/WireframeMeshletAabbPass.h"
 #include "Engine/Render/Passes/Wireframe/Passes/Meshlet/WireframeMeshletSpherePass.h"
@@ -49,6 +50,8 @@ namespace Syn {
         AddPass(std::make_unique<SpotLightPyramidWireframePass>());
         AddPass(std::make_unique<StaticChunkAabbWireframePass>());
         AddPass(std::make_unique<MortonChunkAabbWireframePass>());
+        AddPass(std::make_unique<ForwardPlusClusterWireframePass>(ClusterPassDomain::Opaque));
+        AddPass(std::make_unique<ForwardPlusClusterWireframePass>(ClusterPassDomain::Transparent));
         AddPass(std::make_unique<WireframePhysicsPass>());
     }
 

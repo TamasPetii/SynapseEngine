@@ -35,6 +35,8 @@ namespace Syn
         , enableSpotLightAabbWireframe(false)
         , enableSpotLightConeWireframe(false)
         , enableSpotLightPyramidWireframe(false)
+        , enableForwardPlusOpaqueClusterWireframe(false)
+        , enableForwardPlusTransparentClusterWireframe(false)
         , enablePhysicsWireframe(false)
         , enableBillboardCameras(true)
         , enableBillboardPointLights(true)

@@ -9,6 +9,7 @@
 #include "Engine/Render/RenderNames.h"
 #include "Engine/Render/ComputeGroupSize.h"
 #include "Engine/Vk/Rendering/PushConstant.h"
+#include "Engine/Vk/Image/ImageViewNames.h"
 
 namespace Syn {
 #include "Engine/Shaders/Includes/PushConstants/ClusterSetupPC.glsl"
@@ -27,13 +28,13 @@ namespace Syn {
         auto imageManager = ServiceLocator::Get<ImageManager>();
         auto rtGroup = context.renderTargetManager->GetGroup(RenderTargetGroupNames::Main, context.frameIndex);
 
-        auto opaqueDepth = rtGroup->GetImage(RenderTargetNames::OpaqueDepth);
+        auto depthPyramid = rtGroup->GetImage(RenderTargetNames::DepthPyramid);
         auto defaultSampler = imageManager->GetSampler(SamplerNames::NearestClampEdge);
 
         Vk::PushDescriptorWriter pushWriter;
         pushWriter.AddCombinedImageSampler(
             0,
-            opaqueDepth->GetView(),
+            depthPyramid->GetView(Vk::ImageViewNames::Default),
             defaultSampler->Handle(),
             VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
         );

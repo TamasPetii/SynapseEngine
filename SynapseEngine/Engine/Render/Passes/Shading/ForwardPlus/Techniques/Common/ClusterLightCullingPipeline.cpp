@@ -15,6 +15,7 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #include "ClusterLightCullingPipeline.h"
+#include "Engine/Scene/Scene.h"
 #include "Engine/Render/Passes/Shading/ForwardPlus/Techniques/Common/ClusterPointLightSingleCollabPass.h"
 #include "Engine/Render/Passes/Shading/ForwardPlus/Techniques/Common/ClusterPointLightSingleNativePass.h"
 #include "Engine/Render/Passes/Shading/ForwardPlus/Techniques/Common/ClusterSpotLightSingleCollabPass.h"
@@ -31,6 +32,7 @@ namespace Syn {
         : RenderPipeline(
             domain == ClusterPassDomain::Transparent ? "ClusterLightCullingPipeline_Transparent" : "ClusterLightCullingPipeline",
             PassGroupNames::UndefinedPasses)
+        , _domain(domain)
     {
         // Scalable paths (dispatched when visibleLights > MAX_FAST_PATH_LIGHTS or fast path exceeds buffer)
         AddPass(std::make_unique<ClusterDoubleCullingCollabPipeline>(domain));
@@ -46,5 +48,15 @@ namespace Syn {
         AddPass(std::make_unique<ClusterSpotLightSingleNativePass>(domain));
 
         AddPass(std::make_unique<ClusterLightWriteSyncPass>(domain));
+    }
+
+    bool ClusterLightCullingPipeline::ShouldExecute(const RenderContext& context) const {
+        const auto& lighting = context.scene->GetSettings()->lighting;
+        if (!ForwardPlusDrawGroup::UsesSeparatedTransparentClusters(lighting.forwardPlusTechnique)) {
+            return lighting.enableForwardPlusOpaqueClustering || lighting.enableForwardPlusTransparentClustering;
+        }
+        return (_domain == ClusterPassDomain::Transparent)
+            ? lighting.enableForwardPlusTransparentClustering
+            : lighting.enableForwardPlusOpaqueClustering;
     }
 }
