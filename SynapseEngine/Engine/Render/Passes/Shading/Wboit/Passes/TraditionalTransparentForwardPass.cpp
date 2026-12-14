@@ -76,20 +76,25 @@ namespace Syn {
         auto videoManager = ServiceLocator::Get<VideoManager>();
         auto descriptorManager = ServiceLocator::Get<DescriptorManager>();
 
-        Vk::ShaderProgramConfig config;
-        config.useDescriptorBuffers = true;
-        config.layoutOverride = [descriptorManager](uint32_t setIndex) {
-            if (setIndex == 0) {
-                return descriptorManager->GetBindlessLayout();
-            }
-            return VkDescriptorSetLayout{};
+        auto loadVariant = [&](size_t idx, const char* name, std::vector<std::string> defines) {
+            Vk::ShaderProgramConfig config;
+            config.useDescriptorBuffers = true;
+            config.defines = std::move(defines);
+            config.layoutOverride = [descriptorManager](uint32_t setIndex) {
+                if (setIndex == 0) {
+                    return descriptorManager->GetBindlessLayout();
+                }
+                return VkDescriptorSetLayout{};
             };
 
-
-        _shaderProgramId = shaderManager->LoadProgramAsync("TraditionalTransparentProgram", {
-            ShaderNames::TraditionalVert,
-            ShaderNames::TransparentForwardFrag
+            _shaderProgramIds[idx] = shaderManager->LoadProgramAsync(name, {
+                ShaderNames::TraditionalVert,
+                ShaderNames::TransparentForwardFrag
             }, config);
+        };
+
+        loadVariant(0, "TraditionalTransparentProgram_Log", {});
+        loadVariant(1, "TraditionalTransparentProgram_Linear", { ShaderDefines::UseClusterLinearSlicing });
 
         VkCullModeFlags cullMode = (_renderType == MaterialRenderType::Transparent2Sided || _renderType == MaterialRenderType::AlphaTestedTransparent2Sided) ? VK_CULL_MODE_NONE : VK_CULL_MODE_BACK_BIT;
 
@@ -134,6 +139,12 @@ namespace Syn {
     }
 
     void TraditionalTransparentForwardPass::PrepareFrame(const RenderContext& context) {
+        size_t variantIdx = (context.scene->GetSettings()->lighting.clusterSlicingMode == ClusterSlicingMode::Linear) ? 1u : 0u;
+        if (!_shaderPrograms[variantIdx] && _shaderProgramIds[variantIdx] != UINT32_MAX) {
+            _shaderPrograms[variantIdx] = ServiceLocator::Get<ShaderManager>()->GetResource(_shaderProgramIds[variantIdx]).get();
+        }
+        _shaderProgram = _shaderPrograms[variantIdx];
+
         auto group = context.renderTargetManager->GetGroup(RenderTargetGroupNames::Main, context.frameIndex);
 
         VkExtent2D extent = { group->GetWidth(), group->GetHeight() };

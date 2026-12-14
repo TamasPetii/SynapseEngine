@@ -34,7 +34,7 @@ namespace Syn {
     bool DeferredEmissiveAoPass::ShouldExecute(const RenderContext& context) const
     {
         return context.scene->GetSettings()->lighting.pipelineType == PipelineType::Deferred
-            && context.scene->GetSettings()->lighting.enableDeferredEmissiveAo
+            && context.scene->GetSettings()->lighting.enableEmissiveAo
             && !context.scene->GetSettings()->debug.enableDebugVisibility;
     }
 

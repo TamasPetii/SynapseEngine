@@ -38,12 +38,23 @@ namespace Syn {
     void ClusterSetupPassDHAC::Initialize() {
         auto shaderManager = ServiceLocator::Get<ShaderManager>();
 
-        Vk::ShaderProgramConfig config;
-        config.useDescriptorBuffers = false;
+        auto loadVariant = [&](size_t idx, const char* name, std::vector<std::string> defines) {
+            Vk::ShaderProgramConfig config;
+            config.useDescriptorBuffers = false;
+            config.defines = std::move(defines);
+            _shaderProgramIds[idx] = shaderManager->LoadProgramAsync(name, { ShaderNames::ClusterSetupDHAC }, config);
+        };
 
-        _shaderProgramId = shaderManager->LoadProgramAsync("ClusterSetupProgram", {
-            ShaderNames::ClusterSetupDHAC
-            }, config);
+        loadVariant(0, "ClusterSetupProgramDHAC_Log", {});
+        loadVariant(1, "ClusterSetupProgramDHAC_Linear", { ShaderDefines::UseClusterLinearSlicing });
+    }
+
+    void ClusterSetupPassDHAC::PrepareFrame(const RenderContext& context) {
+        size_t idx = (context.scene->GetSettings()->lighting.clusterSlicingMode == ClusterSlicingMode::Linear) ? 1u : 0u;
+        if (!_shaderPrograms[idx] && _shaderProgramIds[idx] != UINT32_MAX) {
+            _shaderPrograms[idx] = ServiceLocator::Get<ShaderManager>()->GetResource(_shaderProgramIds[idx]).get();
+        }
+        _shaderProgram = _shaderPrograms[idx];
     }
 
     void ClusterSetupPassDHAC::PushConstants(const RenderContext& context) {

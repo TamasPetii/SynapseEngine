@@ -38,7 +38,7 @@ namespace Syn {
     bool DeferredPointLightPass::ShouldExecute(const RenderContext& context) const
     {
         return context.scene->GetSettings()->lighting.pipelineType == PipelineType::Deferred
-            && context.scene->GetSettings()->lighting.enableDeferredPointLights
+            && context.scene->GetSettings()->lighting.enablePointLights
             && !context.scene->GetSettings()->debug.enableDebugVisibility;
     }
 

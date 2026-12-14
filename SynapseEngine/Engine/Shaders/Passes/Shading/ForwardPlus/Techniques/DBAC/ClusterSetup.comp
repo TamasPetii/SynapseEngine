@@ -1,10 +1,23 @@
+// Copyright (C) 2026 Tamás Péter
+// This file is part of SynapseEngine.
+//
+// SynapseEngine is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// SynapseEngine is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
+
 #version 460
 #extension GL_GOOGLE_include_directive : require
 #extension GL_EXT_buffer_reference2 : require
 #extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
-#extension GL_KHR_shader_subgroup_basic : require
-#extension GL_KHR_shader_subgroup_arithmetic : require
-#extension GL_KHR_shader_subgroup_ballot : require
 
 #include "../../../../../Includes/Core.glsl"
 #include "../../../../../Includes/Common/FrameGlobalContext.glsl"
@@ -12,7 +25,7 @@
 #include "../../../../../Includes/Common/Cluster.glsl"
 #include "../../../../../Includes/Utils/ClusterMath.glsl"
 
-layout(local_size_x = 16, local_size_y = 1, local_size_z = 1) in;
+layout(local_size_x = 32, local_size_y = 1, local_size_z = 1) in;
 
 #include "../../../../../Includes/PushConstants/ClusterSetupPC.glsl"
 
@@ -24,8 +37,10 @@ shared float s_near;
 shared float s_minZ;
 shared float s_maxZ;
 shared uint s_sliceCount;
+shared uint s_baseOffset;
 shared float s_transMaxZ;
 shared uint s_transSliceCount;
+shared uint s_transBaseOffset;
 
 void main() {
     FrameGlobalContext ctx = GET_FRAME_CONTEXT(pc.frameGlobalContextBufferAddr);
@@ -34,125 +49,88 @@ void main() {
     ivec2 tileId = ivec2(gl_WorkGroupID.xy);
     uint flattenTileIdx = tileId.y * ctx.tileCountX + tileId.x;
 
-    if (threadId == 0) {
+    if (threadId == 0u) {
         uint cameraIdx = GET_SPARSE_INDEX(ctx.cameraSparseMapBufferAddr, ctx.mainCameraEntity);
         CameraComponent camera = GET_CAMERA(ctx.cameraBufferAddr, cameraIdx);
         float near = GET_CAMERA_NEAR(camera);
         float far  = GET_CAMERA_FAR(camera);
 
         TileData precalcTile = GET_TILE_DATA(ctx.forwardPlusTileGridListBufferAddr, flattenTileIdx);
-        
+
         s_near = near;
         s_minZ = precalcTile.minZ;
         s_maxZ = precalcTile.maxZ;
-        
+
         if (s_minZ >= far * 0.999) {
-            s_sliceCount = 0;
+            s_minZ = near;
+            s_maxZ = far;
+            s_sliceCount = 0u;
+            s_baseOffset = 0u;
             s_transMaxZ = far;
         } else {
             s_minZ = clamp(s_minZ, near, far);
             s_maxZ = clamp(s_maxZ, s_minZ, far);
-            s_sliceCount = CalculateClusterSliceCount(s_minZ, s_maxZ, ctx.sliceScaleFactor);
+            s_sliceCount = CalculateClusterSliceCount(s_minZ, s_maxZ, ctx.sliceScaleFactor, ctx.maxSlicesPerTile);
+            s_baseOffset = atomicAdd(GET_CLUSTER_COUNT(ctx.forwardPlusClusterCountBufferAddr), s_sliceCount);
             s_transMaxZ = s_maxZ;
         }
 
+        GET_TILE_DATA(ctx.forwardPlusTileGridListBufferAddr, flattenTileIdx).minZ = s_minZ;
+        GET_TILE_DATA(ctx.forwardPlusTileGridListBufferAddr, flattenTileIdx).maxZ = s_maxZ;
+        GET_TILE_DATA(ctx.forwardPlusTileGridListBufferAddr, flattenTileIdx).sliceCount = s_sliceCount;
+        GET_TILE_DATA(ctx.forwardPlusTileGridListBufferAddr, flattenTileIdx).clusterBaseOffset = s_baseOffset;
+
         // Adaptively slice transparent cluster range [near, maxOpaqueZ] (or [near, far] for sky tiles)
-        s_transSliceCount = CalculateClusterSliceCount(near, s_transMaxZ, ctx.sliceScaleFactor);
+        s_transSliceCount = CalculateClusterSliceCount(near, s_transMaxZ, ctx.sliceScaleFactor, ctx.maxSlicesPerTile);
+        s_transBaseOffset = atomicAdd(GET_CLUSTER_COUNT(ctx.forwardPlusTransparentClusterCountBufferAddr), s_transSliceCount);
+
+        TileData transTile;
+        transTile.minZ = s_near;
+        transTile.maxZ = s_transMaxZ;
+        transTile.sliceCount = s_transSliceCount;
+        transTile.clusterBaseOffset = s_transBaseOffset;
+        GET_TILE_DATA(ctx.forwardPlusTransparentTileGridListBufferAddr, flattenTileIdx) = transTile;
     }
 
     barrier();
 
     // 1. Opaque adaptive clusters: [s_minZ, s_maxZ]
-    uint needsWrite = (threadId < s_sliceCount) ? 1 : 0;
-    uint subgroupWriteCount = subgroupAdd(needsWrite);
-    uint localOffset = subgroupExclusiveAdd(needsWrite);
-    uint baseOffset = 0;
-
-    if (subgroupElect() && subgroupWriteCount > 0) {
-        baseOffset = atomicAdd(GET_CLUSTER_COUNT(ctx.forwardPlusClusterCountBufferAddr), subgroupWriteCount);
-    }
-
-    baseOffset = subgroupBroadcastFirst(baseOffset);
-
-    if (threadId == 0) {
-        GET_TILE_DATA(ctx.forwardPlusTileGridListBufferAddr, flattenTileIdx).sliceCount = s_sliceCount;
-        GET_TILE_DATA(ctx.forwardPlusTileGridListBufferAddr, flattenTileIdx).clusterBaseOffset = baseOffset;
-    }
-
-    if (needsWrite == 1) {
+    for (uint sliceIdx = threadId; sliceIdx < s_sliceCount; sliceIdx += 32u) {
         float sliceMinZ, sliceMaxZ;
+        GetClusterSliceBounds(sliceIdx, s_sliceCount, s_minZ, s_maxZ, sliceMinZ, sliceMaxZ);
 
-        if (s_sliceCount == 1) {
-            sliceMinZ = s_minZ;
-            sliceMaxZ = s_maxZ;
-        } 
-        else {
-            float ratio = s_maxZ / s_minZ;
-            sliceMinZ = s_minZ * pow(ratio, float(threadId) / float(s_sliceCount));
-            sliceMaxZ = s_minZ * pow(ratio, float(threadId + 1) / float(s_sliceCount));
-        }
-
-        uint finalIndex = baseOffset + localOffset;
+        uint finalIndex = s_baseOffset + sliceIdx;
 
         ClusterData clusterData;
         clusterData.tileIndex = flattenTileIdx;
-        clusterData.sliceIndex = threadId;
+        clusterData.sliceIndex = sliceIdx;
         clusterData.minZ = sliceMinZ;
         clusterData.maxZ = sliceMaxZ;
-        clusterData.pointLightCount = 0;
-        clusterData.pointLightOffset = 0;
-        clusterData.spotLightCount = 0;
-        clusterData.spotLightOffset = 0;
+        clusterData.pointLightCount = 0u;
+        clusterData.pointLightOffset = 0u;
+        clusterData.spotLightCount = 0u;
+        clusterData.spotLightOffset = 0u;
         clusterData.depthMask = 0xFFFFFFFFu;
 
         GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, finalIndex) = clusterData;
     }
 
     // 2. Transparent adaptive clusters: [s_near, s_transMaxZ]
-    uint transNeedsWrite = (threadId < s_transSliceCount) ? 1 : 0;
-    uint transSubgroupWriteCount = subgroupAdd(transNeedsWrite);
-    uint transLocalOffset = subgroupExclusiveAdd(transNeedsWrite);
-    uint transBaseOffset = 0;
-
-    if (subgroupElect() && transSubgroupWriteCount > 0) {
-        transBaseOffset = atomicAdd(GET_CLUSTER_COUNT(ctx.forwardPlusTransparentClusterCountBufferAddr), transSubgroupWriteCount);
-    }
-
-    transBaseOffset = subgroupBroadcastFirst(transBaseOffset);
-
-    if (threadId == 0) {
-        TileData transTile;
-        transTile.minZ = s_near;
-        transTile.maxZ = s_transMaxZ;
-        transTile.sliceCount = s_transSliceCount;
-        transTile.clusterBaseOffset = transBaseOffset;
-        GET_TILE_DATA(ctx.forwardPlusTransparentTileGridListBufferAddr, flattenTileIdx) = transTile;
-    }
-
-    if (transNeedsWrite == 1) {
+    for (uint sliceIdx = threadId; sliceIdx < s_transSliceCount; sliceIdx += 32u) {
         float transSliceMinZ, transSliceMaxZ;
+        GetClusterSliceBounds(sliceIdx, s_transSliceCount, s_near, s_transMaxZ, transSliceMinZ, transSliceMaxZ);
 
-        if (s_transSliceCount == 1) {
-            transSliceMinZ = s_near;
-            transSliceMaxZ = s_transMaxZ;
-        }
-        else {
-            float ratio = s_transMaxZ / s_near;
-            transSliceMinZ = s_near * pow(ratio, float(threadId) / float(s_transSliceCount));
-            transSliceMaxZ = s_near * pow(ratio, float(threadId + 1) / float(s_transSliceCount));
-        }
-
-        uint transFinalIndex = transBaseOffset + transLocalOffset;
+        uint transFinalIndex = s_transBaseOffset + sliceIdx;
 
         ClusterData transCluster;
         transCluster.tileIndex = flattenTileIdx;
-        transCluster.sliceIndex = threadId;
+        transCluster.sliceIndex = sliceIdx;
         transCluster.minZ = transSliceMinZ;
         transCluster.maxZ = transSliceMaxZ;
-        transCluster.pointLightCount = 0;
-        transCluster.pointLightOffset = 0;
-        transCluster.spotLightCount = 0;
-        transCluster.spotLightOffset = 0;
+        transCluster.pointLightCount = 0u;
+        transCluster.pointLightOffset = 0u;
+        transCluster.spotLightCount = 0u;
+        transCluster.spotLightOffset = 0u;
         transCluster.depthMask = 0xFFFFFFFFu;
 
         GET_CLUSTER_DATA(ctx.forwardPlusTransparentClusterListBufferAddr, transFinalIndex) = transCluster;

@@ -34,7 +34,7 @@ namespace Syn {
     bool DeferredDirectionLightPass::ShouldExecute(const RenderContext& context) const
     {
         return context.scene->GetSettings()->lighting.pipelineType == PipelineType::Deferred
-            && context.scene->GetSettings()->lighting.enableDeferredDirectionalLights
+            && context.scene->GetSettings()->lighting.enableDirectionalLights
             && !context.scene->GetSettings()->debug.enableDebugVisibility;
     }
 

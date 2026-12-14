@@ -89,23 +89,21 @@ namespace Syn
             auto& settings = const_cast<std::remove_const_t<U>&>(val);
 
             ar.Property("pipelineType", settings.pipelineType);
+            ar.Property("clusterSlicingMode", settings.clusterSlicingMode);
             ar.Property("tileSize", settings.tileSize);
+            ar.Property("maxSlicesPerTile", settings.maxSlicesPerTile);
             ar.Property("ambientStrength", settings.ambientStrength);
             ar.Property("emissiveStrength", settings.emissiveStrength);
 
-            // Deferred Features Toggles
-            ar.Property("enableDeferredEmissiveAo", settings.enableDeferredEmissiveAo);
-            ar.Property("enableDeferredPointLights", settings.enableDeferredPointLights);
-            ar.Property("enableDeferredSpotLights", settings.enableDeferredSpotLights);
-            ar.Property("enableDeferredDirectionalLights", settings.enableDeferredDirectionalLights);
+            // Lighting Features Toggles (Shared)
+            ar.Property("enableEmissiveAo", settings.enableEmissiveAo);
+            ar.Property("enablePointLights", settings.enablePointLights);
+            ar.Property("enableSpotLights", settings.enableSpotLights);
+            ar.Property("enableDirectionalLights", settings.enableDirectionalLights);
 
-            // Forward+ Features Toggles
+            // Forward+ Clustering Toggles
             ar.Property("enableForwardPlusOpaqueClustering", settings.enableForwardPlusOpaqueClustering);
             ar.Property("enableForwardPlusTransparentClustering", settings.enableForwardPlusTransparentClustering);
-            ar.Property("enableForwardPlusEmissiveAo", settings.enableForwardPlusEmissiveAo);
-            ar.Property("enableForwardPlusPointLights", settings.enableForwardPlusPointLights);
-            ar.Property("enableForwardPlusSpotLights", settings.enableForwardPlusSpotLights);
-            ar.Property("enableForwardPlusDirectionalLights", settings.enableForwardPlusDirectionalLights);
         }
     };
 
