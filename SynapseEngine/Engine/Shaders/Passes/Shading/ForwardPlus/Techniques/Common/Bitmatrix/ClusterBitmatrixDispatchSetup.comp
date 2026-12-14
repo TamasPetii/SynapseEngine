@@ -40,6 +40,8 @@ void main() {
 
     uint visiblePointLights = GET_VK_DRAW_CMD(ctx.pointLightIndirectCommandBufferAddr, 0).instanceCount;
     uint pointWordsPerCluster = (visiblePointLights + 31u) / 32u;
+    bool usePointFastPath = (visiblePointLights <= MAX_FAST_PATH_LIGHTS)
+        && (uint64_t(activeClusterCount) * uint64_t(visiblePointLights) <= uint64_t(ctx.forwardPlusMaxPointLightIndices));
 
     if (visiblePointLights == 0u || activeClusterCount == 0u) {
         GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).pointFastPathCollab      = uvec4(0, 0, 0, 0);
@@ -48,7 +50,7 @@ void main() {
         GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).pointBitmatrixCullNative = uvec4(0, 0, 0, 0);
         GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).pointScalablePrefixSum   = uvec4(0, 0, 0, 0);
         GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).pointBitmatrixCompact    = uvec4(0, 0, 0, 0);
-    } else if (visiblePointLights <= MAX_FAST_PATH_LIGHTS) {
+    } else if (usePointFastPath) {
         GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).pointFastPathCollab      = uvec4(activeClusterCount, 1, 1, 0);
         GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).pointFastPathNative      = uvec4(activeClusterCount * pointWordsPerCluster, 1, 1, 0);
         GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).pointBitmatrixCullCollab = uvec4(0, 0, 0, 0);
@@ -66,6 +68,8 @@ void main() {
 
     uint visibleSpotLights = GET_VK_DRAW_CMD(ctx.spotLightIndirectCommandBufferAddr, 0).instanceCount;
     uint spotWordsPerCluster = (visibleSpotLights + 31u) / 32u;
+    bool useSpotFastPath = (visibleSpotLights <= MAX_FAST_PATH_LIGHTS)
+        && (uint64_t(activeClusterCount) * uint64_t(visibleSpotLights) <= uint64_t(ctx.forwardPlusMaxSpotLightIndices));
 
     if (visibleSpotLights == 0u || activeClusterCount == 0u) {
         GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).spotFastPathCollab      = uvec4(0, 0, 0, 0);
@@ -74,7 +78,7 @@ void main() {
         GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).spotBitmatrixCullNative = uvec4(0, 0, 0, 0);
         GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).spotScalablePrefixSum   = uvec4(0, 0, 0, 0);
         GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).spotBitmatrixCompact    = uvec4(0, 0, 0, 0);
-    } else if (visibleSpotLights <= MAX_FAST_PATH_LIGHTS) {
+    } else if (useSpotFastPath) {
         GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).spotFastPathCollab      = uvec4(activeClusterCount, 1, 1, 0);
         GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).spotFastPathNative      = uvec4(activeClusterCount * spotWordsPerCluster, 1, 1, 0);
         GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).spotBitmatrixCullCollab = uvec4(0, 0, 0, 0);

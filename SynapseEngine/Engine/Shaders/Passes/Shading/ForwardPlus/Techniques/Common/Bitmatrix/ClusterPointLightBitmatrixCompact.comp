@@ -114,8 +114,10 @@ void main() {
         while (wordMask != 0u) {
             uint bit = uint(findLSB(wordMask));
             wordMask &= (wordMask - 1u);
-            uint entityIdx = GET_POINT_VISIBLE_LIGHT(ctx.pointLightVisibleIndexBufferAddr, lightBase + bit);
-            GET_LIGHT_INDEX(ctx.forwardPlusPointLightIndexListBufferAddr, outIdx) = entityIdx;
+            if (outIdx < ctx.forwardPlusMaxPointLightIndices) {
+                uint entityIdx = GET_POINT_VISIBLE_LIGHT(ctx.pointLightVisibleIndexBufferAddr, lightBase + bit);
+                GET_LIGHT_INDEX(ctx.forwardPlusPointLightIndexListBufferAddr, outIdx) = entityIdx;
+            }
             outIdx++;
         }
 

@@ -60,7 +60,7 @@ namespace Syn
         SYN_INLINE static IntersectionType TestAabbFrustumIntersectionType(const GpuMeshCollider& collider, const FrustumCollider& frustum);
     
         SYN_INLINE static float CalculateSphereScreenSize(const glm::vec3& center, float radius, const glm::mat4& view, const glm::mat4& proj, float nearZ, const glm::vec2& screenRes);
-        SYN_INLINE static uint32_t CalculateLodFromScreenSize(float screenSizePixels);
+        SYN_INLINE static uint32_t CalculateLodFromScreenSize(float screenSizePixels, bool enableDynamicLod = true, uint32_t lodBias = 0u);
 
         SYN_INLINE static bool TestConeSphere(const glm::vec3& conePos, const glm::vec3& coneDir, float coneRange, float coneCosAngle, float coneSinAngle, const glm::vec3& sphereCenter, float sphereRadius);
         SYN_INLINE static IntersectionType TestConeSphereIntersectionType(const glm::vec3& conePos, const glm::vec3& coneDir, float coneRange, float coneCosAngle, float coneSinAngle, const glm::vec3& sphereCenter, float sphereRadius);
@@ -272,12 +272,14 @@ namespace Syn
         return std::max(sizeInPixels.x, sizeInPixels.y);
     }
 
-    SYN_INLINE uint32_t CollisionTester::CalculateLodFromScreenSize(float screenSizePixels)
+    SYN_INLINE uint32_t CollisionTester::CalculateLodFromScreenSize(float screenSizePixels, bool enableDynamicLod, uint32_t lodBias)
     {
-        if (screenSizePixels > 512.0f) return 0;
-        if (screenSizePixels > 256.0f) return 1;
-        if (screenSizePixels > 128.0f) return 2;
-        return 3;
+        if (!enableDynamicLod) return 0u;
+        uint32_t rawLod = 3u;
+        if (screenSizePixels > 512.0f) rawLod = 0u;
+        else if (screenSizePixels > 256.0f) rawLod = 1u;
+        else if (screenSizePixels > 128.0f) rawLod = 2u;
+        return std::min(rawLod + lodBias, 3u);
     }
 
     SYN_INLINE bool CollisionTester::TestConeSphere(const glm::vec3& conePos, const glm::vec3& coneDir, float coneRange, float coneCosAngle, float coneSinAngle, const glm::vec3& sphereCenter, float sphereRadius)

@@ -152,8 +152,7 @@ void main() {
         }
 
         // Map screen size to base LOD and apply shadow bias
-        uint rawLod = CalculateLodFromScreenSize(mainCamScreenSize);
-        uint lod = min(rawLod + ctx.directionLightShadowLodBias, 3u);
+        uint lod = CalculateLodFromScreenSize(mainCamScreenSize, ctx.enableDirectionLightShadowDynamicLod, ctx.directionLightShadowLodBias);
 
         // 12. Fetch Mesh Allocation and emit Draw Command
         MeshAllocationInfo meshAlloc = GET_MESH_ALLOC(ctx.globalMeshAllocationBufferAddr, mAlloc.meshAllocationOffset + (m * 4) + lod);

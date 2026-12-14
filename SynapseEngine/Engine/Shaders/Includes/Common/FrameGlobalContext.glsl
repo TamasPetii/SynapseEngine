@@ -175,6 +175,11 @@ struct FrameGlobalContext {
 
     uint enableMeshletConeCulling;
 
+    uint enableGeometryDynamicLod;
+    uint enableDirectionLightShadowDynamicLod;
+    uint enablePointLightShadowDynamicLod;
+    uint enableSpotLightShadowDynamicLod;
+
     uint enableChunkFrustumCulling;
     uint enableModelFrustumCulling;
     uint enableMeshFrustumCulling;
@@ -224,6 +229,8 @@ struct FrameGlobalContext {
     uint tileCountY;
     float hizMipLevel;
     float sliceScaleFactor;
+    uint forwardPlusMaxPointLightIndices;
+    uint forwardPlusMaxSpotLightIndices;
 
     uint enableSsao;
     uint enableSsaoLight;

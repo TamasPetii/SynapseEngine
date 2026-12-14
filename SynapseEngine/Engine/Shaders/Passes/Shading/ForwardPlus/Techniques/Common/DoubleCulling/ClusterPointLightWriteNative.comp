@@ -91,6 +91,9 @@ void main() {
 
     barrier();
 
+    if (s_clusterLightOffset == INVALID_INDEX || s_clusterLightOffset >= ctx.forwardPlusMaxPointLightIndices) return;
+    uint maxClusterSlots = ctx.forwardPlusMaxPointLightIndices - s_clusterLightOffset;
+
     uint entityIdx = INVALID_INDEX;
     bool isIntersecting = false;
 
@@ -124,13 +127,18 @@ void main() {
     uint baseLocalOffset = 0u;
     if (subgroupElect() && activeCount > 0u) {
         baseLocalOffset = atomicAdd(GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, clusterIdx).pointLightCount, activeCount);
+        if (baseLocalOffset + activeCount > maxClusterSlots) {
+            atomicMin(GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, clusterIdx).pointLightCount, maxClusterSlots);
+        }
     }
     baseLocalOffset = subgroupBroadcastFirst(baseLocalOffset);
 
     uint threadOffset = subgroupBallotExclusiveBitCount(ballot);
 
     if (isIntersecting) {
-        uint finalIdx = s_clusterLightOffset + baseLocalOffset + threadOffset;
-        GET_LIGHT_INDEX(ctx.forwardPlusPointLightIndexListBufferAddr, finalIdx) = entityIdx;
+        uint localIdx = baseLocalOffset + threadOffset;
+        if (localIdx < maxClusterSlots) {
+            GET_LIGHT_INDEX(ctx.forwardPlusPointLightIndexListBufferAddr, s_clusterLightOffset + localIdx) = entityIdx;
+        }
     }
 }

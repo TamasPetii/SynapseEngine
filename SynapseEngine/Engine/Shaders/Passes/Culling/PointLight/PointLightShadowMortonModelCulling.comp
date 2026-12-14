@@ -148,8 +148,7 @@ void main() {
             uint faceMask = GetPointLightFaceVisibilityMask(worldCollider.center, worldCollider.radius, lightCollider.center);
             if (faceMask == 0u) continue;
 
-            uint rawLod = CalculateLodFromScreenSize(mainCamScreenSize);
-            uint lod = min(rawLod + ctx.pointLightShadowLodBias, 3u);
+            uint lod = CalculateLodFromScreenSize(mainCamScreenSize, ctx.enablePointLightShadowDynamicLod, ctx.pointLightShadowLodBias);
 
             for(uint m = 0; m < safeMeshCount; ++m) {
                 uint matIdx = GET_MATERIAL_INDEX(ctx.materialLookupBufferAddr, modelComp.materialOffset + m);

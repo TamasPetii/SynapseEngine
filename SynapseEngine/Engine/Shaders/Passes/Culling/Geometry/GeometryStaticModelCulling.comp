@@ -145,7 +145,7 @@ void main() {
         if (IsModelSimpleEnoughForFastPath(safeMeshCount, addrs.vertexCount)) 
         {
             // Calculate LOD
-            uint lod = CalculateLodFromScreenSize(screenSizePixels);
+            uint lod = CalculateLodFromScreenSize(screenSizePixels, ctx.enableGeometryDynamicLod);
             
             for(uint m = 0; m < safeMeshCount; ++m) {
                 uint matIdx = GET_MATERIAL_INDEX(ctx.materialLookupBufferAddr, modelComp.materialOffset + m);

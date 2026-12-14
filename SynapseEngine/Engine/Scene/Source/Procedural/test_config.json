@@ -28,6 +28,7 @@
   "sponza": {
     "enabled": true,
     "path": "../External/glTF-Sample-Assets/Models/Sponza/glTF/Sponza.gltf",
+    "_path": "C:/Users/User/Desktop/Models/EmeraldSquare_v4_1/EmeraldSquare_Day.fbx",
     "count": 1,
     "scale": 25,
     "first_at_origin": true,
@@ -74,7 +75,7 @@
   },
 
   "damaged_helmet": {
-    "enabled": true,
+    "enabled": false,
     "path": "../External/glTF-Sample-Assets/Models/DamagedHelmet/glTF/DamagedHelmet.gltf",
     "count": 5,
     "scale": 5,
@@ -86,7 +87,7 @@
   },
 
   "dragon": {
-    "enabled": true,
+    "enabled": false,
     "path": "C:\\Users\\User\\Desktop\\Models\\Dragon\\dragon.obj",
     "count": 25,
     "scale": 10,
@@ -147,7 +148,7 @@
   },
 
   "static_geometry": {
-    "count": 100000,
+    "count": 0,
     "spread": 800,
     "min_height": 5,
     "max_height": 805,
@@ -168,7 +169,7 @@
   "lights": {
     "spread": 300,
     "min_height": 0,
-    "max_height": 150,
+    "max_height": 250,
     "directional": {
       "count": 1,
       "shadow_count": 0,
@@ -176,18 +177,18 @@
       "rotation": [ 92, 320, 215 ]
     },
     "point": {
-      "count": 2048,
+      "count": 128,
       "shadow_count": 0,
       "strength": 3,
       "min_radius": 5,
-      "max_radius": 20
+      "max_radius": 40
     },
     "spot": {
-      "count": 2048,
+      "count": 128,
       "shadow_count": 0,
       "strength": 3,
       "min_range": 10,
-      "max_range": 45
+      "max_range": 80
     }
   }
 }

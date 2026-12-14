@@ -51,6 +51,11 @@ namespace Syn
         bool enableHiz;
         bool enableMeshletConeCulling;
 
+        bool enableGeometryDynamicLod;
+        bool enableDirectionLightShadowDynamicLod;
+        bool enablePointLightShadowDynamicLod;
+        bool enableSpotLightShadowDynamicLod;
+
         bool enableFrustumCulling;
         bool enableChunkFrustumCulling;
         bool enableModelFrustumCulling;

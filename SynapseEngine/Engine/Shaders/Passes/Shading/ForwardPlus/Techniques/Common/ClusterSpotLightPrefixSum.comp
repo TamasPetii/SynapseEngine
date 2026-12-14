@@ -87,14 +87,22 @@ void main() {
 
         if (globalIdx < totalClusters) 
         {
-            uint finalSOffset = s_globalSpotCarry + s_spotSubgroupSums[gl_SubgroupID] + sSubOffset;
-            GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, globalIdx).spotLightOffset = finalSOffset;
+            uint64_t maxIndices = uint64_t(ctx.forwardPlusMaxSpotLightIndices);
+            uint64_t finalSOffset64 = uint64_t(s_globalSpotCarry) + uint64_t(s_spotSubgroupSums[gl_SubgroupID]) + uint64_t(sSubOffset);
+            if (finalSOffset64 >= maxIndices) {
+                GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, globalIdx).spotLightOffset = 0u;
+                GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, globalIdx).spotLightCount = 0u;
+            } else {
+                uint clampedCount = uint(min(uint64_t(sCount), maxIndices - finalSOffset64));
+                GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, globalIdx).spotLightOffset = uint(finalSOffset64);
+                GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, globalIdx).spotLightCount = clampedCount;
+            }
         }
 
         barrier();
 
         if (threadId == 0) {
-            s_globalSpotCarry += s_spotSubgroupTotal;
+            s_globalSpotCarry = uint(min(uint64_t(s_globalSpotCarry) + uint64_t(s_spotSubgroupTotal), uint64_t(ctx.forwardPlusMaxSpotLightIndices)));
         }
 
         barrier();

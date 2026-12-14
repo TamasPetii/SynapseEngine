@@ -106,18 +106,6 @@ namespace Syn
     {
         uint32_t gridX = ComputeGroupSize::CalculateDispatchCount(width, tileSize);
         uint32_t gridY = ComputeGroupSize::CalculateDispatchCount(height, tileSize);
-        uint32_t gridZ = 32;
-
-        maxClusters = gridX * gridY * gridZ;
-
-        tileGridBuffer.UpdateCapacity(frameIndex, gridX * gridY);
-        clusterListBuffer.UpdateCapacity(frameIndex, maxClusters);
-
-        uint32_t expectedAverageLightsPerCluster = 4096;
-        uint32_t totalLightIndices = maxClusters * expectedAverageLightsPerCluster;
-
-        pointLightIndexBuffer.UpdateCapacity(frameIndex, totalLightIndices);
-        spotLightIndexBuffer.UpdateCapacity(frameIndex, totalLightIndices);
 
         uint64_t techniqueMaxSlices = 16ull;
         if (technique == ForwardPlusTechnique::VFC) {
@@ -127,6 +115,27 @@ namespace Syn
         }
 
         uint64_t techniqueMaxClusters = static_cast<uint64_t>(gridX) * static_cast<uint64_t>(gridY) * techniqueMaxSlices;
+        maxClusters = static_cast<uint32_t>(std::max<uint64_t>(techniqueMaxClusters, 1ull));
+
+        tileGridBuffer.UpdateCapacity(frameIndex, std::max<uint64_t>(static_cast<uint64_t>(gridX) * static_cast<uint64_t>(gridY), 1ull));
+        clusterListBuffer.UpdateCapacity(frameIndex, maxClusters);
+
+        // Cap per-frame light index buffers at 128 MB each (33.5M uint32 indices) to prevent VMA OOM / uint32 overflow at 8x8 tiles.
+        constexpr uint64_t MAX_LIGHT_INDICES = 33'554'432ull;
+
+        uint64_t totalPointLightIndices = std::clamp<uint64_t>(
+            techniqueMaxClusters * std::max<uint64_t>(pointLightCount, 1ull),
+            1ull,
+            MAX_LIGHT_INDICES
+        );
+        uint64_t totalSpotLightIndices = std::clamp<uint64_t>(
+            techniqueMaxClusters * std::max<uint64_t>(spotLightCount, 1ull),
+            1ull,
+            MAX_LIGHT_INDICES
+        );
+
+        pointLightIndexBuffer.UpdateCapacity(frameIndex, totalPointLightIndices);
+        spotLightIndexBuffer.UpdateCapacity(frameIndex, totalSpotLightIndices);
 
         if (algorithm == ClusterLightCullingAlgorithm::RadixSort) {
             constexpr uint64_t MAX_RADIX_PAIRS = 16'777'216ull;
@@ -142,8 +151,14 @@ namespace Syn
 
             pointRadixKeyBuffer.UpdateCapacity(frameIndex, std::max<uint64_t>(pointCap, 1ull));
             spotRadixKeyBuffer.UpdateCapacity(frameIndex, std::max<uint64_t>(spotCap, 1ull));
+        } else {
+            pointRadixKeyBuffer.UpdateCapacity(frameIndex, 1ull);
+            spotRadixKeyBuffer.UpdateCapacity(frameIndex, 1ull);
+            pointRadixTempBuffer.UpdateCapacity(frameIndex, 1ull);
+            spotRadixTempBuffer.UpdateCapacity(frameIndex, 1ull);
         }
-        else if (algorithm == ClusterLightCullingAlgorithm::Bitmatrix) {
+
+        if (algorithm == ClusterLightCullingAlgorithm::Bitmatrix) {
             constexpr uint64_t MAX_BITMATRIX_WORDS = 33'554'432ull;
 
             uint64_t pointWordsPerCluster = std::max<uint64_t>((static_cast<uint64_t>(pointLightCount) + 31ull) / 32ull, 1ull);
@@ -154,8 +169,12 @@ namespace Syn
 
             pointBitmatrixBuffer.UpdateCapacity(frameIndex, std::max<uint64_t>(pointBitmatrixWords, 1ull));
             spotBitmatrixBuffer.UpdateCapacity(frameIndex, std::max<uint64_t>(spotBitmatrixWords, 1ull));
+        } else {
+            pointBitmatrixBuffer.UpdateCapacity(frameIndex, 1ull);
+            spotBitmatrixBuffer.UpdateCapacity(frameIndex, 1ull);
         }
-        else if (algorithm == ClusterLightCullingAlgorithm::LinkedList) {
+
+        if (algorithm == ClusterLightCullingAlgorithm::LinkedList) {
             constexpr uint64_t MAX_LINKED_LIST_NODES = 16'777'216ull;
 
             uint64_t headCap = std::max<uint64_t>(maxClusters, 1ull);
@@ -173,6 +192,11 @@ namespace Syn
 
             pointLinkedListNodeBuffer.UpdateCapacity(frameIndex, std::max<uint64_t>(pointNodeCap, 1ull));
             spotLinkedListNodeBuffer.UpdateCapacity(frameIndex, std::max<uint64_t>(spotNodeCap, 1ull));
+        } else {
+            pointLinkedListHeadBuffer.UpdateCapacity(frameIndex, 1ull);
+            spotLinkedListHeadBuffer.UpdateCapacity(frameIndex, 1ull);
+            pointLinkedListNodeBuffer.UpdateCapacity(frameIndex, 1ull);
+            spotLinkedListNodeBuffer.UpdateCapacity(frameIndex, 1ull);
         }
     }
 }

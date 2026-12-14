@@ -144,7 +144,7 @@ void main() {
         }
 
         // 9. Determine LOD based on screen size
-        uint lod = CalculateLodFromScreenSize(screenSizePixels);
+        uint lod = CalculateLodFromScreenSize(screenSizePixels, ctx.enableGeometryDynamicLod);
         
         // Resolve Material
         uint matIdx = GET_MATERIAL_INDEX(ctx.materialLookupBufferAddr, modelComp.materialOffset + m);
