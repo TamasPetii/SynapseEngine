@@ -119,9 +119,10 @@ void main() {
 #endif
 
         if (isIntersecting && s_clusterDepthMask != 0xFFFFFFFFu) {
-            float depthRangeRecip = 31.0 / max(0.0001, s_clusterMaxZ - s_clusterMinZ);
-            float viewZPos = abs(viewSpacePos.z);
-            uint lightMask = ConstructEntityDepthMask(viewZPos - collider.range, viewZPos + collider.range, s_clusterMinZ, depthRangeRecip);
+            float depthRangeRecip = 32.0 / max(0.0001, s_clusterMaxZ - s_clusterMinZ);
+            float coneMinZ, coneMaxZ;
+            GetSpotLightConeViewZRange(viewSpacePos, viewSpaceDir, collider.range, collider.outerAngleCos, collider.outerAngleSin, coneMinZ, coneMaxZ);
+            uint lightMask = ConstructEntityDepthMask(coneMinZ, coneMaxZ, s_clusterMinZ, s_clusterMaxZ, depthRangeRecip);
             if ((s_clusterDepthMask & lightMask) == 0u) {
                 isIntersecting = false;
             }

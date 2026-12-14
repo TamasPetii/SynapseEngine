@@ -103,7 +103,7 @@ void main() {
     uint clusterWordBase = clusterIdx * wordsPerCluster;
     uint localWord = threadId >> 5u;
     uint bitInWord = threadId & 31u;
-    float depthRangeRecip = 31.0 / max(0.0001, s_clusterMaxZ - s_clusterMinZ);
+    float depthRangeRecip = 32.0 / max(0.0001, s_clusterMaxZ - s_clusterMinZ);
 
     for (uint baseWord = 0u; baseWord < wordsPerCluster; baseWord += WORDS_PER_ITER) {
         uint wordIdx = baseWord + localWord;
@@ -125,8 +125,8 @@ void main() {
 #endif
 
             if (isIntersecting && s_clusterDepthMask != 0xFFFFFFFFu) {
-                float viewZCenter = abs(viewSpaceCenter.z);
-                uint lightMask = ConstructEntityDepthMask(viewZCenter - collider.radius, viewZCenter + collider.radius, s_clusterMinZ, depthRangeRecip);
+                float viewZCenter = -viewSpaceCenter.z;
+                uint lightMask = ConstructEntityDepthMask(viewZCenter - collider.radius, viewZCenter + collider.radius, s_clusterMinZ, s_clusterMaxZ, depthRangeRecip);
                 if ((s_clusterDepthMask & lightMask) == 0u) {
                     isIntersecting = false;
                 }

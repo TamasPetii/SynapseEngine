@@ -145,7 +145,7 @@ void main() {
     // Wicked Engine 2.5D depth-slice occupancy bitmask over [s_finalMinZ, s_finalMaxZ]
     float finalMinZ = s_finalMinZ;
     float finalMaxZ = s_finalMaxZ;
-    float depthRangeRecip = 31.0 / max(0.0001, (finalMaxZ - finalMinZ));
+    float depthRangeRecip = 32.0 / max(0.0001, (finalMaxZ - finalMinZ));
     uint threadDepthMask = 0u;
 
     float near = GET_CAMERA_NEAR(camera);
@@ -160,7 +160,7 @@ void main() {
             if (linearDepth >= 0.9999) continue;
 
             float viewZ = near + linearDepth * depthSpan;
-            uint cellIndex = clamp(uint(floor((viewZ - finalMinZ) * depthRangeRecip)), 0u, 31u);
+            uint cellIndex = uint(clamp(floor((viewZ - finalMinZ) * depthRangeRecip), 0.0, 31.0));
             threadDepthMask |= (1u << cellIndex);
         }
     }
