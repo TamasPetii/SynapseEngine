@@ -21,6 +21,11 @@
 
 struct ClusterLightWritePC {
     uint64_t frameGlobalContextBufferAddr;
+    uint64_t clusterCountBufferAddr;
+    uint64_t clusterListBufferAddr;
+    uint64_t lightIndexListBufferAddr;
+    uint maxLightIndices;
+    uint _pad;
 };
 
 #endif

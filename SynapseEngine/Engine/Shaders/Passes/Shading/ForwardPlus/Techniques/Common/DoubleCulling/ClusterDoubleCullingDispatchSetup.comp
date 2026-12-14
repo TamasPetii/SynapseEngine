@@ -36,13 +36,13 @@ layout(push_constant) uniform PushConstants {
 void main() {
     FrameGlobalContext ctx = GET_FRAME_CONTEXT(pc.frameGlobalContextBufferAddr);
 
-    uint activeClusterCount = GET_CLUSTER_COUNT(ctx.forwardPlusClusterCountBufferAddr);
+    uint activeClusterCount = GET_CLUSTER_COUNT(pc.clusterCountBufferAddr);
 
     uint visiblePointLights = GET_VK_DRAW_CMD(ctx.pointLightIndirectCommandBufferAddr, 0).instanceCount;
     uint pointLightGroups = (visiblePointLights + 31u) / 32u;
     uint pointTotalGroups = activeClusterCount * pointLightGroups;
     bool usePointFastPath = (visiblePointLights <= MAX_FAST_PATH_LIGHTS)
-        && (uint64_t(activeClusterCount) * uint64_t(visiblePointLights) <= uint64_t(ctx.forwardPlusMaxPointLightIndices));
+        && (uint64_t(activeClusterCount) * uint64_t(visiblePointLights) <= uint64_t(pc.maxPointLightIndices));
 
     if (visiblePointLights == 0u || activeClusterCount == 0u) {
         GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).pointFastPathCollab  = uvec4(0, 0, 0, 0);
@@ -68,7 +68,7 @@ void main() {
     uint spotLightGroups = (visibleSpotLights + 31u) / 32u;
     uint spotTotalGroups = activeClusterCount * spotLightGroups;
     bool useSpotFastPath = (visibleSpotLights <= MAX_FAST_PATH_LIGHTS)
-        && (uint64_t(activeClusterCount) * uint64_t(visibleSpotLights) <= uint64_t(ctx.forwardPlusMaxSpotLightIndices));
+        && (uint64_t(activeClusterCount) * uint64_t(visibleSpotLights) <= uint64_t(pc.maxSpotLightIndices));
 
     if (visibleSpotLights == 0u || activeClusterCount == 0u) {
         GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).spotFastPathCollab  = uvec4(0, 0, 0, 0);

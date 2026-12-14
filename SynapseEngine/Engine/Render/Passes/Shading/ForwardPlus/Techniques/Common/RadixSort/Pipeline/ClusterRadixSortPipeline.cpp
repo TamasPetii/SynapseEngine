@@ -29,22 +29,24 @@
 #include "Engine/Render/Passes/Shading/ForwardPlus/Techniques/Common/RadixSort/Passes/ClusterSpotLightRadixFinalizePass.h"
 
 namespace Syn {
-    ClusterRadixSortPipeline::ClusterRadixSortPipeline()
-        : RenderPipeline("ClusterRadixSortPipeline", PassGroupNames::UndefinedPasses)
+    ClusterRadixSortPipeline::ClusterRadixSortPipeline(ClusterPassDomain domain)
+        : RenderPipeline(
+            domain == ClusterPassDomain::Transparent ? "ClusterRadixSortPipeline_Transparent" : "ClusterRadixSortPipeline",
+            PassGroupNames::UndefinedPasses)
     {
-        AddPass(std::make_unique<ClusterRadixDispatchSetupPass>());
+        AddPass(std::make_unique<ClusterRadixDispatchSetupPass>(domain));
 
-        AddPass(std::make_unique<ClusterPointLightEmitPairsCollabPass>());
-        AddPass(std::make_unique<ClusterPointLightEmitPairsNativePass>());
-        AddPass(std::make_unique<ClusterPointLightRadixFinalizeSetupPass>());
-        AddPass(std::make_unique<ClusterPointLightRadixSortPass>());
-        AddPass(std::make_unique<ClusterPointLightRadixFinalizePass>());
+        AddPass(std::make_unique<ClusterPointLightEmitPairsCollabPass>(domain));
+        AddPass(std::make_unique<ClusterPointLightEmitPairsNativePass>(domain));
+        AddPass(std::make_unique<ClusterPointLightRadixFinalizeSetupPass>(domain));
+        AddPass(std::make_unique<ClusterPointLightRadixSortPass>(domain));
+        AddPass(std::make_unique<ClusterPointLightRadixFinalizePass>(domain));
 
-        AddPass(std::make_unique<ClusterSpotLightEmitPairsCollabPass>());
-        AddPass(std::make_unique<ClusterSpotLightEmitPairsNativePass>());
-        AddPass(std::make_unique<ClusterSpotLightRadixFinalizeSetupPass>());
-        AddPass(std::make_unique<ClusterSpotLightRadixSortPass>());
-        AddPass(std::make_unique<ClusterSpotLightRadixFinalizePass>());
+        AddPass(std::make_unique<ClusterSpotLightEmitPairsCollabPass>(domain));
+        AddPass(std::make_unique<ClusterSpotLightEmitPairsNativePass>(domain));
+        AddPass(std::make_unique<ClusterSpotLightRadixFinalizeSetupPass>(domain));
+        AddPass(std::make_unique<ClusterSpotLightRadixSortPass>(domain));
+        AddPass(std::make_unique<ClusterSpotLightRadixFinalizePass>(domain));
     }
 
     bool ClusterRadixSortPipeline::ShouldExecute(const RenderContext& context) const {

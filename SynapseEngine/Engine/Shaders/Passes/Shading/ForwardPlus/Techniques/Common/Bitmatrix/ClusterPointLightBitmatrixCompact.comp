@@ -52,11 +52,11 @@ void main() {
     uint threadId = gl_LocalInvocationID.x;
     uint clusterIdx = gl_WorkGroupID.x;
 
-    uint activeClusterCount = GET_CLUSTER_COUNT(ctx.forwardPlusClusterCountBufferAddr);
+    uint activeClusterCount = GET_CLUSTER_COUNT(pc.clusterCountBufferAddr);
     if (clusterIdx >= activeClusterCount) return;
 
     if (threadId == 0u) {
-        ClusterData cluster = GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, clusterIdx);
+        ClusterData cluster = GET_CLUSTER_DATA(pc.clusterListBufferAddr, clusterIdx);
         s_clusterLightCount = cluster.pointLightCount;
         s_clusterLightOffset = cluster.pointLightOffset;
     }
@@ -114,9 +114,9 @@ void main() {
         while (wordMask != 0u) {
             uint bit = uint(findLSB(wordMask));
             wordMask &= (wordMask - 1u);
-            if (outIdx < ctx.forwardPlusMaxPointLightIndices) {
+            if (outIdx < pc.maxLightIndices) {
                 uint entityIdx = GET_POINT_VISIBLE_LIGHT(ctx.pointLightVisibleIndexBufferAddr, lightBase + bit);
-                GET_LIGHT_INDEX(ctx.forwardPlusPointLightIndexListBufferAddr, outIdx) = entityIdx;
+                GET_LIGHT_INDEX(pc.lightIndexListBufferAddr, outIdx) = entityIdx;
             }
             outIdx++;
         }

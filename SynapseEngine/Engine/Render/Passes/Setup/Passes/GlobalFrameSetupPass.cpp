@@ -210,6 +210,20 @@ namespace Syn {
         ctx.forwardPlusPointLightIndexListBufferAddr = drawData->ForwardPlus.pointLightIndexBuffer.GetAddress(fIdx);
         ctx.forwardPlusSpotLightIndexListBufferAddr = drawData->ForwardPlus.spotLightIndexBuffer.GetAddress(fIdx);
 
+        if (ForwardPlusDrawGroup::UsesSeparatedTransparentClusters(settings->lighting.forwardPlusTechnique)) {
+            ctx.forwardPlusTransparentTileGridListBufferAddr = drawData->ForwardPlus.transparentTileGridBuffer.GetAddress(fIdx);
+            ctx.forwardPlusTransparentClusterCountBufferAddr = drawData->ForwardPlus.transparentClusterCountBuffer.GetAddress(fIdx);
+            ctx.forwardPlusTransparentClusterListBufferAddr = drawData->ForwardPlus.transparentClusterListBuffer.GetAddress(fIdx);
+            ctx.forwardPlusTransparentPointLightIndexListBufferAddr = drawData->ForwardPlus.transparentPointLightIndexBuffer.GetAddress(fIdx);
+            ctx.forwardPlusTransparentSpotLightIndexListBufferAddr = drawData->ForwardPlus.transparentSpotLightIndexBuffer.GetAddress(fIdx);
+        } else {
+            ctx.forwardPlusTransparentTileGridListBufferAddr = ctx.forwardPlusTileGridListBufferAddr;
+            ctx.forwardPlusTransparentClusterCountBufferAddr = ctx.forwardPlusClusterCountBufferAddr;
+            ctx.forwardPlusTransparentClusterListBufferAddr = ctx.forwardPlusClusterListBufferAddr;
+            ctx.forwardPlusTransparentPointLightIndexListBufferAddr = ctx.forwardPlusPointLightIndexListBufferAddr;
+            ctx.forwardPlusTransparentSpotLightIndexListBufferAddr = ctx.forwardPlusSpotLightIndexListBufferAddr;
+        }
+
         ctx.wireframeMeshAabbIndirectCommandBufferAddr = drawData->Debug.modelAabbIndirectBuffer.GetAddress(fIdx);
         ctx.wireframeMeshSphereIndirectCommandBufferAddr = drawData->Debug.modelSphereIndirectBuffer.GetAddress(fIdx);
 
@@ -318,6 +332,13 @@ namespace Syn {
         ctx.sliceScaleFactor = 1.0f / std::log2(1.0f + (2.0f * tanHalfFov / static_cast<float>(ctx.tileCountY)));
         ctx.forwardPlusMaxPointLightIndices = static_cast<uint32_t>(drawData->ForwardPlus.pointLightIndexBuffer.GetElementCount(fIdx));
         ctx.forwardPlusMaxSpotLightIndices = static_cast<uint32_t>(drawData->ForwardPlus.spotLightIndexBuffer.GetElementCount(fIdx));
+        if (ForwardPlusDrawGroup::UsesSeparatedTransparentClusters(settings->lighting.forwardPlusTechnique)) {
+            ctx.forwardPlusMaxTransparentPointLightIndices = static_cast<uint32_t>(drawData->ForwardPlus.transparentPointLightIndexBuffer.GetElementCount(fIdx));
+            ctx.forwardPlusMaxTransparentSpotLightIndices = static_cast<uint32_t>(drawData->ForwardPlus.transparentSpotLightIndexBuffer.GetElementCount(fIdx));
+        } else {
+            ctx.forwardPlusMaxTransparentPointLightIndices = ctx.forwardPlusMaxPointLightIndices;
+            ctx.forwardPlusMaxTransparentSpotLightIndices = ctx.forwardPlusMaxSpotLightIndices;
+        }
 
         ctx.brdfLutTextureIndex = environmentManager->GetBrdfLutId();
         ctx.activeEnvironmentIndex = settings->environment.activeEnvironmentId;;

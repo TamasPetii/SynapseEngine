@@ -22,6 +22,9 @@
 struct ClusterRadixPC {
     uint64_t frameGlobalContextBufferAddr;
     uint64_t dispatchArgsBufferAddr;
+    uint64_t clusterCountBufferAddr;
+    uint64_t clusterListBufferAddr;
+    uint64_t lightIndexListBufferAddr;
     uint64_t pairKeysBufferAddr;
     uint64_t pairCountBufferAddr;
     uint maxPairCapacity;

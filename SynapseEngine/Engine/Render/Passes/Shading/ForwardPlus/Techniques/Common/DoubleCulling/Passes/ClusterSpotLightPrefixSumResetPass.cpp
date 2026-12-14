@@ -40,6 +40,10 @@ namespace Syn {
 
         Vk::PushConstant<ClusterPrefixSumPC> pc;
         pc->frameGlobalContextBufferAddr = drawData->frameContextBuffer.GetAddress(fIdx);
+        pc->clusterCountBufferAddr = drawData->ForwardPlus.GetClusterCountBuffer(_domain).GetAddress(fIdx);
+        pc->clusterListBufferAddr = drawData->ForwardPlus.GetClusterListBuffer(_domain).GetAddress(fIdx);
+        pc->maxLightIndices = static_cast<uint32_t>(drawData->ForwardPlus.GetSpotLightIndexBuffer(_domain).GetElementCount(fIdx));
+        pc->_pad = 0u;
         pc.Push(context.cmd, _shaderProgram->GetLayout());
     }
 
@@ -47,7 +51,7 @@ namespace Syn {
         auto drawData = context.scene->GetSceneDrawData();
 
         Vk::BufferBarrierInfo listBarrierPre{};
-        listBarrierPre.buffer = drawData->ForwardPlus.clusterListBuffer.GetHandle(context.frameIndex);
+        listBarrierPre.buffer = drawData->ForwardPlus.GetClusterListBuffer(_domain).GetHandle(context.frameIndex);
         listBarrierPre.srcStage = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
         listBarrierPre.srcAccess = VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT;
         listBarrierPre.dstStage = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
@@ -58,7 +62,7 @@ namespace Syn {
         vkCmdDispatchIndirect(context.cmd, indirectBuffer, offsetof(ForwardPlusDispatchArgs, spotNativePrefixSum));
 
         Vk::BufferBarrierInfo listBarrierPost{};
-        listBarrierPost.buffer = drawData->ForwardPlus.clusterListBuffer.GetHandle(context.frameIndex);
+        listBarrierPost.buffer = drawData->ForwardPlus.GetClusterListBuffer(_domain).GetHandle(context.frameIndex);
         listBarrierPost.srcStage = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
         listBarrierPost.srcAccess = VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT;
         listBarrierPost.dstStage = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;

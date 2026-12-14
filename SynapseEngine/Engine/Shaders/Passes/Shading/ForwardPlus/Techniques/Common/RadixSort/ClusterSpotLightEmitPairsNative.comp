@@ -53,7 +53,7 @@ shared vec4 s_clusterPlanes[6];
 void main() {
     FrameGlobalContext ctx = GET_FRAME_CONTEXT(pc.frameGlobalContextBufferAddr);
 
-    uint activeClusterCount = GET_CLUSTER_COUNT(ctx.forwardPlusClusterCountBufferAddr);
+    uint activeClusterCount = GET_CLUSTER_COUNT(pc.clusterCountBufferAddr);
     uint totalLights = GET_VK_DRAW_CMD(ctx.spotLightIndirectCommandBufferAddr, 0).instanceCount;
     if (activeClusterCount == 0u || totalLights == 0u) return;
 
@@ -66,7 +66,7 @@ void main() {
     CameraComponent camera = GET_CAMERA(ctx.cameraBufferAddr, cameraIdx);
 
     if (threadId == 0u) {
-        ClusterData cluster = GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, clusterIdx);
+        ClusterData cluster = GET_CLUSTER_DATA(pc.clusterListBufferAddr, clusterIdx);
         s_clusterMinZ = cluster.minZ;
         s_clusterMaxZ = cluster.maxZ;
         s_clusterDepthMask = cluster.depthMask;
@@ -141,7 +141,7 @@ void main() {
         uint pairIdx = baseOffset + threadOffset;
         if (pairIdx < pc.maxPairCapacity) {
             GET_RADIX_PAIR_KEY(pc.pairKeysBufferAddr, pairIdx) = clusterIdx;
-            GET_LIGHT_INDEX(ctx.forwardPlusSpotLightIndexListBufferAddr, pairIdx) = entityIdx;
+            GET_LIGHT_INDEX(pc.lightIndexListBufferAddr, pairIdx) = entityIdx;
         }
     }
 }

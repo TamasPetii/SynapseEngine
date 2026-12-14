@@ -16,11 +16,12 @@
 
 #pragma once
 #include "Engine/Render/RenderPipeline.h"
+#include "Engine/Scene/DrawData/ForwardPlusDrawGroup.h"
 
 namespace Syn {
     class SYN_API ClusterLightCullingPipeline : public RenderPipeline {
     public:
-        ClusterLightCullingPipeline();
+        explicit ClusterLightCullingPipeline(ClusterPassDomain domain = ClusterPassDomain::Opaque);
         bool IsProfileable() const override { return false; }
     };
 }

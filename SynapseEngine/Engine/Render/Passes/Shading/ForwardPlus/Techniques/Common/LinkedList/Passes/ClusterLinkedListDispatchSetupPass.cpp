@@ -38,42 +38,56 @@ namespace Syn {
     void ClusterLinkedListDispatchSetupPass::PushConstants(const RenderContext& context) {
         auto drawData = context.scene->GetSceneDrawData();
         uint32_t fIdx = context.frameIndex;
+        auto& fp = drawData->ForwardPlus;
 
         Vk::PushConstant<ClusterDispatchSetupPC> pc;
         pc->frameGlobalContextBufferAddr = drawData->frameContextBuffer.GetAddress(fIdx);
-        pc->dispatchArgsBufferAddr = drawData->ForwardPlus.dispatchArgsBuffer.GetAddress(fIdx);
+        pc->dispatchArgsBufferAddr = fp.dispatchArgsBuffer.GetAddress(fIdx);
+        pc->clusterCountBufferAddr = fp.GetClusterCountBuffer(_domain).GetAddress(fIdx);
+        pc->maxPointLightIndices = static_cast<uint32_t>(fp.GetPointLightIndexBuffer(_domain).GetElementCount(fIdx));
+        pc->maxSpotLightIndices = static_cast<uint32_t>(fp.GetSpotLightIndexBuffer(_domain).GetElementCount(fIdx));
         pc.Push(context.cmd, _shaderProgram->GetLayout());
     }
 
     void ClusterLinkedListDispatchSetupPass::Dispatch(const RenderContext& context) {
         auto drawData = context.scene->GetSceneDrawData();
         uint32_t fIdx = context.frameIndex;
+        auto& fp = drawData->ForwardPlus;
+
+        if (_domain == ClusterPassDomain::Transparent) {
+            Vk::GlobalBarrierInfo reuseBarrier{};
+            reuseBarrier.srcStage = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT;
+            reuseBarrier.srcAccess = VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT | VK_ACCESS_2_INDIRECT_COMMAND_READ_BIT;
+            reuseBarrier.dstStage = VK_PIPELINE_STAGE_2_TRANSFER_BIT | VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
+            reuseBarrier.dstAccess = VK_ACCESS_2_TRANSFER_WRITE_BIT | VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT;
+            Vk::BufferUtils::InsertGlobalBarrier(context.cmd, reuseBarrier);
+        }
 
         const uint32_t zeros[2] = { 0u, 0u };
 
         Vk::BufferUpdateInfo pCounterReset{};
-        pCounterReset.buffer = drawData->ForwardPlus.pointLinkedListCounterBuffer.GetHandle(fIdx);
+        pCounterReset.buffer = fp.pointLinkedListCounterBuffer.GetHandle(fIdx);
         pCounterReset.offset = 0;
         pCounterReset.size = sizeof(zeros);
         pCounterReset.pData = zeros;
         Vk::BufferUtils::UpdateBuffer(context.cmd, pCounterReset);
 
         Vk::BufferUpdateInfo sCounterReset{};
-        sCounterReset.buffer = drawData->ForwardPlus.spotLinkedListCounterBuffer.GetHandle(fIdx);
+        sCounterReset.buffer = fp.spotLinkedListCounterBuffer.GetHandle(fIdx);
         sCounterReset.offset = 0;
         sCounterReset.size = sizeof(zeros);
         sCounterReset.pData = zeros;
         Vk::BufferUtils::UpdateBuffer(context.cmd, sCounterReset);
 
         Vk::BufferFillInfo pHeadReset{};
-        pHeadReset.buffer = drawData->ForwardPlus.pointLinkedListHeadBuffer.GetHandle(fIdx);
+        pHeadReset.buffer = fp.pointLinkedListHeadBuffer.GetHandle(fIdx);
         pHeadReset.offset = 0;
         pHeadReset.size = VK_WHOLE_SIZE;
         pHeadReset.data = 0xFFFFFFFFu;
         Vk::BufferUtils::FillBuffer(context.cmd, pHeadReset);
 
         Vk::BufferFillInfo sHeadReset{};
-        sHeadReset.buffer = drawData->ForwardPlus.spotLinkedListHeadBuffer.GetHandle(fIdx);
+        sHeadReset.buffer = fp.spotLinkedListHeadBuffer.GetHandle(fIdx);
         sHeadReset.offset = 0;
         sHeadReset.size = VK_WHOLE_SIZE;
         sHeadReset.data = 0xFFFFFFFFu;
@@ -105,7 +119,7 @@ namespace Syn {
         preBarriers[3].dstStage = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
         preBarriers[3].dstAccess = VK_ACCESS_2_SHADER_STORAGE_READ_BIT | VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT;
 
-        preBarriers[4].buffer = drawData->ForwardPlus.clusterListBuffer.GetHandle(fIdx);
+        preBarriers[4].buffer = fp.GetClusterListBuffer(_domain).GetHandle(fIdx);
         preBarriers[4].srcStage = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
         preBarriers[4].srcAccess = VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT;
         preBarriers[4].dstStage = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
@@ -116,7 +130,7 @@ namespace Syn {
         vkCmdDispatch(context.cmd, 1, 1, 1);
 
         Vk::BufferBarrierInfo barrier{};
-        barrier.buffer = drawData->ForwardPlus.dispatchArgsBuffer.GetHandle(fIdx);
+        barrier.buffer = fp.dispatchArgsBuffer.GetHandle(fIdx);
         barrier.srcStage = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
         barrier.srcAccess = VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT;
         barrier.dstStage = VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT;

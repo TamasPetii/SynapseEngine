@@ -25,18 +25,20 @@
 #include "Engine/Render/Passes/Shading/ForwardPlus/Techniques/Common/LinkedList/Passes/ClusterSpotLightLinkedListCompactPass.h"
 
 namespace Syn {
-    ClusterLinkedListPipeline::ClusterLinkedListPipeline()
-        : RenderPipeline("ClusterLinkedListPipeline", PassGroupNames::UndefinedPasses)
+    ClusterLinkedListPipeline::ClusterLinkedListPipeline(ClusterPassDomain domain)
+        : RenderPipeline(
+            domain == ClusterPassDomain::Transparent ? "ClusterLinkedListPipeline_Transparent" : "ClusterLinkedListPipeline",
+            PassGroupNames::UndefinedPasses)
     {
-        AddPass(std::make_unique<ClusterLinkedListDispatchSetupPass>());
+        AddPass(std::make_unique<ClusterLinkedListDispatchSetupPass>(domain));
 
-        AddPass(std::make_unique<ClusterPointLightLinkedListBuildCollabPass>());
-        AddPass(std::make_unique<ClusterPointLightLinkedListBuildNativePass>());
-        AddPass(std::make_unique<ClusterPointLightLinkedListCompactPass>());
+        AddPass(std::make_unique<ClusterPointLightLinkedListBuildCollabPass>(domain));
+        AddPass(std::make_unique<ClusterPointLightLinkedListBuildNativePass>(domain));
+        AddPass(std::make_unique<ClusterPointLightLinkedListCompactPass>(domain));
 
-        AddPass(std::make_unique<ClusterSpotLightLinkedListBuildCollabPass>());
-        AddPass(std::make_unique<ClusterSpotLightLinkedListBuildNativePass>());
-        AddPass(std::make_unique<ClusterSpotLightLinkedListCompactPass>());
+        AddPass(std::make_unique<ClusterSpotLightLinkedListBuildCollabPass>(domain));
+        AddPass(std::make_unique<ClusterSpotLightLinkedListBuildNativePass>(domain));
+        AddPass(std::make_unique<ClusterSpotLightLinkedListCompactPass>(domain));
     }
 
     bool ClusterLinkedListPipeline::ShouldExecute(const RenderContext& context) const {

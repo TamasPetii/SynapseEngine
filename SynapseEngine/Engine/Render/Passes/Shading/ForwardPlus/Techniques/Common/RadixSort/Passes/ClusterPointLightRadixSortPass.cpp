@@ -47,7 +47,7 @@ namespace Syn {
 
         uint32_t maxSortCount = static_cast<uint32_t>(std::min(
             drawData->ForwardPlus.pointRadixKeyBuffer.GetElementCount(fIdx),
-            drawData->ForwardPlus.pointLightIndexBuffer.GetElementCount(fIdx)
+            drawData->ForwardPlus.GetPointLightIndexBuffer(_domain).GetElementCount(fIdx)
         ));
         if (maxSortCount == 0) return;
 
@@ -58,7 +58,7 @@ namespace Syn {
         tempBuffer.UpdateCapacity(fIdx, reqs.size);
 
         VkBuffer keysHandle = drawData->ForwardPlus.pointRadixKeyBuffer.GetHandle(fIdx);
-        VkBuffer valuesHandle = drawData->ForwardPlus.pointLightIndexBuffer.GetHandle(fIdx);
+        VkBuffer valuesHandle = drawData->ForwardPlus.GetPointLightIndexBuffer(_domain).GetHandle(fIdx);
         VkBuffer countBuffer = drawData->ForwardPlus.pointRadixPairCountBuffer.GetHandle(fIdx);
 
         Vk::BufferBarrierInfo keysPreBarrier{};

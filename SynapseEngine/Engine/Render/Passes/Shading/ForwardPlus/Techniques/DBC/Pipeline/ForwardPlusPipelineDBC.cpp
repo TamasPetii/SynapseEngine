@@ -8,7 +8,8 @@ namespace Syn {
         : RenderPipeline("ForwardPlusPipelineDBC", PassGroupNames::UndefinedPasses)
     {
         AddPass(std::make_unique<ClusterSetupPassDBC>());
-        AddPass(std::make_unique<ClusterLightCullingPipeline>());
+        AddPass(std::make_unique<ClusterLightCullingPipeline>(ClusterPassDomain::Opaque));
+        AddPass(std::make_unique<ClusterLightCullingPipeline>(ClusterPassDomain::Transparent));
     }
 
     bool ForwardPlusPipelineDBC::ShouldExecute(const RenderContext& context) const {

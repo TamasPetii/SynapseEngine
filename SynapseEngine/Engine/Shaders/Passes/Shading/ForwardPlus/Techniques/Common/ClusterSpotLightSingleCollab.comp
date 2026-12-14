@@ -65,14 +65,14 @@ void main() {
     uint threadId = gl_LocalInvocationID.x;
     uint clusterIdx = gl_WorkGroupID.x;
 
-    uint activeClusterCount = GET_CLUSTER_COUNT(ctx.forwardPlusClusterCountBufferAddr);
+    uint activeClusterCount = GET_CLUSTER_COUNT(pc.clusterCountBufferAddr);
     if (clusterIdx >= activeClusterCount) return;
 
     uint cameraIdx = GET_SPARSE_INDEX(ctx.cameraSparseMapBufferAddr, ctx.mainCameraEntity);
     CameraComponent camera = GET_CAMERA(ctx.cameraBufferAddr, cameraIdx);
 
     if (threadId == 0u) {
-        ClusterData cluster = GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, clusterIdx);
+        ClusterData cluster = GET_CLUSTER_DATA(pc.clusterListBufferAddr, clusterIdx);
         s_localSpotLightCount = 0u;
         s_clusterMinZ = cluster.minZ;
         s_clusterMaxZ = cluster.maxZ;
@@ -153,8 +153,8 @@ void main() {
         if (isIntersecting) {
             uint localIdx = baseOffset + threadOffset;
             uint finalIdx = globalOffset + localIdx;
-            if (localIdx < stride && finalIdx < ctx.forwardPlusMaxSpotLightIndices) {
-                GET_LIGHT_INDEX(ctx.forwardPlusSpotLightIndexListBufferAddr, finalIdx) = entityIdx;
+            if (localIdx < stride && finalIdx < pc.maxLightIndices) {
+                GET_LIGHT_INDEX(pc.lightIndexListBufferAddr, finalIdx) = entityIdx;
             }
         }
     }
@@ -162,9 +162,9 @@ void main() {
     barrier();
 
     if (threadId == 0u) {
-        uint maxSlots = (globalOffset < ctx.forwardPlusMaxSpotLightIndices) ? (ctx.forwardPlusMaxSpotLightIndices - globalOffset) : 0u;
+        uint maxSlots = (globalOffset < pc.maxLightIndices) ? (pc.maxLightIndices - globalOffset) : 0u;
         uint finalCount = min(min(s_localSpotLightCount, stride), maxSlots);
-        GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, clusterIdx).spotLightCount = finalCount;
-        GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, clusterIdx).spotLightOffset = (finalCount > 0u) ? globalOffset : 0u;
+        GET_CLUSTER_DATA(pc.clusterListBufferAddr, clusterIdx).spotLightCount = finalCount;
+        GET_CLUSTER_DATA(pc.clusterListBufferAddr, clusterIdx).spotLightOffset = (finalCount > 0u) ? globalOffset : 0u;
     }
 }

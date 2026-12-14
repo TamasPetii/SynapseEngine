@@ -110,11 +110,11 @@ void main()
     uint tileY = uint(gl_FragCoord.y) / ctx.tileSize;
     uint tileIndex = tileY * ctx.tileCountX + tileX;
 
-    TileData tile = GET_TILE_DATA(ctx.forwardPlusTileGridListBufferAddr, tileIndex);
+    TileData tile = GET_TILE_DATA(ctx.forwardPlusTransparentTileGridListBufferAddr, tileIndex);
     uint sliceIdx = GetClusterSliceIndex(viewDepth, tile.minZ, tile.maxZ, tile.sliceCount);
     
     uint clusterIndex = tile.clusterBaseOffset + sliceIdx;
-    ClusterData cluster = GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, clusterIndex);
+    ClusterData cluster = GET_CLUSTER_DATA(ctx.forwardPlusTransparentClusterListBufferAddr, clusterIndex);
 
     //7. Simulate Lighting
     vec3 totalRadiance = vec3(0.0);
@@ -152,9 +152,9 @@ void main()
         totalRadiance += lightContribution * shadowFactor;
     }
 
-    for (uint i = 0; i < cluster.pointLightCount && ctx.enableForwardPlusPointLights == 1; ++i) {
+    for (uint i = 0; i < cluster.pointLightCount && tile.sliceCount > 0 && ctx.enableForwardPlusPointLights == 1; ++i) {
         uint globalLightIndex = cluster.pointLightOffset + i;
-        uint lightEntityIndex = GET_LIGHT_INDEX(ctx.forwardPlusPointLightIndexListBufferAddr, globalLightIndex);
+        uint lightEntityIndex = GET_LIGHT_INDEX(ctx.forwardPlusTransparentPointLightIndexListBufferAddr, globalLightIndex);
         uint lightDenseIndex = GET_SPARSE_INDEX(ctx.pointLightSparseMapBufferAddr, lightEntityIndex);
         
         vec3 pointLightPosition = GET_POINT_LIGHT(ctx.pointLightDataBufferAddr, lightDenseIndex).position.xyz;
@@ -179,9 +179,9 @@ void main()
         totalRadiance += shadowFactor * lightContribution;
     }
 
-    for (uint i = 0; i < cluster.spotLightCount && ctx.enableForwardPlusSpotLights == 1; ++i) {
+    for (uint i = 0; i < cluster.spotLightCount && tile.sliceCount > 0 && ctx.enableForwardPlusSpotLights == 1; ++i) {
         uint globalLightIndex = cluster.spotLightOffset + i;
-        uint lightEntityIndex = GET_LIGHT_INDEX(ctx.forwardPlusSpotLightIndexListBufferAddr, globalLightIndex);
+        uint lightEntityIndex = GET_LIGHT_INDEX(ctx.forwardPlusTransparentSpotLightIndexListBufferAddr, globalLightIndex);
         uint lightDenseIndex = GET_SPARSE_INDEX(ctx.spotLightSparseMapBufferAddr, lightEntityIndex);
         
         vec3 spotLightPosition = GET_SPOT_LIGHT(ctx.spotLightDataBufferAddr, lightDenseIndex).position.xyz;

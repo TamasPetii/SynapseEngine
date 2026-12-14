@@ -55,7 +55,7 @@ shared vec4 s_clusterPlanes[6];
 void main() {
     FrameGlobalContext ctx = GET_FRAME_CONTEXT(pc.frameGlobalContextBufferAddr);
 
-    uint activeClusterCount = GET_CLUSTER_COUNT(ctx.forwardPlusClusterCountBufferAddr);
+    uint activeClusterCount = GET_CLUSTER_COUNT(pc.clusterCountBufferAddr);
     uint totalLights = GET_VK_DRAW_CMD(ctx.pointLightIndirectCommandBufferAddr, 0).instanceCount;
     if (activeClusterCount == 0u || totalLights == 0u) return;
 
@@ -68,7 +68,7 @@ void main() {
     CameraComponent camera = GET_CAMERA(ctx.cameraBufferAddr, cameraIdx);
 
     if (threadId == 0u) {
-        ClusterData cluster = GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, clusterIdx);
+        ClusterData cluster = GET_CLUSTER_DATA(pc.clusterListBufferAddr, clusterIdx);
         s_clusterMinZ = cluster.minZ;
         s_clusterMaxZ = cluster.maxZ;
         s_clusterDepthMask = cluster.depthMask;
@@ -122,18 +122,18 @@ void main() {
     uint activeCount = subgroupBallotBitCount(ballot);
     uint stride = min(totalLights, MAX_LIGHTS_PER_CLUSTER);
     uint globalOffset = clusterIdx * stride;
-    uint maxSlots = (globalOffset < ctx.forwardPlusMaxPointLightIndices)
-        ? min(stride, ctx.forwardPlusMaxPointLightIndices - globalOffset)
+    uint maxSlots = (globalOffset < pc.maxLightIndices)
+        ? min(stride, pc.maxLightIndices - globalOffset)
         : 0u;
 
     uint baseOffset = 0u;
     if (subgroupElect() && activeCount > 0u && maxSlots > 0u) {
-        baseOffset = atomicAdd(GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, clusterIdx).pointLightCount, activeCount);
+        baseOffset = atomicAdd(GET_CLUSTER_DATA(pc.clusterListBufferAddr, clusterIdx).pointLightCount, activeCount);
         if (baseOffset == 0u) {
-            GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, clusterIdx).pointLightOffset = globalOffset;
+            GET_CLUSTER_DATA(pc.clusterListBufferAddr, clusterIdx).pointLightOffset = globalOffset;
         }
         if (baseOffset + activeCount > maxSlots) {
-            atomicMin(GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, clusterIdx).pointLightCount, maxSlots);
+            atomicMin(GET_CLUSTER_DATA(pc.clusterListBufferAddr, clusterIdx).pointLightCount, maxSlots);
         }
     }
     baseOffset = subgroupBroadcastFirst(baseOffset);
@@ -143,7 +143,7 @@ void main() {
     if (isIntersecting) {
         uint localIdx = baseOffset + threadOffset;
         if (localIdx < maxSlots) {
-            GET_LIGHT_INDEX(ctx.forwardPlusPointLightIndexListBufferAddr, globalOffset + localIdx) = entityIdx;
+            GET_LIGHT_INDEX(pc.lightIndexListBufferAddr, globalOffset + localIdx) = entityIdx;
         }
     }
 }

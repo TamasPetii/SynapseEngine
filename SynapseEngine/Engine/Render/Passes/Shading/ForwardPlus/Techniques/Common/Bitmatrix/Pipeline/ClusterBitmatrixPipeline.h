@@ -16,11 +16,12 @@
 
 #pragma once
 #include "Engine/Render/RenderPipeline.h"
+#include "Engine/Scene/DrawData/ForwardPlusDrawGroup.h"
 
 namespace Syn {
     class SYN_API ClusterBitmatrixPipeline : public RenderPipeline {
     public:
-        ClusterBitmatrixPipeline();
+        explicit ClusterBitmatrixPipeline(ClusterPassDomain domain = ClusterPassDomain::Opaque);
         bool ShouldExecute(const RenderContext& context) const override;
         bool IsProfileable() const override { return false; }
     };

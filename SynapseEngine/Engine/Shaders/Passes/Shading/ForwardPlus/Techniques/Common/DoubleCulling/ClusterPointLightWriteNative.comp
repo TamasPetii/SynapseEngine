@@ -54,7 +54,7 @@ shared vec4 s_clusterPlanes[6];
 void main() {
     FrameGlobalContext ctx = GET_FRAME_CONTEXT(pc.frameGlobalContextBufferAddr);
 
-    uint activeClusterCount = GET_CLUSTER_COUNT(ctx.forwardPlusClusterCountBufferAddr);
+    uint activeClusterCount = GET_CLUSTER_COUNT(pc.clusterCountBufferAddr);
     uint totalLights = GET_VK_DRAW_CMD(ctx.pointLightIndirectCommandBufferAddr, 0).instanceCount;
     if (activeClusterCount == 0u || totalLights == 0u) return;
 
@@ -67,7 +67,7 @@ void main() {
     CameraComponent camera = GET_CAMERA(ctx.cameraBufferAddr, cameraIdx);
 
     if (threadId == 0u) {
-        ClusterData cluster = GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, clusterIdx);
+        ClusterData cluster = GET_CLUSTER_DATA(pc.clusterListBufferAddr, clusterIdx);
         s_clusterLightOffset = cluster.pointLightOffset;
         s_clusterMinZ = cluster.minZ;
         s_clusterMaxZ = cluster.maxZ;
@@ -91,8 +91,8 @@ void main() {
 
     barrier();
 
-    if (s_clusterLightOffset == INVALID_INDEX || s_clusterLightOffset >= ctx.forwardPlusMaxPointLightIndices) return;
-    uint maxClusterSlots = ctx.forwardPlusMaxPointLightIndices - s_clusterLightOffset;
+    if (s_clusterLightOffset == INVALID_INDEX || s_clusterLightOffset >= pc.maxLightIndices) return;
+    uint maxClusterSlots = pc.maxLightIndices - s_clusterLightOffset;
 
     uint entityIdx = INVALID_INDEX;
     bool isIntersecting = false;
@@ -126,9 +126,9 @@ void main() {
 
     uint baseLocalOffset = 0u;
     if (subgroupElect() && activeCount > 0u) {
-        baseLocalOffset = atomicAdd(GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, clusterIdx).pointLightCount, activeCount);
+        baseLocalOffset = atomicAdd(GET_CLUSTER_DATA(pc.clusterListBufferAddr, clusterIdx).pointLightCount, activeCount);
         if (baseLocalOffset + activeCount > maxClusterSlots) {
-            atomicMin(GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, clusterIdx).pointLightCount, maxClusterSlots);
+            atomicMin(GET_CLUSTER_DATA(pc.clusterListBufferAddr, clusterIdx).pointLightCount, maxClusterSlots);
         }
     }
     baseLocalOffset = subgroupBroadcastFirst(baseLocalOffset);
@@ -138,7 +138,7 @@ void main() {
     if (isIntersecting) {
         uint localIdx = baseLocalOffset + threadOffset;
         if (localIdx < maxClusterSlots) {
-            GET_LIGHT_INDEX(ctx.forwardPlusPointLightIndexListBufferAddr, s_clusterLightOffset + localIdx) = entityIdx;
+            GET_LIGHT_INDEX(pc.lightIndexListBufferAddr, s_clusterLightOffset + localIdx) = entityIdx;
         }
     }
 }

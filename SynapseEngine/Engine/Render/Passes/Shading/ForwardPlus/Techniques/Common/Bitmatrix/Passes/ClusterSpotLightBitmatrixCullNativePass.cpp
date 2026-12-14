@@ -56,9 +56,12 @@ namespace Syn {
         Vk::PushConstant<ClusterBitmatrixPC> pc;
         pc->frameGlobalContextBufferAddr = drawData->frameContextBuffer.GetAddress(fIdx);
         pc->dispatchArgsBufferAddr = drawData->ForwardPlus.dispatchArgsBuffer.GetAddress(fIdx);
+        pc->clusterCountBufferAddr = drawData->ForwardPlus.GetClusterCountBuffer(_domain).GetAddress(fIdx);
+        pc->clusterListBufferAddr = drawData->ForwardPlus.GetClusterListBuffer(_domain).GetAddress(fIdx);
+        pc->lightIndexListBufferAddr = drawData->ForwardPlus.GetSpotLightIndexBuffer(_domain).GetAddress(fIdx);
         pc->bitmatrixBufferAddr = drawData->ForwardPlus.spotBitmatrixBuffer.GetAddress(fIdx);
         pc->maxBitmatrixWords = static_cast<uint32_t>(drawData->ForwardPlus.spotBitmatrixBuffer.GetElementCount(fIdx));
-        pc->_pad = 0u;
+        pc->maxLightIndices = static_cast<uint32_t>(drawData->ForwardPlus.GetSpotLightIndexBuffer(_domain).GetElementCount(fIdx));
         pc.Push(context.cmd, _shaderProgram->GetLayout());
     }
 

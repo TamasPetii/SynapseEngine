@@ -16,13 +16,15 @@
 
 #pragma once
 #include "Engine/SynApi.h"
+#include "Engine/Scene/DrawData/ForwardPlusDrawGroup.h"
 #include "Engine/Render/Passes/ComputePass.h"
 #include <array>
 
 namespace Syn {
     class SYN_API ClusterPointLightLinkedListBuildCollabPass : public ComputePass {
     public:
-        std::string GetName() const override { return "ClusterPointLightLinkedListBuildCollabPass"; }
+        explicit ClusterPointLightLinkedListBuildCollabPass(ClusterPassDomain domain = ClusterPassDomain::Opaque) : _domain(domain) {}
+        std::string GetName() const override { return (_domain == ClusterPassDomain::Transparent) ? "ClusterPointLightLinkedListBuildCollabPass_Transparent" : "ClusterPointLightLinkedListBuildCollabPass"; }
         std::string GetGroup() const override { return PassGroupNames::ForwardPlusClusterPasses; }
         void Initialize() override;
         bool ShouldExecute(const RenderContext& context) const override;
@@ -31,6 +33,7 @@ namespace Syn {
         void PushConstants(const RenderContext& context) override;
         void Dispatch(const RenderContext& context) override;
     private:
+        ClusterPassDomain _domain = ClusterPassDomain::Opaque;
         std::array<uint32_t, 4> _shaderProgramIds{ UINT32_MAX, UINT32_MAX, UINT32_MAX, UINT32_MAX };
         std::array<Vk::ShaderProgram*, 4> _shaderPrograms{ nullptr, nullptr, nullptr, nullptr };
     };

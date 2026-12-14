@@ -21,6 +21,11 @@
 
 namespace Syn
 {
+    enum class SYN_API ClusterPassDomain : uint32_t {
+        Opaque = 0,
+        Transparent = 1
+    };
+
     struct SYN_API ForwardPlusDispatchCmd {
         uint32_t x, y, z, pad;
     };
@@ -102,6 +107,33 @@ namespace Syn
         RenderBuffer pointLightIndexBuffer;
         RenderBuffer spotLightIndexBuffer;
 
+        // Dedicated Transparent cluster buffers (allocated lazily for techniques with separated Opaque/Transparent clustering: DBC, DBBC, future separated DHAC)
+        RenderBuffer transparentTileGridBuffer;
+        RenderBuffer transparentClusterListBuffer;
+        RenderBuffer transparentClusterCountBuffer;
+        RenderBuffer transparentPointLightIndexBuffer;
+        RenderBuffer transparentSpotLightIndexBuffer;
+
+        static bool UsesSeparatedTransparentClusters(ForwardPlusTechnique technique) {
+            return technique == ForwardPlusTechnique::DBC || technique == ForwardPlusTechnique::DBBC;
+        }
+
+        RenderBuffer& GetTileGridBuffer(ClusterPassDomain domain) {
+            return (domain == ClusterPassDomain::Transparent) ? transparentTileGridBuffer : tileGridBuffer;
+        }
+        RenderBuffer& GetClusterListBuffer(ClusterPassDomain domain) {
+            return (domain == ClusterPassDomain::Transparent) ? transparentClusterListBuffer : clusterListBuffer;
+        }
+        RenderBuffer& GetClusterCountBuffer(ClusterPassDomain domain) {
+            return (domain == ClusterPassDomain::Transparent) ? transparentClusterCountBuffer : clusterCountBuffer;
+        }
+        RenderBuffer& GetPointLightIndexBuffer(ClusterPassDomain domain) {
+            return (domain == ClusterPassDomain::Transparent) ? transparentPointLightIndexBuffer : pointLightIndexBuffer;
+        }
+        RenderBuffer& GetSpotLightIndexBuffer(ClusterPassDomain domain) {
+            return (domain == ClusterPassDomain::Transparent) ? transparentSpotLightIndexBuffer : spotLightIndexBuffer;
+        }
+
         // Radix Sort Pairs buffers (allocated lazily when RadixSort algorithm is active)
         RenderBuffer pointRadixKeyBuffer;
         RenderBuffer spotRadixKeyBuffer;
@@ -123,5 +155,6 @@ namespace Syn
         RenderBuffer spotLinkedListCounterBuffer;
 
         uint32_t maxClusters = 0;
+        uint32_t transparentMaxClusters = 0;
     };
 }

@@ -22,9 +22,12 @@
 struct ClusterBitmatrixPC {
     uint64_t frameGlobalContextBufferAddr;
     uint64_t dispatchArgsBufferAddr;
+    uint64_t clusterCountBufferAddr;
+    uint64_t clusterListBufferAddr;
+    uint64_t lightIndexListBufferAddr;
     uint64_t bitmatrixBufferAddr;
     uint maxBitmatrixWords;
-    uint _pad;
+    uint maxLightIndices;
 };
 
 #endif
