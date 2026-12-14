@@ -42,6 +42,8 @@ namespace Syn {
         void HandleGizmoTransform(const ApplyGizmoTransformIntent& intent);
         void HandleToggleDebugVisibility(const ToggleDebugVisibilityIntent& intent);
         void HandleChangeDebugVisibilityMode(const ChangeDebugVisibilityModeIntent& intent);
+        void HandleChangeViewportDisplayMode(const ChangeViewportDisplayModeIntent& intent);
+        void UpdateRenderResolution();
 
     private:
         IRenderApi* _renderApi = nullptr;

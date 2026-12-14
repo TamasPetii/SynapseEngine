@@ -31,19 +31,26 @@ namespace Syn::Vk {
         RenderTargetGroup(const RenderTargetGroup&) = delete;
         RenderTargetGroup& operator=(const RenderTargetGroup&) = delete;
 
-        void AddAttachment(const std::string& name, const ImageConfig& config);
+        void AddAttachment(const std::string& name, const ImageConfig& config, bool enabled = true);
 
         void Resize(uint32_t width, uint32_t height);
+        bool ConfigureAttachment(const std::string& name, bool enabled, VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT);
 
         Image* GetImage(const std::string& name) const;
+        bool HasAttachment(const std::string& name) const;
 
         uint32_t GetWidth() const { return _width; }
         uint32_t GetHeight() const { return _height; }
     private:
         void CreateOrRecreateImages();
     private:
-        std::unordered_map<std::string, ImageConfig> _configs;
-        std::unordered_map<std::string, std::unique_ptr<Image>> _images;
+        struct AttachmentEntry {
+            ImageConfig config{};
+            bool enabled = true;
+            std::unique_ptr<Image> image;
+        };
+
+        std::unordered_map<std::string, AttachmentEntry> _attachments;
 
         uint32_t _width = 0;
         uint32_t _height = 0;

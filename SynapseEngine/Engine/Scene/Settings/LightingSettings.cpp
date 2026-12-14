@@ -20,7 +20,9 @@
 namespace Syn
 {
     LightingSettings::LightingSettings()
-        : pipelineType(PipelineType::ForwardPlus)
+        : renderResolution(RenderResolutionPreset::Viewport)
+        , viewportDisplayMode(ViewportDisplayMode::AspectFit)
+        , pipelineType(PipelineType::ForwardPlus)
         , forwardPlusTechnique(ForwardPlusTechnique::DHAC)
         , clusterLightCullingAlgorithm(ClusterLightCullingAlgorithm::Bitmatrix)
         , clusterLightDispatchMode(ClusterLightDispatchMode::Collaborative)

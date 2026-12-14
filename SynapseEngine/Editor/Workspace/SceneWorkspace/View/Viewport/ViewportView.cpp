@@ -33,43 +33,91 @@ namespace Syn {
         ViewportState state = vm.GetState();
 
         ImVec2 viewportPanelSize = ImGui::GetContentRegionAvail();
-        uint32_t currentWidth = static_cast<uint32_t>(viewportPanelSize.x);
-        uint32_t currentHeight = static_cast<uint32_t>(viewportPanelSize.y);
+        uint32_t currentWidth = static_cast<uint32_t>(std::max(0.0f, viewportPanelSize.x));
+        uint32_t currentHeight = static_cast<uint32_t>(std::max(0.0f, viewportPanelSize.y));
 
-        bool isResizing = (currentWidth > 0 && currentHeight > 0 && (currentWidth != state.width || currentHeight != state.height));
+        auto [expectedRenderW, expectedRenderH] = ResolveRenderResolution(state.renderResolution, currentWidth, currentHeight);
+        bool isResizing = (expectedRenderW > 0 && expectedRenderH > 0 && (expectedRenderW != state.renderWidth || expectedRenderH != state.renderHeight));
 
         vm.Dispatch(ResizeViewportIntent{ currentWidth, currentHeight });
 
-        ImVec2 imageStartPos = ImGui::GetCursorScreenPos();
+        ImVec2 panelStartPos = ImGui::GetCursorScreenPos();
 
         if (viewportPanelSize.x <= 0.0f) viewportPanelSize.x = 1.0f;
         if (viewportPanelSize.y <= 0.0f) viewportPanelSize.y = 1.0f;
 
+        ImVec2 displayStartPos = panelStartPos;
+        ImVec2 displaySize = viewportPanelSize;
+
+        if (state.viewportDisplayMode == ViewportDisplayMode::AspectFit && state.renderWidth > 0 && state.renderHeight > 0) {
+            float targetAspect = static_cast<float>(state.renderWidth) / static_cast<float>(state.renderHeight);
+            float panelAspect = viewportPanelSize.x / viewportPanelSize.y;
+
+            if (panelAspect > targetAspect) {
+                displaySize.y = viewportPanelSize.y;
+                displaySize.x = viewportPanelSize.y * targetAspect;
+                displayStartPos.x += (viewportPanelSize.x - displaySize.x) * 0.5f;
+            } else {
+                displaySize.x = viewportPanelSize.x;
+                displaySize.y = viewportPanelSize.x / targetAspect;
+                displayStartPos.y += (viewportPanelSize.y - displaySize.y) * 0.5f;
+            }
+        }
+
+        // Fill black letterbox/pillarbox backdrop
+        ImGui::GetWindowDrawList()->AddRectFilled(
+            panelStartPos,
+            ImVec2(panelStartPos.x + viewportPanelSize.x, panelStartPos.y + viewportPanelSize.y),
+            IM_COL32(0, 0, 0, 255)
+        );
+
+        ImGui::SetCursorScreenPos(displayStartPos);
+
         if (state.textureId && !isResizing) {
-            ImGui::GetWindowDrawList()->AddCallback(ImGui::GetPlatformIO().DrawCallback_SetSamplerNearest, nullptr);
-            ImGui::Image(state.textureId, viewportPanelSize);
-            ImGui::GetWindowDrawList()->AddCallback(ImGui::GetPlatformIO().DrawCallback_SetSamplerLinear, nullptr);
+            bool isOneToOne = (static_cast<uint32_t>(displaySize.x) == state.renderWidth
+                            && static_cast<uint32_t>(displaySize.y) == state.renderHeight);
+            if (isOneToOne) {
+                ImGui::GetWindowDrawList()->AddCallback(ImGui::GetPlatformIO().DrawCallback_SetSamplerNearest, nullptr);
+                ImGui::Image(state.textureId, displaySize);
+                ImGui::GetWindowDrawList()->AddCallback(ImGui::GetPlatformIO().DrawCallback_SetSamplerLinear, nullptr);
+            } else {
+                ImGui::Image(state.textureId, displaySize);
+            }
         }
         else {
-            ImGui::Dummy(viewportPanelSize);
+            ImGui::Dummy(displaySize);
+            if (!isResizing && !state.textureId && state.renderWidth > 0 && state.renderHeight > 0) {
+                const char* msg = "Render target unavailable in current pipeline";
+                ImVec2 textSize = ImGui::CalcTextSize(msg);
+                ImGui::GetWindowDrawList()->AddText(
+                    ImVec2(panelStartPos.x + (viewportPanelSize.x - textSize.x) * 0.5f,
+                           panelStartPos.y + (viewportPanelSize.y - textSize.y) * 0.5f),
+                    IM_COL32(180, 180, 180, 255),
+                    msg
+                );
+            }
         }
 
-        ImVec2 vMin = ImGui::GetItemRectMin();
-        ImVec2 vMax = ImGui::GetItemRectMax();
         bool isImageHovered = ImGui::IsItemHovered();
 
-        RenderFloatingToolbar(vm, state, imageStartPos, viewportPanelSize);
-		RenderSimulationToolbar(vm, state, imageStartPos, viewportPanelSize);
+        RenderFloatingToolbar(vm, state, panelStartPos, viewportPanelSize);
+        RenderSimulationToolbar(vm, state, panelStartPos, viewportPanelSize);
 
-        DrawGizmo(vm, state, imageStartPos, viewportPanelSize);
+        DrawGizmo(vm, state, displayStartPos, displaySize);
 
         if (!ImGuizmo::IsUsing()) {
 
             if (isImageHovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !ImGuizmo::IsOver() && !ImGui::IsAnyItemHovered()) {
                 ImVec2 mousePos = ImGui::GetMousePos();
-                uint32_t x = static_cast<uint32_t>(mousePos.x - imageStartPos.x);
-                uint32_t y = static_cast<uint32_t>(mousePos.y - imageStartPos.y);
-                vm.Dispatch(PickEntityIntent{ x, y });
+                if (displaySize.x > 0.0f && displaySize.y > 0.0f && state.renderWidth > 0 && state.renderHeight > 0) {
+                    float relX = (mousePos.x - displayStartPos.x) / displaySize.x;
+                    float relY = (mousePos.y - displayStartPos.y) / displaySize.y;
+                    if (relX >= 0.0f && relX < 1.0f && relY >= 0.0f && relY < 1.0f) {
+                        uint32_t x = static_cast<uint32_t>(relX * static_cast<float>(state.renderWidth));
+                        uint32_t y = static_cast<uint32_t>(relY * static_cast<float>(state.renderHeight));
+                        vm.Dispatch(PickEntityIntent{ x, y });
+                    }
+                }
             }
 
             if (isImageHovered && ImGui::IsMouseDown(ImGuiMouseButton_Right)) {
@@ -237,16 +285,30 @@ namespace Syn {
                     return isActive;
                     };
 
+                ImGui::SeparatorText("Viewport Scaling");
+                int displayMode = static_cast<int>(state.viewportDisplayMode);
+                if (ImGui::RadioButton("Aspect Fit##ViewportScale", &displayMode, static_cast<int>(ViewportDisplayMode::AspectFit))) {
+                    vm.Dispatch(ChangeViewportDisplayModeIntent{ ViewportDisplayMode::AspectFit });
+                }
+                ImGui::SameLine();
+                if (ImGui::RadioButton("Fill Viewport##ViewportScale", &displayMode, static_cast<int>(ViewportDisplayMode::FillViewport))) {
+                    vm.Dispatch(ChangeViewportDisplayModeIntent{ ViewportDisplayMode::FillViewport });
+                }
+
+                ImGui::SeparatorText("Render Target");
                 RadioButton("Main", RenderTargetGroupNames::Main, RenderTargetNames::Main, Vk::ImageViewNames::Default);
 
                 ImGui::SeparatorText("GBuffer Textures");
 
+                const bool hasGBuffer = (state.pipelineType == PipelineType::Deferred);
+                ImGui::BeginDisabled(!hasGBuffer);
                 RadioButton("Color", RenderTargetGroupNames::Main, RenderTargetNames::ColorMetallic, RenderTargetViewNames::Color);
                 RadioButton("Metallic", RenderTargetGroupNames::Main, RenderTargetNames::ColorMetallic, RenderTargetViewNames::Metallic);
                 RadioButton("Normal", RenderTargetGroupNames::Main, RenderTargetNames::NormalRoughness, RenderTargetViewNames::Normal);
                 RadioButton("Roughness", RenderTargetGroupNames::Main, RenderTargetNames::NormalRoughness, RenderTargetViewNames::Roughness);
                 RadioButton("Emissive", RenderTargetGroupNames::Main, RenderTargetNames::EmissiveAo, RenderTargetViewNames::Emissive);
                 RadioButton("Ambient Occlusion", RenderTargetGroupNames::Main, RenderTargetNames::EmissiveAo, RenderTargetViewNames::AmbientOcclusion);
+                ImGui::EndDisabled();
                 RadioButton("Ssao", RenderTargetGroupNames::Main, RenderTargetNames::SsaoAo, Vk::ImageViewNames::Default);
 
                 ImGui::SeparatorText("Wboit Textures");
@@ -257,8 +319,10 @@ namespace Syn {
                 ImGui::SeparatorText("Mipchain Textures");
 
                 int maxMipIndex = 0;
-                if (state.width > 0 && state.height > 0) {
-                    maxMipIndex = static_cast<int>(Vk::ImageUtils::CalculateMipLevels(state.width, state.height)) - 1;
+                uint32_t mipW = state.renderWidth > 0 ? state.renderWidth : state.width;
+                uint32_t mipH = state.renderHeight > 0 ? state.renderHeight : state.height;
+                if (mipW > 0 && mipH > 0) {
+                    maxMipIndex = static_cast<int>(Vk::ImageUtils::CalculateMipLevels(mipW, mipH)) - 1;
                     maxMipIndex = std::max(0, maxMipIndex);
                 }
 

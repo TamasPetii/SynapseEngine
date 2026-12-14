@@ -17,9 +17,39 @@
 #pragma once
 #include "Engine/SynApi.h"
 #include <cstdint>
+#include <utility>
 
 namespace Syn
 {
+    enum SYN_API RenderResolutionPreset
+    {
+        Viewport,
+        FullHD,
+        QHD_2K,
+        UHD_4K,
+        UHD_8K
+    };
+
+    enum SYN_API ViewportDisplayMode
+    {
+        AspectFit,
+        FillViewport
+    };
+
+    inline std::pair<uint32_t, uint32_t> ResolveRenderResolution(RenderResolutionPreset preset, uint32_t viewportWidth, uint32_t viewportHeight)
+    {
+        switch (preset)
+        {
+        case RenderResolutionPreset::FullHD: return { 1920u, 1080u };
+        case RenderResolutionPreset::QHD_2K: return { 2560u, 1440u };
+        case RenderResolutionPreset::UHD_4K: return { 3840u, 2160u };
+        case RenderResolutionPreset::UHD_8K: return { 7680u, 4320u };
+        case RenderResolutionPreset::Viewport:
+        default:
+            return { viewportWidth, viewportHeight };
+        }
+    }
+
     enum SYN_API PipelineType
     {
         Deferred,
@@ -71,6 +101,8 @@ namespace Syn
     {
         LightingSettings();
 
+        RenderResolutionPreset renderResolution;
+        ViewportDisplayMode viewportDisplayMode;
         PipelineType pipelineType;
         ForwardPlusTechnique forwardPlusTechnique;
         ClusterLightCullingAlgorithm clusterLightCullingAlgorithm;

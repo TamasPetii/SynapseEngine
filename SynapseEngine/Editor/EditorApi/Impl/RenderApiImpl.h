@@ -38,5 +38,6 @@ namespace Syn {
         GuiTextureManager* _textureManager;
         SceneManager* _sceneManager;
         std::unordered_map<std::string, TextureHandle> _viewportTextures;
+        uint64_t _cachedResourceGeneration = UINT64_MAX;
     };
 }
