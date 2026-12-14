@@ -21,6 +21,7 @@
 #include <glm/glm.hpp>
 #include <imgui.h>
 #include <ImGuizmo.h>
+#include "Engine/Scene/Settings/LightingSettings.h"
 
 namespace Syn {
     struct ResizeViewportIntent {
@@ -75,6 +76,10 @@ namespace Syn {
         uint32_t mode;
     };
 
+    struct ChangeViewportDisplayModeIntent {
+        ViewportDisplayMode mode;
+    };
+
     struct PlaySimulationIntent {};
     struct PauseSimulationIntent {};
     struct StopSimulationIntent {};
@@ -89,6 +94,7 @@ namespace Syn {
         PickEntityIntent,
         ToggleDebugVisibilityIntent,
         ChangeDebugVisibilityModeIntent,
+        ChangeViewportDisplayModeIntent,
         ChangeSnapTranslateIntent,
         ChangeSnapRotateIntent,
         ChangeSnapScaleIntent,

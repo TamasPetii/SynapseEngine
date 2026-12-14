@@ -88,7 +88,10 @@ namespace Syn
             ScopedArchiveObject obj(ar, name);
             auto& settings = const_cast<std::remove_const_t<U>&>(val);
 
+            ar.Property("renderResolution", settings.renderResolution);
+            ar.Property("viewportDisplayMode", settings.viewportDisplayMode);
             ar.Property("pipelineType", settings.pipelineType);
+            ar.Property("msaaSamples", settings.msaaSamples);
             ar.Property("clusterSlicingMode", settings.clusterSlicingMode);
             ar.Property("tileSize", settings.tileSize);
             ar.Property("maxSlicesPerTile", settings.maxSlicesPerTile);

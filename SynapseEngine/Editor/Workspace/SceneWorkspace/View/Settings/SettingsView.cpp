@@ -52,6 +52,33 @@ namespace Syn {
             if (Syn::UI::BeginCard(CardGlobalPipelineTitle, SYN_ICON_GLOBE, getCardState(CardGlobalPipelineTitle))) {
 
                 if (Syn::UI::BeginPropertyGrid("GlobalPipelineGrid")) {
+                    const char* resolutionNames[] = {
+                        "Viewport",
+                        "FullHD (1920x1080)",
+                        "2K (2560x1440)",
+                        "4K (3840x2160)",
+                        "8K (7680x4320)"
+                    };
+                    int currentResolution = (int)settings.lighting.renderResolution;
+
+                    Syn::UI::BeginProperty("Render Resolution");
+                    if (ImGui::Combo("##RenderResolution", &currentResolution, resolutionNames, IM_ARRAYSIZE(resolutionNames))) {
+                        settings.lighting.renderResolution = (RenderResolutionPreset)currentResolution;
+                        changed = true;
+                    }
+
+                    const char* displayModeNames[] = {
+                        "Aspect Fit",
+                        "Fill Viewport"
+                    };
+                    int currentDisplayMode = (int)settings.lighting.viewportDisplayMode;
+
+                    Syn::UI::BeginProperty("Viewport Scaling");
+                    if (ImGui::Combo("##ViewportScaling", &currentDisplayMode, displayModeNames, IM_ARRAYSIZE(displayModeNames))) {
+                        settings.lighting.viewportDisplayMode = (ViewportDisplayMode)currentDisplayMode;
+                        changed = true;
+                    }
+
                     const char* pipelineNames[] = { "Deferred", "Forward+" };
                     int currentPipeline = (int)settings.lighting.pipelineType;
 
@@ -63,6 +90,21 @@ namespace Syn {
 
                     if (settings.lighting.pipelineType == PipelineType::ForwardPlus)
                     {
+                        const char* msaaNames[] = { "1x (Off)", "2x", "4x", "8x" };
+                        const uint32_t msaaValues[] = { 1, 2, 4, 8 };
+                        int currentMsaaIndex = 0;
+                        for (int i = 0; i < IM_ARRAYSIZE(msaaValues); ++i) {
+                            if (settings.lighting.msaaSamples == msaaValues[i]) {
+                                currentMsaaIndex = i;
+                                break;
+                            }
+                        }
+
+                        Syn::UI::BeginProperty("MSAA Samples");
+                        if (ImGui::Combo("##FwPlusMsaa", &currentMsaaIndex, msaaNames, IM_ARRAYSIZE(msaaNames))) {
+                            settings.lighting.msaaSamples = msaaValues[currentMsaaIndex];
+                            changed = true;
+                        }
                         const char* techniqueNames[] = {
                             "DHAC (Synapse)",
                             "DBAC (Synapse)",

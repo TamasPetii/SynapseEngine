@@ -50,6 +50,8 @@
 #include "Engine/Render/Passes/Shadow/ShadowFinalTransitionPass.h"
 
 #include "Engine/Vk/Image/ImageViewNames.h"
+#include "Engine/ServiceLocator.h"
+#include "Engine/Vk/Context.h"
 #include "RenderNames.h"
 
 namespace Syn 
@@ -127,8 +129,9 @@ namespace Syn
         rtManager->AddAttachment(RenderTargetGroupNames::Main, RenderTargetNames::Main, mainImageSpec);
 
         Vk::ImageConfig mainMsaaSpec = mainImageSpec;
+        mainMsaaSpec.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
         mainMsaaSpec.samples = sampleCount;
-        rtManager->AddAttachment(RenderTargetGroupNames::Main, RenderTargetNames::MainMSAA, mainMsaaSpec);
+        rtManager->AddAttachment(RenderTargetGroupNames::Main, RenderTargetNames::MainMSAA, mainMsaaSpec, false);
 
         Vk::ImageConfig colorImageSpec{};
         colorImageSpec.width = initWidth;
@@ -149,7 +152,7 @@ namespace Syn
             .swizzle = { VK_COMPONENT_SWIZZLE_A, VK_COMPONENT_SWIZZLE_A, VK_COMPONENT_SWIZZLE_A, VK_COMPONENT_SWIZZLE_ONE }
             });
 
-        rtManager->AddAttachment(RenderTargetGroupNames::Main, RenderTargetNames::ColorMetallic, colorImageSpec);
+        rtManager->AddAttachment(RenderTargetGroupNames::Main, RenderTargetNames::ColorMetallic, colorImageSpec, false);
 
         Vk::ImageConfig normalImageSpec{};
         normalImageSpec.width = initWidth;
@@ -171,7 +174,7 @@ namespace Syn
             .swizzle = { VK_COMPONENT_SWIZZLE_A, VK_COMPONENT_SWIZZLE_A, VK_COMPONENT_SWIZZLE_A, VK_COMPONENT_SWIZZLE_ONE }
             });
 
-        rtManager->AddAttachment(RenderTargetGroupNames::Main, RenderTargetNames::NormalRoughness, normalImageSpec);
+        rtManager->AddAttachment(RenderTargetGroupNames::Main, RenderTargetNames::NormalRoughness, normalImageSpec, false);
 
         Vk::ImageConfig emissiveAoImageSpec{};
         emissiveAoImageSpec.width = initWidth;
@@ -193,7 +196,7 @@ namespace Syn
             .swizzle = { VK_COMPONENT_SWIZZLE_A, VK_COMPONENT_SWIZZLE_A, VK_COMPONENT_SWIZZLE_A, VK_COMPONENT_SWIZZLE_ONE }
             });
 
-        rtManager->AddAttachment(RenderTargetGroupNames::Main, RenderTargetNames::EmissiveAo, emissiveAoImageSpec);
+        rtManager->AddAttachment(RenderTargetGroupNames::Main, RenderTargetNames::EmissiveAo, emissiveAoImageSpec, false);
 
         Vk::ImageConfig transparentAccumSpec{};
         transparentAccumSpec.width = initWidth;
@@ -205,8 +208,9 @@ namespace Syn
         rtManager->AddAttachment(RenderTargetGroupNames::Main, RenderTargetNames::TransparentAccum, transparentAccumSpec);
 
         Vk::ImageConfig transparentAccumMsaaSpec = transparentAccumSpec;
+        transparentAccumMsaaSpec.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
         transparentAccumMsaaSpec.samples = sampleCount;
-        rtManager->AddAttachment(RenderTargetGroupNames::Main, RenderTargetNames::TransparentAccumMSAA, transparentAccumMsaaSpec);
+        rtManager->AddAttachment(RenderTargetGroupNames::Main, RenderTargetNames::TransparentAccumMSAA, transparentAccumMsaaSpec, false);
 
         Vk::ImageConfig transparentRevealSpec{};
         transparentRevealSpec.width = initWidth;
@@ -218,8 +222,9 @@ namespace Syn
         rtManager->AddAttachment(RenderTargetGroupNames::Main, RenderTargetNames::TransparentReveal, transparentRevealSpec);
 
         Vk::ImageConfig transparentRevealMsaaSpec = transparentRevealSpec;
+        transparentRevealMsaaSpec.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
         transparentRevealMsaaSpec.samples = sampleCount;
-        rtManager->AddAttachment(RenderTargetGroupNames::Main, RenderTargetNames::TransparentRevealMSAA, transparentRevealMsaaSpec);
+        rtManager->AddAttachment(RenderTargetGroupNames::Main, RenderTargetNames::TransparentRevealMSAA, transparentRevealMsaaSpec, false);
 
         Vk::ImageConfig entityImageSpec{};
         entityImageSpec.width = initWidth;
@@ -231,8 +236,9 @@ namespace Syn
         rtManager->AddAttachment(RenderTargetGroupNames::Main, RenderTargetNames::EntityIndex, entityImageSpec);
 
         Vk::ImageConfig entityImageMsaaSpec = entityImageSpec;
+        entityImageMsaaSpec.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
         entityImageMsaaSpec.samples = sampleCount;
-        rtManager->AddAttachment(RenderTargetGroupNames::Main, RenderTargetNames::EntityIndexMSAA, entityImageMsaaSpec);
+        rtManager->AddAttachment(RenderTargetGroupNames::Main, RenderTargetNames::EntityIndexMSAA, entityImageMsaaSpec, false);
 
         Vk::ImageConfig depthPyramidImageSpec{};
         depthPyramidImageSpec.width = initWidth;
@@ -288,8 +294,9 @@ namespace Syn
         rtManager->AddAttachment(RenderTargetGroupNames::Main, RenderTargetNames::OpaqueDepth, opaqueDepthSpec);
 
         Vk::ImageConfig opaqueDepthMsaaSpec = opaqueDepthSpec;
+        opaqueDepthMsaaSpec.usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
         opaqueDepthMsaaSpec.samples = sampleCount;
-        rtManager->AddAttachment(RenderTargetGroupNames::Main, RenderTargetNames::OpaqueDepthMSAA, opaqueDepthMsaaSpec);
+        rtManager->AddAttachment(RenderTargetGroupNames::Main, RenderTargetNames::OpaqueDepthMSAA, opaqueDepthMsaaSpec, false);
 
         Vk::ImageConfig transparentDepthSpec{};
         transparentDepthSpec.width = initWidth;
@@ -317,6 +324,64 @@ namespace Syn
         volumetricAoIntermediateImageSpec.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT;
         volumetricAoIntermediateImageSpec.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
         rtManager->AddAttachment(RenderTargetGroupNames::Main, RenderTargetNames::SsaoAoIntermediate, volumetricAoIntermediateImageSpec);
+
+        renderManager->SetResourceUpdateCallback(
+            [hasConfigured = false, lastPipeline = PipelineType::ForwardPlus, lastMsaa = 1u](RenderTargetManager* rtm, Scene* scene) mutable -> bool {
+                if (!scene || !scene->GetSettings()) {
+                    return false;
+                }
+
+                auto& lighting = scene->GetSettings()->lighting;
+                PipelineType currentPipeline = lighting.pipelineType;
+                uint32_t currentMsaa = 1u;
+
+                if (currentPipeline == PipelineType::ForwardPlus && lighting.msaaSamples > 1u) {
+                    const auto& limits = ServiceLocator::Get<Vk::Context>()->GetPhysicalDevice()->GetProperties().limits;
+                    VkSampleCountFlags supported = limits.framebufferColorSampleCounts
+                        & limits.framebufferDepthSampleCounts
+                        & limits.sampledImageIntegerSampleCounts;
+
+                    for (uint32_t candidate : { 8u, 4u, 2u }) {
+                        if (lighting.msaaSamples >= candidate && (supported & candidate)) {
+                            currentMsaa = candidate;
+                            break;
+                        }
+                    }
+
+                    if (lighting.msaaSamples != currentMsaa) {
+                        lighting.msaaSamples = currentMsaa;
+                    }
+                }
+
+                if (hasConfigured && currentPipeline == lastPipeline && currentMsaa == lastMsaa) {
+                    return false;
+                }
+
+                ServiceLocator::Get<Vk::Context>()->GetDevice()->WaitIdle();
+
+                const bool enableDeferredGBuffer = (currentPipeline == PipelineType::Deferred);
+                const bool enableMsaa = (!enableDeferredGBuffer && currentMsaa > 1u);
+                const VkSampleCountFlagBits sampleCount = enableMsaa
+                    ? static_cast<VkSampleCountFlagBits>(currentMsaa)
+                    : VK_SAMPLE_COUNT_1_BIT;
+
+                bool changed = false;
+                changed |= rtm->ConfigureAttachmentAll(RenderTargetGroupNames::Main, RenderTargetNames::ColorMetallic, enableDeferredGBuffer, VK_SAMPLE_COUNT_1_BIT);
+                changed |= rtm->ConfigureAttachmentAll(RenderTargetGroupNames::Main, RenderTargetNames::NormalRoughness, enableDeferredGBuffer, VK_SAMPLE_COUNT_1_BIT);
+                changed |= rtm->ConfigureAttachmentAll(RenderTargetGroupNames::Main, RenderTargetNames::EmissiveAo, enableDeferredGBuffer, VK_SAMPLE_COUNT_1_BIT);
+
+                changed |= rtm->ConfigureAttachmentAll(RenderTargetGroupNames::Main, RenderTargetNames::MainMSAA, enableMsaa, sampleCount);
+                changed |= rtm->ConfigureAttachmentAll(RenderTargetGroupNames::Main, RenderTargetNames::OpaqueDepthMSAA, enableMsaa, sampleCount);
+                changed |= rtm->ConfigureAttachmentAll(RenderTargetGroupNames::Main, RenderTargetNames::TransparentAccumMSAA, enableMsaa, sampleCount);
+                changed |= rtm->ConfigureAttachmentAll(RenderTargetGroupNames::Main, RenderTargetNames::TransparentRevealMSAA, enableMsaa, sampleCount);
+                changed |= rtm->ConfigureAttachmentAll(RenderTargetGroupNames::Main, RenderTargetNames::EntityIndexMSAA, enableMsaa, sampleCount);
+
+                hasConfigured = true;
+                lastPipeline = currentPipeline;
+                lastMsaa = currentMsaa;
+                return changed;
+            }
+        );
 
         return renderManager;
     }

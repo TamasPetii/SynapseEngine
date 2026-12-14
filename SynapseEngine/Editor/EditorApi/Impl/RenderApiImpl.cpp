@@ -31,6 +31,15 @@ namespace Syn {
         auto renderManager = _engine->GetRenderManager();
         if (!renderManager || renderManager->IsResizePending()) return InvalidTextureHandle;
 
+        uint64_t currentGen = renderManager->GetResourceGeneration();
+        if (_cachedResourceGeneration != currentGen) {
+            for (auto& pair : _viewportTextures) {
+                _textureManager->MarkForDeletion(pair.second);
+            }
+            _viewportTextures.clear();
+            _cachedResourceGeneration = currentGen;
+        }
+
         auto frameCtx = ServiceLocator::Get<FrameContext>();
         uint32_t currentFrame = frameCtx ? frameCtx->currentFrameIndex : 0;
         std::string cacheKey = std::format("{}_{}_{}_{}", groupName, targetName, viewName, currentFrame);
