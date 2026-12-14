@@ -107,13 +107,36 @@ uint GetClusterSliceIndex(float viewSpaceDepth, float tileMinZ, float tileMaxZ, 
     return clamp(sliceIdx, 0u, sliceCount - 1u);
 }
 
-uint ConstructEntityDepthMask(float minZ, float maxZ, float depthRangeMin, float depthRangeRecip) {
-    uint maskStart = clamp(uint(floor((minZ - depthRangeMin) * depthRangeRecip)), 0u, 31u);
-    uint maskEnd   = clamp(uint(floor((maxZ - depthRangeMin) * depthRangeRecip)), 0u, 31u);
+uint ConstructEntityDepthMask(float minZ, float maxZ, float depthRangeMin, float depthRangeMax, float depthRangeRecip) {
+    if (maxZ < depthRangeMin || minZ > depthRangeMax) {
+        return 0u;
+    }
+
+    float startF = clamp(floor((minZ - depthRangeMin) * depthRangeRecip), 0.0, 31.0);
+    float endF   = clamp(floor((maxZ - depthRangeMin) * depthRangeRecip), 0.0, 31.0);
+
+    uint maskStart = uint(startF);
+    uint maskEnd   = max(uint(endF), maskStart);
+
     uint lightMask = 0xFFFFFFFFu;
     lightMask >>= (31u - (maskEnd - maskStart));
     lightMask <<= maskStart;
     return lightMask;
+}
+
+void GetSpotLightConeViewZRange(
+    vec3 viewSpacePos, vec3 viewSpaceDir, float range, float outerAngleCos, float outerAngleSin,
+    out float outMinZ, out float outMaxZ
+) {
+    float apexZ = -viewSpacePos.z;
+    float dz = -viewSpaceDir.z;
+    float sinAlpha = sqrt(max(1.0 - dz * dz, 0.0));
+
+    float maxFwd = (dz >= outerAngleCos)  ?  1.0 : (dz * outerAngleCos + sinAlpha * outerAngleSin);
+    float minFwd = (-dz >= outerAngleCos) ? -1.0 : (dz * outerAngleCos - sinAlpha * outerAngleSin);
+
+    outMinZ = apexZ + range * min(0.0, minFwd);
+    outMaxZ = apexZ + range * max(0.0, maxFwd);
 }
 
 #endif

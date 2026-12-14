@@ -106,7 +106,7 @@ void main() {
     if (s_localSpotLightCountLimit == 0u) return;
 
     uint totalLights = GET_VK_DRAW_CMD(ctx.spotLightIndirectCommandBufferAddr, 0).instanceCount;
-    float depthRangeRecip = 31.0 / max(0.0001, s_clusterMaxZ - s_clusterMinZ);
+    float depthRangeRecip = 32.0 / max(0.0001, s_clusterMaxZ - s_clusterMinZ);
 
     for (uint base = 0u; base < totalLights; base += gl_WorkGroupSize.x) {
         uint i = base + threadId;
@@ -133,8 +133,9 @@ void main() {
 #endif
 
             if (isIntersecting && s_clusterDepthMask != 0xFFFFFFFFu) {
-                float viewZPos = abs(viewSpacePos.z);
-                uint lightMask = ConstructEntityDepthMask(viewZPos - collider.range, viewZPos + collider.range, s_clusterMinZ, depthRangeRecip);
+                float coneMinZ, coneMaxZ;
+                GetSpotLightConeViewZRange(viewSpacePos, viewSpaceDir, collider.range, collider.outerAngleCos, collider.outerAngleSin, coneMinZ, coneMaxZ);
+                uint lightMask = ConstructEntityDepthMask(coneMinZ, coneMaxZ, s_clusterMinZ, s_clusterMaxZ, depthRangeRecip);
                 if ((s_clusterDepthMask & lightMask) == 0u) {
                     isIntersecting = false;
                 }
