@@ -49,7 +49,7 @@ void main() {
 
     barrier();
 
-    uint totalClusters = GET_CLUSTER_COUNT(ctx.forwardPlusClusterCountBufferAddr);
+    uint totalClusters = GET_CLUSTER_COUNT(pc.clusterCountBufferAddr);
     
     for (uint baseIdx = 0; baseIdx < totalClusters; baseIdx += gl_WorkGroupSize.x) 
     {    
@@ -57,7 +57,7 @@ void main() {
         uint sCount = 0;
 
         if (globalIdx < totalClusters) {
-            ClusterData cluster = GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, globalIdx);
+            ClusterData cluster = GET_CLUSTER_DATA(pc.clusterListBufferAddr, globalIdx);
             sCount = cluster.spotLightCount;
         }
 
@@ -87,22 +87,22 @@ void main() {
 
         if (globalIdx < totalClusters) 
         {
-            uint64_t maxIndices = uint64_t(ctx.forwardPlusMaxSpotLightIndices);
+            uint64_t maxIndices = uint64_t(pc.maxLightIndices);
             uint64_t finalSOffset64 = uint64_t(s_globalSpotCarry) + uint64_t(s_spotSubgroupSums[gl_SubgroupID]) + uint64_t(sSubOffset);
             if (finalSOffset64 >= maxIndices) {
-                GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, globalIdx).spotLightOffset = 0u;
-                GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, globalIdx).spotLightCount = 0u;
+                GET_CLUSTER_DATA(pc.clusterListBufferAddr, globalIdx).spotLightOffset = 0u;
+                GET_CLUSTER_DATA(pc.clusterListBufferAddr, globalIdx).spotLightCount = 0u;
             } else {
                 uint clampedCount = uint(min(uint64_t(sCount), maxIndices - finalSOffset64));
-                GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, globalIdx).spotLightOffset = uint(finalSOffset64);
-                GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, globalIdx).spotLightCount = clampedCount;
+                GET_CLUSTER_DATA(pc.clusterListBufferAddr, globalIdx).spotLightOffset = uint(finalSOffset64);
+                GET_CLUSTER_DATA(pc.clusterListBufferAddr, globalIdx).spotLightCount = clampedCount;
             }
         }
 
         barrier();
 
         if (threadId == 0) {
-            s_globalSpotCarry = uint(min(uint64_t(s_globalSpotCarry) + uint64_t(s_spotSubgroupTotal), uint64_t(ctx.forwardPlusMaxSpotLightIndices)));
+            s_globalSpotCarry = uint(min(uint64_t(s_globalSpotCarry) + uint64_t(s_spotSubgroupTotal), uint64_t(pc.maxLightIndices)));
         }
 
         barrier();

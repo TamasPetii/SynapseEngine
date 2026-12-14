@@ -27,20 +27,22 @@
 #include "Engine/Render/Passes/Shading/ForwardPlus/Techniques/Common/Bitmatrix/Passes/ClusterSpotLightBitmatrixCompactPass.h"
 
 namespace Syn {
-    ClusterBitmatrixPipeline::ClusterBitmatrixPipeline()
-        : RenderPipeline("ClusterBitmatrixPipeline", PassGroupNames::UndefinedPasses)
+    ClusterBitmatrixPipeline::ClusterBitmatrixPipeline(ClusterPassDomain domain)
+        : RenderPipeline(
+            domain == ClusterPassDomain::Transparent ? "ClusterBitmatrixPipeline_Transparent" : "ClusterBitmatrixPipeline",
+            PassGroupNames::UndefinedPasses)
     {
-        AddPass(std::make_unique<ClusterBitmatrixDispatchSetupPass>());
+        AddPass(std::make_unique<ClusterBitmatrixDispatchSetupPass>(domain));
 
-        AddPass(std::make_unique<ClusterPointLightBitmatrixCullCollabPass>());
-        AddPass(std::make_unique<ClusterPointLightBitmatrixCullNativePass>());
-        AddPass(std::make_unique<ClusterPointLightPrefixSumPass>());
-        AddPass(std::make_unique<ClusterPointLightBitmatrixCompactPass>());
+        AddPass(std::make_unique<ClusterPointLightBitmatrixCullCollabPass>(domain));
+        AddPass(std::make_unique<ClusterPointLightBitmatrixCullNativePass>(domain));
+        AddPass(std::make_unique<ClusterPointLightPrefixSumPass>(domain));
+        AddPass(std::make_unique<ClusterPointLightBitmatrixCompactPass>(domain));
 
-        AddPass(std::make_unique<ClusterSpotLightBitmatrixCullCollabPass>());
-        AddPass(std::make_unique<ClusterSpotLightBitmatrixCullNativePass>());
-        AddPass(std::make_unique<ClusterSpotLightPrefixSumPass>());
-        AddPass(std::make_unique<ClusterSpotLightBitmatrixCompactPass>());
+        AddPass(std::make_unique<ClusterSpotLightBitmatrixCullCollabPass>(domain));
+        AddPass(std::make_unique<ClusterSpotLightBitmatrixCullNativePass>(domain));
+        AddPass(std::make_unique<ClusterSpotLightPrefixSumPass>(domain));
+        AddPass(std::make_unique<ClusterSpotLightBitmatrixCompactPass>(domain));
     }
 
     bool ClusterBitmatrixPipeline::ShouldExecute(const RenderContext& context) const {

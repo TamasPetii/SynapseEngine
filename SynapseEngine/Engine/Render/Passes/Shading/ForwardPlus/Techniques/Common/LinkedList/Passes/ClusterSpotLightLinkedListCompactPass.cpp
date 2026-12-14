@@ -42,11 +42,14 @@ namespace Syn {
         Vk::PushConstant<ClusterLinkedListPC> pc;
         pc->frameGlobalContextBufferAddr = drawData->frameContextBuffer.GetAddress(fIdx);
         pc->dispatchArgsBufferAddr = drawData->ForwardPlus.dispatchArgsBuffer.GetAddress(fIdx);
+        pc->clusterCountBufferAddr = drawData->ForwardPlus.GetClusterCountBuffer(_domain).GetAddress(fIdx);
+        pc->clusterListBufferAddr = drawData->ForwardPlus.GetClusterListBuffer(_domain).GetAddress(fIdx);
+        pc->lightIndexListBufferAddr = drawData->ForwardPlus.GetSpotLightIndexBuffer(_domain).GetAddress(fIdx);
         pc->headBufferAddr = drawData->ForwardPlus.spotLinkedListHeadBuffer.GetAddress(fIdx);
         pc->nodeBufferAddr = drawData->ForwardPlus.spotLinkedListNodeBuffer.GetAddress(fIdx);
         pc->counterBufferAddr = drawData->ForwardPlus.spotLinkedListCounterBuffer.GetAddress(fIdx);
         pc->maxNodeCapacity = static_cast<uint32_t>(drawData->ForwardPlus.spotLinkedListNodeBuffer.GetElementCount(fIdx));
-        pc->maxLightIndexCapacity = static_cast<uint32_t>(drawData->ForwardPlus.spotLightIndexBuffer.GetElementCount(fIdx));
+        pc->maxLightIndexCapacity = static_cast<uint32_t>(drawData->ForwardPlus.GetSpotLightIndexBuffer(_domain).GetElementCount(fIdx));
         pc.Push(context.cmd, _shaderProgram->GetLayout());
     }
 
@@ -68,7 +71,7 @@ namespace Syn {
         barriers[1].dstStage = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
         barriers[1].dstAccess = VK_ACCESS_2_SHADER_STORAGE_READ_BIT;
 
-        barriers[2].buffer = drawData->ForwardPlus.clusterListBuffer.GetHandle(fIdx);
+        barriers[2].buffer = drawData->ForwardPlus.GetClusterListBuffer(_domain).GetHandle(fIdx);
         barriers[2].srcStage = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
         barriers[2].srcAccess = VK_ACCESS_2_SHADER_STORAGE_WRITE_BIT;
         barriers[2].dstStage = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;

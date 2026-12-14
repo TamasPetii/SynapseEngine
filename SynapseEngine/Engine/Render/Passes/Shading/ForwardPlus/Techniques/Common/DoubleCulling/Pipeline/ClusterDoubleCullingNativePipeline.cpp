@@ -25,18 +25,20 @@
 #include "Engine/Render/Passes/Shading/ForwardPlus/Techniques/Common/DoubleCulling/Passes/ClusterSpotLightWriteNativePass.h"
 
 namespace Syn {
-    ClusterDoubleCullingNativePipeline::ClusterDoubleCullingNativePipeline()
-        : RenderPipeline("ClusterDoubleCullingNativePipeline", PassGroupNames::UndefinedPasses)
+    ClusterDoubleCullingNativePipeline::ClusterDoubleCullingNativePipeline(ClusterPassDomain domain)
+        : RenderPipeline(
+            domain == ClusterPassDomain::Transparent ? "ClusterDoubleCullingNativePipeline_Transparent" : "ClusterDoubleCullingNativePipeline",
+            PassGroupNames::UndefinedPasses)
     {
-        AddPass(std::make_unique<ClusterDoubleCullingDispatchSetupPass>());
+        AddPass(std::make_unique<ClusterDoubleCullingDispatchSetupPass>(domain));
 
-        AddPass(std::make_unique<ClusterPointLightCountNativePass>());
-        AddPass(std::make_unique<ClusterPointLightPrefixSumResetPass>());
-        AddPass(std::make_unique<ClusterPointLightWriteNativePass>());
+        AddPass(std::make_unique<ClusterPointLightCountNativePass>(domain));
+        AddPass(std::make_unique<ClusterPointLightPrefixSumResetPass>(domain));
+        AddPass(std::make_unique<ClusterPointLightWriteNativePass>(domain));
 
-        AddPass(std::make_unique<ClusterSpotLightCountNativePass>());
-        AddPass(std::make_unique<ClusterSpotLightPrefixSumResetPass>());
-        AddPass(std::make_unique<ClusterSpotLightWriteNativePass>());
+        AddPass(std::make_unique<ClusterSpotLightCountNativePass>(domain));
+        AddPass(std::make_unique<ClusterSpotLightPrefixSumResetPass>(domain));
+        AddPass(std::make_unique<ClusterSpotLightWriteNativePass>(domain));
     }
 
     bool ClusterDoubleCullingNativePipeline::ShouldExecute(const RenderContext& context) const {

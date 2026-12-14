@@ -42,6 +42,22 @@ namespace Syn
         spotLightIndexBuffer.Initialize({ "ForwardPlusDrawGroup_SpotLightIndexBuffer", BufferStrategy::GpuOnly, frameCount, sizeof(uint32_t), storageUsage, 10000, 20000 });
         spotLightIndexBuffer.UpdateCapacityAll(1);
 
+        // Dedicated Transparent cluster buffers
+        transparentTileGridBuffer.Initialize({ "ForwardPlusDrawGroup_TransparentTileGridBuffer", BufferStrategy::GpuOnly, frameCount, 16, storageUsage, 3000, 6000 });
+        transparentTileGridBuffer.UpdateCapacityAll(1);
+
+        transparentClusterListBuffer.Initialize({ "ForwardPlusDrawGroup_TransparentClusterListBuffer", BufferStrategy::GpuOnly, frameCount, 36, storageUsage, 48000, 96000 });
+        transparentClusterListBuffer.UpdateCapacityAll(1);
+
+        transparentClusterCountBuffer.Initialize({ "ForwardPlusDrawGroup_TransparentClusterCountBuffer", BufferStrategy::GpuOnly, frameCount, sizeof(VkDispatchIndirectCommand), indirectUsage, 1, 1 });
+        transparentClusterCountBuffer.UpdateCapacityAll(1);
+
+        transparentPointLightIndexBuffer.Initialize({ "ForwardPlusDrawGroup_TransparentPointLightIndexBuffer", BufferStrategy::GpuOnly, frameCount, sizeof(uint32_t), storageUsage, 10000, 20000 });
+        transparentPointLightIndexBuffer.UpdateCapacityAll(1);
+
+        transparentSpotLightIndexBuffer.Initialize({ "ForwardPlusDrawGroup_TransparentSpotLightIndexBuffer", BufferStrategy::GpuOnly, frameCount, sizeof(uint32_t), storageUsage, 10000, 20000 });
+        transparentSpotLightIndexBuffer.UpdateCapacityAll(1);
+
         // Radix Sort Pairs buffers
         pointRadixKeyBuffer.Initialize({ "ForwardPlusDrawGroup_PointRadixKeyBuffer", BufferStrategy::GpuOnly, frameCount, sizeof(uint32_t), storageTransferUsage, 65536, 131072 });
         pointRadixKeyBuffer.UpdateCapacityAll(1);
@@ -137,16 +153,53 @@ namespace Syn
         pointLightIndexBuffer.UpdateCapacity(frameIndex, totalPointLightIndices);
         spotLightIndexBuffer.UpdateCapacity(frameIndex, totalSpotLightIndices);
 
+        uint64_t scratchMaxClusters = techniqueMaxClusters;
+        uint64_t scratchMaxPointIndices = pointLightIndexBuffer.GetElementCount(frameIndex);
+        uint64_t scratchMaxSpotIndices = spotLightIndexBuffer.GetElementCount(frameIndex);
+
+        if (UsesSeparatedTransparentClusters(technique)) {
+            uint64_t transparentMaxSlices = 1ull; // 1 slice for DBC/DBBC; future separated DHAC can use 16ull here.
+            uint64_t transparentClusterCap = static_cast<uint64_t>(gridX) * static_cast<uint64_t>(gridY) * transparentMaxSlices;
+            transparentMaxClusters = static_cast<uint32_t>(std::max<uint64_t>(transparentClusterCap, 1ull));
+
+            transparentTileGridBuffer.UpdateCapacity(frameIndex, std::max<uint64_t>(static_cast<uint64_t>(gridX) * static_cast<uint64_t>(gridY), 1ull));
+            transparentClusterListBuffer.UpdateCapacity(frameIndex, transparentMaxClusters);
+
+            uint64_t totalTransparentPointLightIndices = std::clamp<uint64_t>(
+                transparentClusterCap * std::max<uint64_t>(pointLightCount, 1ull),
+                1ull,
+                MAX_LIGHT_INDICES
+            );
+            uint64_t totalTransparentSpotLightIndices = std::clamp<uint64_t>(
+                transparentClusterCap * std::max<uint64_t>(spotLightCount, 1ull),
+                1ull,
+                MAX_LIGHT_INDICES
+            );
+
+            transparentPointLightIndexBuffer.UpdateCapacity(frameIndex, totalTransparentPointLightIndices);
+            transparentSpotLightIndexBuffer.UpdateCapacity(frameIndex, totalTransparentSpotLightIndices);
+
+            scratchMaxClusters = std::max<uint64_t>(scratchMaxClusters, transparentClusterCap);
+            scratchMaxPointIndices = std::max<uint64_t>(scratchMaxPointIndices, transparentPointLightIndexBuffer.GetElementCount(frameIndex));
+            scratchMaxSpotIndices = std::max<uint64_t>(scratchMaxSpotIndices, transparentSpotLightIndexBuffer.GetElementCount(frameIndex));
+        } else {
+            transparentMaxClusters = 0u;
+            transparentTileGridBuffer.UpdateCapacity(frameIndex, 1ull);
+            transparentClusterListBuffer.UpdateCapacity(frameIndex, 1ull);
+            transparentPointLightIndexBuffer.UpdateCapacity(frameIndex, 1ull);
+            transparentSpotLightIndexBuffer.UpdateCapacity(frameIndex, 1ull);
+        }
+
         if (algorithm == ClusterLightCullingAlgorithm::RadixSort) {
             constexpr uint64_t MAX_RADIX_PAIRS = 16'777'216ull;
 
             uint64_t pointCap = std::min<uint64_t>(
-                pointLightIndexBuffer.GetElementCount(frameIndex),
-                std::min<uint64_t>(techniqueMaxClusters * std::max<uint64_t>(pointLightCount, 1ull), MAX_RADIX_PAIRS)
+                scratchMaxPointIndices,
+                std::min<uint64_t>(scratchMaxClusters * std::max<uint64_t>(pointLightCount, 1ull), MAX_RADIX_PAIRS)
             );
             uint64_t spotCap = std::min<uint64_t>(
-                spotLightIndexBuffer.GetElementCount(frameIndex),
-                std::min<uint64_t>(techniqueMaxClusters * std::max<uint64_t>(spotLightCount, 1ull), MAX_RADIX_PAIRS)
+                scratchMaxSpotIndices,
+                std::min<uint64_t>(scratchMaxClusters * std::max<uint64_t>(spotLightCount, 1ull), MAX_RADIX_PAIRS)
             );
 
             pointRadixKeyBuffer.UpdateCapacity(frameIndex, std::max<uint64_t>(pointCap, 1ull));
@@ -164,8 +217,8 @@ namespace Syn
             uint64_t pointWordsPerCluster = std::max<uint64_t>((static_cast<uint64_t>(pointLightCount) + 31ull) / 32ull, 1ull);
             uint64_t spotWordsPerCluster  = std::max<uint64_t>((static_cast<uint64_t>(spotLightCount) + 31ull) / 32ull, 1ull);
 
-            uint64_t pointBitmatrixWords = std::min<uint64_t>(techniqueMaxClusters * pointWordsPerCluster, MAX_BITMATRIX_WORDS);
-            uint64_t spotBitmatrixWords  = std::min<uint64_t>(techniqueMaxClusters * spotWordsPerCluster, MAX_BITMATRIX_WORDS);
+            uint64_t pointBitmatrixWords = std::min<uint64_t>(scratchMaxClusters * pointWordsPerCluster, MAX_BITMATRIX_WORDS);
+            uint64_t spotBitmatrixWords  = std::min<uint64_t>(scratchMaxClusters * spotWordsPerCluster, MAX_BITMATRIX_WORDS);
 
             pointBitmatrixBuffer.UpdateCapacity(frameIndex, std::max<uint64_t>(pointBitmatrixWords, 1ull));
             spotBitmatrixBuffer.UpdateCapacity(frameIndex, std::max<uint64_t>(spotBitmatrixWords, 1ull));
@@ -177,17 +230,17 @@ namespace Syn
         if (algorithm == ClusterLightCullingAlgorithm::LinkedList) {
             constexpr uint64_t MAX_LINKED_LIST_NODES = 16'777'216ull;
 
-            uint64_t headCap = std::max<uint64_t>(maxClusters, 1ull);
+            uint64_t headCap = std::max<uint64_t>(scratchMaxClusters, 1ull);
             pointLinkedListHeadBuffer.UpdateCapacity(frameIndex, headCap);
             spotLinkedListHeadBuffer.UpdateCapacity(frameIndex, headCap);
 
             uint64_t pointNodeCap = std::min<uint64_t>(
-                pointLightIndexBuffer.GetElementCount(frameIndex),
-                std::min<uint64_t>(techniqueMaxClusters * std::max<uint64_t>(pointLightCount, 1ull), MAX_LINKED_LIST_NODES)
+                scratchMaxPointIndices,
+                std::min<uint64_t>(scratchMaxClusters * std::max<uint64_t>(pointLightCount, 1ull), MAX_LINKED_LIST_NODES)
             );
             uint64_t spotNodeCap = std::min<uint64_t>(
-                spotLightIndexBuffer.GetElementCount(frameIndex),
-                std::min<uint64_t>(techniqueMaxClusters * std::max<uint64_t>(spotLightCount, 1ull), MAX_LINKED_LIST_NODES)
+                scratchMaxSpotIndices,
+                std::min<uint64_t>(scratchMaxClusters * std::max<uint64_t>(spotLightCount, 1ull), MAX_LINKED_LIST_NODES)
             );
 
             pointLinkedListNodeBuffer.UpdateCapacity(frameIndex, std::max<uint64_t>(pointNodeCap, 1ull));

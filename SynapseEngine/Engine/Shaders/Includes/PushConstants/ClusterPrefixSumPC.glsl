@@ -21,6 +21,10 @@
 
 struct ClusterPrefixSumPC {
     uint64_t frameGlobalContextBufferAddr;
+    uint64_t clusterCountBufferAddr;
+    uint64_t clusterListBufferAddr;
+    uint maxLightIndices;
+    uint _pad;
 };
 
 #endif

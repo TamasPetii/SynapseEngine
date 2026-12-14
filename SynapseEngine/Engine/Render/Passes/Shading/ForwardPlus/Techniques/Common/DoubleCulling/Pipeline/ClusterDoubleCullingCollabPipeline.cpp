@@ -25,18 +25,20 @@
 #include "Engine/Render/Passes/Shading/ForwardPlus/Techniques/Common/DoubleCulling/Passes/ClusterSpotLightWriteCollabPass.h"
 
 namespace Syn {
-    ClusterDoubleCullingCollabPipeline::ClusterDoubleCullingCollabPipeline()
-        : RenderPipeline("ClusterDoubleCullingCollabPipeline", PassGroupNames::UndefinedPasses)
+    ClusterDoubleCullingCollabPipeline::ClusterDoubleCullingCollabPipeline(ClusterPassDomain domain)
+        : RenderPipeline(
+            domain == ClusterPassDomain::Transparent ? "ClusterDoubleCullingCollabPipeline_Transparent" : "ClusterDoubleCullingCollabPipeline",
+            PassGroupNames::UndefinedPasses)
     {
-        AddPass(std::make_unique<ClusterDoubleCullingCollabDispatchSetupPass>());
+        AddPass(std::make_unique<ClusterDoubleCullingCollabDispatchSetupPass>(domain));
 
-        AddPass(std::make_unique<ClusterPointLightCountCollabPass>());
-        AddPass(std::make_unique<ClusterPointLightPrefixSumPass>());
-        AddPass(std::make_unique<ClusterPointLightWriteCollabPass>());
+        AddPass(std::make_unique<ClusterPointLightCountCollabPass>(domain));
+        AddPass(std::make_unique<ClusterPointLightPrefixSumPass>(domain));
+        AddPass(std::make_unique<ClusterPointLightWriteCollabPass>(domain));
 
-        AddPass(std::make_unique<ClusterSpotLightCountCollabPass>());
-        AddPass(std::make_unique<ClusterSpotLightPrefixSumPass>());
-        AddPass(std::make_unique<ClusterSpotLightWriteCollabPass>());
+        AddPass(std::make_unique<ClusterSpotLightCountCollabPass>(domain));
+        AddPass(std::make_unique<ClusterSpotLightPrefixSumPass>(domain));
+        AddPass(std::make_unique<ClusterSpotLightWriteCollabPass>(domain));
     }
 
     bool ClusterDoubleCullingCollabPipeline::ShouldExecute(const RenderContext& context) const {

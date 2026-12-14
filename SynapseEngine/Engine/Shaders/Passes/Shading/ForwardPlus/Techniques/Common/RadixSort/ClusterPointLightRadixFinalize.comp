@@ -48,12 +48,12 @@ void main() {
     // Note: light entity indices were already sorted in-place into forwardPlusPointLightIndexListBufferAddr.
     // Using modular uint32 arithmetic: 0 + (0 - start) + (end + 1) == end - start + 1 (exact count in 1 pass, <= 2 atomics/cluster).
     if (isStart && isEnd) {
-        GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, currentCluster).pointLightOffset = globalId;
-        GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, currentCluster).pointLightCount  = 1u;
+        GET_CLUSTER_DATA(pc.clusterListBufferAddr, currentCluster).pointLightOffset = globalId;
+        GET_CLUSTER_DATA(pc.clusterListBufferAddr, currentCluster).pointLightCount  = 1u;
     } else if (isStart) {
-        GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, currentCluster).pointLightOffset = globalId;
-        atomicAdd(GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, currentCluster).pointLightCount, 0u - globalId);
+        GET_CLUSTER_DATA(pc.clusterListBufferAddr, currentCluster).pointLightOffset = globalId;
+        atomicAdd(GET_CLUSTER_DATA(pc.clusterListBufferAddr, currentCluster).pointLightCount, 0u - globalId);
     } else if (isEnd) {
-        atomicAdd(GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, currentCluster).pointLightCount, globalId + 1u);
+        atomicAdd(GET_CLUSTER_DATA(pc.clusterListBufferAddr, currentCluster).pointLightCount, globalId + 1u);
     }
 }

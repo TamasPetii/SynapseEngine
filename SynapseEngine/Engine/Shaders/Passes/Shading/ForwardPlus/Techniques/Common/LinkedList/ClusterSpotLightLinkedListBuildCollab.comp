@@ -64,7 +64,7 @@ void main() {
     uint threadId = gl_LocalInvocationID.x;
     uint clusterIdx = gl_WorkGroupID.x;
 
-    uint activeClusterCount = GET_CLUSTER_COUNT(ctx.forwardPlusClusterCountBufferAddr);
+    uint activeClusterCount = GET_CLUSTER_COUNT(pc.clusterCountBufferAddr);
     if (clusterIdx >= activeClusterCount) return;
 
     uint totalLights = GET_VK_DRAW_CMD(ctx.spotLightIndirectCommandBufferAddr, 0).instanceCount;
@@ -74,7 +74,7 @@ void main() {
     CameraComponent camera = GET_CAMERA(ctx.cameraBufferAddr, cameraIdx);
 
     if (threadId == 0u) {
-        ClusterData cluster = GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, clusterIdx);
+        ClusterData cluster = GET_CLUSTER_DATA(pc.clusterListBufferAddr, clusterIdx);
         s_clusterMinZ = cluster.minZ;
         s_clusterMaxZ = cluster.maxZ;
         s_clusterDepthMask = cluster.depthMask;
@@ -174,6 +174,6 @@ void main() {
 
     if (threadId == 0u) {
         GET_LINKED_LIST_HEAD(pc.headBufferAddr, clusterIdx) = s_clusterHead;
-        GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, clusterIdx).spotLightCount = s_clusterCount;
+        GET_CLUSTER_DATA(pc.clusterListBufferAddr, clusterIdx).spotLightCount = s_clusterCount;
     }
 }

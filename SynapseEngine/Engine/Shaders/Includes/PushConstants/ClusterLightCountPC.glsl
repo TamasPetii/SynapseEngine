@@ -21,6 +21,8 @@
 
 struct ClusterLightCountPC {
     uint64_t frameGlobalContextBufferAddr;
+    uint64_t clusterCountBufferAddr;
+    uint64_t clusterListBufferAddr;
 };
 
 #endif

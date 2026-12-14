@@ -40,12 +40,15 @@ namespace Syn {
 
         uint64_t cap = std::min(
             drawData->ForwardPlus.pointRadixKeyBuffer.GetElementCount(fIdx),
-            drawData->ForwardPlus.pointLightIndexBuffer.GetElementCount(fIdx)
+            drawData->ForwardPlus.GetPointLightIndexBuffer(_domain).GetElementCount(fIdx)
         );
 
         Vk::PushConstant<ClusterRadixPC> pc;
         pc->frameGlobalContextBufferAddr = drawData->frameContextBuffer.GetAddress(fIdx);
         pc->dispatchArgsBufferAddr = drawData->ForwardPlus.dispatchArgsBuffer.GetAddress(fIdx);
+        pc->clusterCountBufferAddr = drawData->ForwardPlus.GetClusterCountBuffer(_domain).GetAddress(fIdx);
+        pc->clusterListBufferAddr = drawData->ForwardPlus.GetClusterListBuffer(_domain).GetAddress(fIdx);
+        pc->lightIndexListBufferAddr = drawData->ForwardPlus.GetPointLightIndexBuffer(_domain).GetAddress(fIdx);
         pc->pairKeysBufferAddr = drawData->ForwardPlus.pointRadixKeyBuffer.GetAddress(fIdx);
         pc->pairCountBufferAddr = drawData->ForwardPlus.pointRadixPairCountBuffer.GetAddress(fIdx);
         pc->maxPairCapacity = static_cast<uint32_t>(cap);

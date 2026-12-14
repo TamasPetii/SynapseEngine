@@ -27,22 +27,24 @@
 #include "Engine/Render/Passes/Shading/ForwardPlus/Techniques/Common/LinkedList/Pipeline/ClusterLinkedListPipeline.h"
 
 namespace Syn {
-    ClusterLightCullingPipeline::ClusterLightCullingPipeline()
-        : RenderPipeline("ClusterLightCullingPipeline", PassGroupNames::UndefinedPasses)
+    ClusterLightCullingPipeline::ClusterLightCullingPipeline(ClusterPassDomain domain)
+        : RenderPipeline(
+            domain == ClusterPassDomain::Transparent ? "ClusterLightCullingPipeline_Transparent" : "ClusterLightCullingPipeline",
+            PassGroupNames::UndefinedPasses)
     {
-        // Scalable paths (dispatched when visibleLights > MAX_FAST_PATH_LIGHTS)
-        AddPass(std::make_unique<ClusterDoubleCullingCollabPipeline>());
-        AddPass(std::make_unique<ClusterDoubleCullingNativePipeline>());
-        AddPass(std::make_unique<ClusterRadixSortPipeline>());
-        AddPass(std::make_unique<ClusterBitmatrixPipeline>());
-        AddPass(std::make_unique<ClusterLinkedListPipeline>());
+        // Scalable paths (dispatched when visibleLights > MAX_FAST_PATH_LIGHTS or fast path exceeds buffer)
+        AddPass(std::make_unique<ClusterDoubleCullingCollabPipeline>(domain));
+        AddPass(std::make_unique<ClusterDoubleCullingNativePipeline>(domain));
+        AddPass(std::make_unique<ClusterRadixSortPipeline>(domain));
+        AddPass(std::make_unique<ClusterBitmatrixPipeline>(domain));
+        AddPass(std::make_unique<ClusterLinkedListPipeline>(domain));
 
-        // Shared Single Fast Path (dispatched when 0 < visibleLights <= MAX_FAST_PATH_LIGHTS)
-        AddPass(std::make_unique<ClusterPointLightSingleCollabPass>());
-        AddPass(std::make_unique<ClusterPointLightSingleNativePass>());
-        AddPass(std::make_unique<ClusterSpotLightSingleCollabPass>());
-        AddPass(std::make_unique<ClusterSpotLightSingleNativePass>());
+        // Shared Single Fast Path (dispatched when 0 < visibleLights <= MAX_FAST_PATH_LIGHTS and fits in buffer)
+        AddPass(std::make_unique<ClusterPointLightSingleCollabPass>(domain));
+        AddPass(std::make_unique<ClusterPointLightSingleNativePass>(domain));
+        AddPass(std::make_unique<ClusterSpotLightSingleCollabPass>(domain));
+        AddPass(std::make_unique<ClusterSpotLightSingleNativePass>(domain));
 
-        AddPass(std::make_unique<ClusterLightWriteSyncPass>());
+        AddPass(std::make_unique<ClusterLightWriteSyncPass>(domain));
     }
 }

@@ -16,6 +16,7 @@
 
 #pragma once
 #include "Engine/SynApi.h"
+#include "Engine/Scene/DrawData/ForwardPlusDrawGroup.h"
 #include "Engine/Render/IRenderPass.h"
 
 #include <vk_radix_sort.h>
@@ -23,14 +24,16 @@
 namespace Syn {
     class SYN_API ClusterPointLightRadixSortPass : public IRenderPass {
     public:
+        explicit ClusterPointLightRadixSortPass(ClusterPassDomain domain = ClusterPassDomain::Opaque) : _domain(domain) {}
         ~ClusterPointLightRadixSortPass();
 
-        std::string GetName() const override { return "ClusterPointLightRadixSortPass"; }
+        std::string GetName() const override { return (_domain == ClusterPassDomain::Transparent) ? "ClusterPointLightRadixSortPass_Transparent" : "ClusterPointLightRadixSortPass"; }
         std::string GetGroup() const override { return PassGroupNames::ForwardPlusClusterPasses; }
 
         void Initialize() override;
         void Execute(const RenderContext& context) override;
     private:
+        ClusterPassDomain _domain = ClusterPassDomain::Opaque;
         VrdxSorter _radixSorter = VK_NULL_HANDLE;
     };
 }

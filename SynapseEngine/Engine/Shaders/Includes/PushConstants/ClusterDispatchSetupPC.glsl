@@ -22,6 +22,9 @@
 struct ClusterDispatchSetupPC {
     uint64_t frameGlobalContextBufferAddr;
     uint64_t dispatchArgsBufferAddr;
+    uint64_t clusterCountBufferAddr;
+    uint maxPointLightIndices;
+    uint maxSpotLightIndices;
 };
 
 #endif

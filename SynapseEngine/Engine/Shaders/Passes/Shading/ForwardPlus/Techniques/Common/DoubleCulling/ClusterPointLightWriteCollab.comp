@@ -65,14 +65,14 @@ void main() {
     uint threadId = gl_LocalInvocationID.x;
     uint clusterIdx = gl_WorkGroupID.x;
 
-    uint activeClusterCount = GET_CLUSTER_COUNT(ctx.forwardPlusClusterCountBufferAddr);
+    uint activeClusterCount = GET_CLUSTER_COUNT(pc.clusterCountBufferAddr);
     if (clusterIdx >= activeClusterCount) return;
 
     uint cameraIdx = GET_SPARSE_INDEX(ctx.cameraSparseMapBufferAddr, ctx.mainCameraEntity);
     CameraComponent camera = GET_CAMERA(ctx.cameraBufferAddr, cameraIdx);
 
     if (threadId == 0u) {
-        ClusterData cluster = GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, clusterIdx);
+        ClusterData cluster = GET_CLUSTER_DATA(pc.clusterListBufferAddr, clusterIdx);
         s_localPointLightCount = 0u;
         s_localPointLightCountLimit = cluster.pointLightCount;
         s_localPointLightOffset = cluster.pointLightOffset;
@@ -145,8 +145,8 @@ void main() {
         if (isIntersecting) {
             uint localIdx = baseOffset + threadOffset;
             uint finalIdx = s_localPointLightOffset + localIdx;
-            if (localIdx < s_localPointLightCountLimit && finalIdx < ctx.forwardPlusMaxPointLightIndices) {
-                GET_LIGHT_INDEX(ctx.forwardPlusPointLightIndexListBufferAddr, finalIdx) = entityIdx;
+            if (localIdx < s_localPointLightCountLimit && finalIdx < pc.maxLightIndices) {
+                GET_LIGHT_INDEX(pc.lightIndexListBufferAddr, finalIdx) = entityIdx;
             }
         }
     }

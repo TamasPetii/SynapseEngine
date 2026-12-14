@@ -39,7 +39,7 @@ void main() {
     FrameGlobalContext ctx = GET_FRAME_CONTEXT(pc.frameGlobalContextBufferAddr);
 
     uint clusterIdx = gl_GlobalInvocationID.x;
-    uint activeClusterCount = GET_CLUSTER_COUNT(ctx.forwardPlusClusterCountBufferAddr);
+    uint activeClusterCount = GET_CLUSTER_COUNT(pc.clusterCountBufferAddr);
 
     uint head = INVALID_INDEX;
     uint count = 0u;
@@ -47,7 +47,7 @@ void main() {
     if (clusterIdx < activeClusterCount) {
         head = GET_LINKED_LIST_HEAD(pc.headBufferAddr, clusterIdx);
         if (head != INVALID_INDEX) {
-            count = GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, clusterIdx).pointLightCount;
+            count = GET_CLUSTER_DATA(pc.clusterListBufferAddr, clusterIdx).pointLightCount;
         }
     }
 
@@ -64,21 +64,21 @@ void main() {
     if (clusterIdx >= activeClusterCount) return;
 
     if (count == 0u || head == INVALID_INDEX) {
-        GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, clusterIdx).pointLightCount = 0u;
-        GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, clusterIdx).pointLightOffset = 0u;
+        GET_CLUSTER_DATA(pc.clusterListBufferAddr, clusterIdx).pointLightCount = 0u;
+        GET_CLUSTER_DATA(pc.clusterListBufferAddr, clusterIdx).pointLightOffset = 0u;
         return;
     }
 
     uint outOffset = sgBase + sgOffset;
     if (outOffset >= pc.maxLightIndexCapacity) {
-        GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, clusterIdx).pointLightCount = 0u;
-        GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, clusterIdx).pointLightOffset = 0u;
+        GET_CLUSTER_DATA(pc.clusterListBufferAddr, clusterIdx).pointLightCount = 0u;
+        GET_CLUSTER_DATA(pc.clusterListBufferAddr, clusterIdx).pointLightOffset = 0u;
         return;
     }
 
     uint clampedCount = min(count, pc.maxLightIndexCapacity - outOffset);
-    GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, clusterIdx).pointLightOffset = outOffset;
-    GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, clusterIdx).pointLightCount = clampedCount;
+    GET_CLUSTER_DATA(pc.clusterListBufferAddr, clusterIdx).pointLightOffset = outOffset;
+    GET_CLUSTER_DATA(pc.clusterListBufferAddr, clusterIdx).pointLightCount = clampedCount;
 
     // Traverse reverse-linked list and pack tightly into contiguous light index buffer
     uint cur = head;
@@ -88,7 +88,7 @@ void main() {
     while (cur != INVALID_INDEX && written < clampedCount) {
         ClusterLightLinkNode node = GET_LINKED_LIST_NODE(pc.nodeBufferAddr, cur);
         writePos--;
-        GET_LIGHT_INDEX(ctx.forwardPlusPointLightIndexListBufferAddr, writePos) = node.lightIndex;
+        GET_LIGHT_INDEX(pc.lightIndexListBufferAddr, writePos) = node.lightIndex;
         cur = node.nextLink;
         written++;
     }

@@ -61,11 +61,14 @@ namespace Syn {
         Vk::PushConstant<ClusterLinkedListPC> pc;
         pc->frameGlobalContextBufferAddr = drawData->frameContextBuffer.GetAddress(fIdx);
         pc->dispatchArgsBufferAddr = drawData->ForwardPlus.dispatchArgsBuffer.GetAddress(fIdx);
+        pc->clusterCountBufferAddr = drawData->ForwardPlus.GetClusterCountBuffer(_domain).GetAddress(fIdx);
+        pc->clusterListBufferAddr = drawData->ForwardPlus.GetClusterListBuffer(_domain).GetAddress(fIdx);
+        pc->lightIndexListBufferAddr = drawData->ForwardPlus.GetSpotLightIndexBuffer(_domain).GetAddress(fIdx);
         pc->headBufferAddr = drawData->ForwardPlus.spotLinkedListHeadBuffer.GetAddress(fIdx);
         pc->nodeBufferAddr = drawData->ForwardPlus.spotLinkedListNodeBuffer.GetAddress(fIdx);
         pc->counterBufferAddr = drawData->ForwardPlus.spotLinkedListCounterBuffer.GetAddress(fIdx);
         pc->maxNodeCapacity = static_cast<uint32_t>(drawData->ForwardPlus.spotLinkedListNodeBuffer.GetElementCount(fIdx));
-        pc->maxLightIndexCapacity = static_cast<uint32_t>(drawData->ForwardPlus.spotLightIndexBuffer.GetElementCount(fIdx));
+        pc->maxLightIndexCapacity = static_cast<uint32_t>(drawData->ForwardPlus.GetSpotLightIndexBuffer(_domain).GetElementCount(fIdx));
         pc.Push(context.cmd, _shaderProgram->GetLayout());
     }
 

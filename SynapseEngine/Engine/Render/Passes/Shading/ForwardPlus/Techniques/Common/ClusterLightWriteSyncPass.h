@@ -16,16 +16,20 @@
 
 #pragma once
 #include "Engine/SynApi.h"
+#include "Engine/Scene/DrawData/ForwardPlusDrawGroup.h"
 #include "Engine/Render/Passes/ComputePass.h"
 
 namespace Syn 
 {
     class SYN_API ClusterLightWriteSyncPass : public ComputePass {
     public:
-        std::string GetName() const override { return "ClusterLightWriteSyncPass"; }
+        explicit ClusterLightWriteSyncPass(ClusterPassDomain domain = ClusterPassDomain::Opaque) : _domain(domain) {}
+        std::string GetName() const override { return (_domain == ClusterPassDomain::Transparent) ? "ClusterLightWriteSyncPass_Transparent" : "ClusterLightWriteSyncPass"; }
         std::string GetGroup() const override { return PassGroupNames::ForwardPlusClusterPasses; }
         void Initialize() override {}
     protected:
         void Dispatch(const RenderContext& context) override;
+    private:
+        ClusterPassDomain _domain = ClusterPassDomain::Opaque;
     };
 }

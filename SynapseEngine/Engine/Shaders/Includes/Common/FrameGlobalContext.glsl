@@ -142,6 +142,12 @@ struct FrameGlobalContext {
     uint64_t forwardPlusPointLightIndexListBufferAddr;
     uint64_t forwardPlusSpotLightIndexListBufferAddr;
 
+    uint64_t forwardPlusTransparentTileGridListBufferAddr;
+    uint64_t forwardPlusTransparentClusterCountBufferAddr;
+    uint64_t forwardPlusTransparentClusterListBufferAddr;
+    uint64_t forwardPlusTransparentPointLightIndexListBufferAddr;
+    uint64_t forwardPlusTransparentSpotLightIndexListBufferAddr;
+
     uint64_t wireframeMeshAabbIndirectCommandBufferAddr;
     uint64_t wireframeMeshSphereIndirectCommandBufferAddr;
 
@@ -231,6 +237,8 @@ struct FrameGlobalContext {
     float sliceScaleFactor;
     uint forwardPlusMaxPointLightIndices;
     uint forwardPlusMaxSpotLightIndices;
+    uint forwardPlusMaxTransparentPointLightIndices;
+    uint forwardPlusMaxTransparentSpotLightIndices;
 
     uint enableSsao;
     uint enableSsaoLight;

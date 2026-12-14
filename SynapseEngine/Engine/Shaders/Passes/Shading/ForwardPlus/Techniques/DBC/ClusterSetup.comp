@@ -98,12 +98,34 @@ void main() {
         float rawMaxZ = uintBitsToFloat(s_maxZ_uint);
 
         if (rawMinZ > 1.0) {
-            TileData tileData;
-            tileData.minZ = near;
-            tileData.maxZ = far;
-            tileData.sliceCount = 0u;
-            tileData.clusterBaseOffset = 0u;
-            GET_TILE_DATA(ctx.forwardPlusTileGridListBufferAddr, flattenTileIdx) = tileData;
+            TileData opaqueTile;
+            opaqueTile.minZ = near;
+            opaqueTile.maxZ = far;
+            opaqueTile.sliceCount = 0u;
+            opaqueTile.clusterBaseOffset = 0u;
+            GET_TILE_DATA(ctx.forwardPlusTileGridListBufferAddr, flattenTileIdx) = opaqueTile;
+
+            // Transparent objects can still appear in front of sky tiles -> [near, far]
+            uint transClusterIdx = atomicAdd(GET_CLUSTER_COUNT(ctx.forwardPlusTransparentClusterCountBufferAddr), 1u);
+
+            TileData transTile;
+            transTile.minZ = near;
+            transTile.maxZ = far;
+            transTile.sliceCount = 1u;
+            transTile.clusterBaseOffset = transClusterIdx;
+            GET_TILE_DATA(ctx.forwardPlusTransparentTileGridListBufferAddr, flattenTileIdx) = transTile;
+
+            ClusterData transCluster;
+            transCluster.tileIndex = flattenTileIdx;
+            transCluster.sliceIndex = 0u;
+            transCluster.minZ = near;
+            transCluster.maxZ = far;
+            transCluster.pointLightCount = 0u;
+            transCluster.pointLightOffset = 0u;
+            transCluster.spotLightCount = 0u;
+            transCluster.spotLightOffset = 0u;
+            transCluster.depthMask = 0xFFFFFFFFu;
+            GET_CLUSTER_DATA(ctx.forwardPlusTransparentClusterListBufferAddr, transClusterIdx) = transCluster;
             return;
         }
 
@@ -113,6 +135,7 @@ void main() {
         float finalMinZ = clamp(abs(minView.z / minView.w), near, far);
         float finalMaxZ = clamp(abs(maxView.z / maxView.w), finalMinZ, far);
 
+        // Opaque cluster: [finalMinZ, finalMaxZ]
         uint clusterIdx = atomicAdd(GET_CLUSTER_COUNT(ctx.forwardPlusClusterCountBufferAddr), 1u);
 
         TileData tileData;
@@ -133,5 +156,27 @@ void main() {
         clusterData.spotLightOffset = 0u;
         clusterData.depthMask = 0xFFFFFFFFu;
         GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, clusterIdx) = clusterData;
+
+        // Transparent cluster: [near, finalMaxZ]
+        uint transClusterIdx = atomicAdd(GET_CLUSTER_COUNT(ctx.forwardPlusTransparentClusterCountBufferAddr), 1u);
+
+        TileData transTile;
+        transTile.minZ = near;
+        transTile.maxZ = finalMaxZ;
+        transTile.sliceCount = 1u;
+        transTile.clusterBaseOffset = transClusterIdx;
+        GET_TILE_DATA(ctx.forwardPlusTransparentTileGridListBufferAddr, flattenTileIdx) = transTile;
+
+        ClusterData transCluster;
+        transCluster.tileIndex = flattenTileIdx;
+        transCluster.sliceIndex = 0u;
+        transCluster.minZ = near;
+        transCluster.maxZ = finalMaxZ;
+        transCluster.pointLightCount = 0u;
+        transCluster.pointLightOffset = 0u;
+        transCluster.spotLightCount = 0u;
+        transCluster.spotLightOffset = 0u;
+        transCluster.depthMask = 0xFFFFFFFFu;
+        GET_CLUSTER_DATA(ctx.forwardPlusTransparentClusterListBufferAddr, transClusterIdx) = transCluster;
     }
 }
