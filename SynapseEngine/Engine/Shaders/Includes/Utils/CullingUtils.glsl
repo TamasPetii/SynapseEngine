@@ -33,11 +33,21 @@ uint GetMaterialRenderType(Material mat) {
     }
 }
 
+uint CalculateLodFromScreenSize(float screenSizePixels, uint enableDynamicLod, uint lodBias) {
+    if (enableDynamicLod == 0u) return 0u;
+    uint rawLod = 3u;
+    if (screenSizePixels > 512.0) rawLod = 0u;
+    else if (screenSizePixels > 256.0) rawLod = 1u;
+    else if (screenSizePixels > 128.0) rawLod = 2u;
+    return min(rawLod + lodBias, 3u);
+}
+
+uint CalculateLodFromScreenSize(float screenSizePixels, uint enableDynamicLod) {
+    return CalculateLodFromScreenSize(screenSizePixels, enableDynamicLod, 0u);
+}
+
 uint CalculateLodFromScreenSize(float screenSizePixels) {
-    if (screenSizePixels > 512.0) return 0;
-    if (screenSizePixels > 256.0) return 1;
-    if (screenSizePixels > 128.0) return 2;
-    return 3;
+    return CalculateLodFromScreenSize(screenSizePixels, 1u, 0u);
 }
 
 bool IsModelSimpleEnoughForFastPath(uint meshCount, uint vertexCount) {

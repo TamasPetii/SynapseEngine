@@ -84,8 +84,10 @@ void main() {
         barrier();
 
         if (globalIdx < totalClusters) {
-            uint finalSOffset = s_globalSpotCarry + s_spotSubgroupSums[gl_SubgroupID] + sSubOffset;
-            GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, globalIdx).spotLightOffset = finalSOffset;
+            uint64_t maxIndices = uint64_t(ctx.forwardPlusMaxSpotLightIndices);
+            uint64_t finalSOffset64 = uint64_t(s_globalSpotCarry) + uint64_t(s_spotSubgroupSums[gl_SubgroupID]) + uint64_t(sSubOffset);
+            GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, globalIdx).spotLightOffset =
+                (finalSOffset64 < maxIndices) ? uint(finalSOffset64) : INVALID_INDEX;
             // Reset count so Native Write can atomically allocate per-cluster slots and rebuild the exact count.
             GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, globalIdx).spotLightCount = 0u;
         }
@@ -93,7 +95,7 @@ void main() {
         barrier();
 
         if (threadId == 0u) {
-            s_globalSpotCarry += s_spotSubgroupTotal;
+            s_globalSpotCarry = uint(min(uint64_t(s_globalSpotCarry) + uint64_t(s_spotSubgroupTotal), uint64_t(ctx.forwardPlusMaxSpotLightIndices)));
         }
 
         barrier();

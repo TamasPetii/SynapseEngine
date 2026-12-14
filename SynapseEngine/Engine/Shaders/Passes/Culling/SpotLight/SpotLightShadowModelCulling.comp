@@ -132,8 +132,7 @@ void main()
     // 9. Fast-Path
     if (IsModelSimpleEnoughForFastPath(safeMeshCount, addrs.vertexCount)) {
         
-        uint rawLod = CalculateLodFromScreenSize(mainCamScreenSize);
-        uint lod = min(rawLod + ctx.spotLightShadowLodBias, 3u);
+        uint lod = CalculateLodFromScreenSize(mainCamScreenSize, ctx.enableSpotLightShadowDynamicLod, ctx.spotLightShadowLodBias);
 
         for(uint m = 0; m < safeMeshCount; ++m) {
             uint matIdx = GET_MATERIAL_INDEX(ctx.materialLookupBufferAddr, modelComp.materialOffset + m);

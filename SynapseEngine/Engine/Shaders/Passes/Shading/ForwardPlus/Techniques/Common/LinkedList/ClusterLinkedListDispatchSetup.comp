@@ -41,6 +41,8 @@ void main() {
 
     uint visiblePointLights = GET_VK_DRAW_CMD(ctx.pointLightIndirectCommandBufferAddr, 0).instanceCount;
     uint pointLightGroups = (visiblePointLights + 31u) / 32u;
+    bool usePointFastPath = (visiblePointLights <= MAX_FAST_PATH_LIGHTS)
+        && (uint64_t(activeClusterCount) * uint64_t(visiblePointLights) <= uint64_t(ctx.forwardPlusMaxPointLightIndices));
 
     if (visiblePointLights == 0u || activeClusterCount == 0u) {
         GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).pointFastPathCollab        = uvec4(0, 0, 0, 0);
@@ -48,7 +50,7 @@ void main() {
         GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).pointLinkedListBuildCollab = uvec4(0, 0, 0, 0);
         GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).pointLinkedListBuildNative = uvec4(0, 0, 0, 0);
         GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).pointLinkedListCompact     = uvec4(0, 0, 0, 0);
-    } else if (visiblePointLights <= MAX_FAST_PATH_LIGHTS) {
+    } else if (usePointFastPath) {
         GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).pointFastPathCollab        = uvec4(activeClusterCount, 1, 1, 0);
         GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).pointFastPathNative        = uvec4(activeClusterCount * pointLightGroups, 1, 1, 0);
         GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).pointLinkedListBuildCollab = uvec4(0, 0, 0, 0);
@@ -64,6 +66,8 @@ void main() {
 
     uint visibleSpotLights = GET_VK_DRAW_CMD(ctx.spotLightIndirectCommandBufferAddr, 0).instanceCount;
     uint spotLightGroups = (visibleSpotLights + 31u) / 32u;
+    bool useSpotFastPath = (visibleSpotLights <= MAX_FAST_PATH_LIGHTS)
+        && (uint64_t(activeClusterCount) * uint64_t(visibleSpotLights) <= uint64_t(ctx.forwardPlusMaxSpotLightIndices));
 
     if (visibleSpotLights == 0u || activeClusterCount == 0u) {
         GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).spotFastPathCollab        = uvec4(0, 0, 0, 0);
@@ -71,7 +75,7 @@ void main() {
         GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).spotLinkedListBuildCollab = uvec4(0, 0, 0, 0);
         GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).spotLinkedListBuildNative = uvec4(0, 0, 0, 0);
         GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).spotLinkedListCompact     = uvec4(0, 0, 0, 0);
-    } else if (visibleSpotLights <= MAX_FAST_PATH_LIGHTS) {
+    } else if (useSpotFastPath) {
         GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).spotFastPathCollab        = uvec4(activeClusterCount, 1, 1, 0);
         GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).spotFastPathNative        = uvec4(activeClusterCount * spotLightGroups, 1, 1, 0);
         GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).spotLinkedListBuildCollab = uvec4(0, 0, 0, 0);

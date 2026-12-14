@@ -134,8 +134,7 @@ void main()
 
         //Todo: Mesh facemasks?
 
-        uint rawLod = CalculateLodFromScreenSize(mainCamScreenSize);
-        uint lod = min(rawLod + ctx.pointLightShadowLodBias, 3u);
+        uint lod = CalculateLodFromScreenSize(mainCamScreenSize, ctx.enablePointLightShadowDynamicLod, ctx.pointLightShadowLodBias);
 
         for(uint m = 0; m < safeMeshCount; ++m) {
             uint matIdx = GET_MATERIAL_INDEX(ctx.materialLookupBufferAddr, modelComp.materialOffset + m);

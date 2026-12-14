@@ -120,13 +120,20 @@ void main() {
 
     uvec4 ballot = subgroupBallot(isIntersecting);
     uint activeCount = subgroupBallotBitCount(ballot);
-    uint globalOffset = clusterIdx * MAX_LIGHTS_PER_CLUSTER;
+    uint stride = min(totalLights, MAX_LIGHTS_PER_CLUSTER);
+    uint globalOffset = clusterIdx * stride;
+    uint maxSlots = (globalOffset < ctx.forwardPlusMaxPointLightIndices)
+        ? min(stride, ctx.forwardPlusMaxPointLightIndices - globalOffset)
+        : 0u;
 
     uint baseOffset = 0u;
-    if (subgroupElect() && activeCount > 0u) {
+    if (subgroupElect() && activeCount > 0u && maxSlots > 0u) {
         baseOffset = atomicAdd(GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, clusterIdx).pointLightCount, activeCount);
         if (baseOffset == 0u) {
             GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, clusterIdx).pointLightOffset = globalOffset;
+        }
+        if (baseOffset + activeCount > maxSlots) {
+            atomicMin(GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, clusterIdx).pointLightCount, maxSlots);
         }
     }
     baseOffset = subgroupBroadcastFirst(baseOffset);
@@ -135,7 +142,7 @@ void main() {
 
     if (isIntersecting) {
         uint localIdx = baseOffset + threadOffset;
-        if (localIdx < MAX_LIGHTS_PER_CLUSTER) {
+        if (localIdx < maxSlots) {
             GET_LIGHT_INDEX(ctx.forwardPlusPointLightIndexListBufferAddr, globalOffset + localIdx) = entityIdx;
         }
     }

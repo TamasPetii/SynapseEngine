@@ -97,7 +97,8 @@ void main() {
     barrier();
 
     uint totalLights = GET_VK_DRAW_CMD(ctx.pointLightIndirectCommandBufferAddr, 0).instanceCount;
-    uint globalOffset = clusterIdx * MAX_LIGHTS_PER_CLUSTER;
+    uint stride = min(totalLights, MAX_LIGHTS_PER_CLUSTER);
+    uint globalOffset = clusterIdx * stride;
     float depthRangeRecip = 31.0 / max(0.0001, s_clusterMaxZ - s_clusterMinZ);
 
     for (uint base = 0u; base < totalLights; base += gl_WorkGroupSize.x) {
@@ -141,8 +142,9 @@ void main() {
 
         if (isIntersecting) {
             uint localIdx = baseOffset + threadOffset;
-            if (localIdx < MAX_LIGHTS_PER_CLUSTER) {
-                GET_LIGHT_INDEX(ctx.forwardPlusPointLightIndexListBufferAddr, globalOffset + localIdx) = entityIdx;
+            uint finalIdx = globalOffset + localIdx;
+            if (localIdx < stride && finalIdx < ctx.forwardPlusMaxPointLightIndices) {
+                GET_LIGHT_INDEX(ctx.forwardPlusPointLightIndexListBufferAddr, finalIdx) = entityIdx;
             }
         }
     }
@@ -150,7 +152,9 @@ void main() {
     barrier();
 
     if (threadId == 0u) {
-        GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, clusterIdx).pointLightCount = min(s_localPointLightCount, MAX_LIGHTS_PER_CLUSTER);
-        GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, clusterIdx).pointLightOffset = globalOffset;
+        uint maxSlots = (globalOffset < ctx.forwardPlusMaxPointLightIndices) ? (ctx.forwardPlusMaxPointLightIndices - globalOffset) : 0u;
+        uint finalCount = min(min(s_localPointLightCount, stride), maxSlots);
+        GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, clusterIdx).pointLightCount = finalCount;
+        GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, clusterIdx).pointLightOffset = (finalCount > 0u) ? globalOffset : 0u;
     }
 }

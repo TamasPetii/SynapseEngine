@@ -52,6 +52,10 @@ namespace Syn
             
             ar.Property("enableHiz", settings.enableHiz);
             ar.Property("enableMeshletConeCulling", settings.enableMeshletConeCulling);
+            ar.Property("enableGeometryDynamicLod", settings.enableGeometryDynamicLod);
+            ar.Property("enableDirectionLightShadowDynamicLod", settings.enableDirectionLightShadowDynamicLod);
+            ar.Property("enablePointLightShadowDynamicLod", settings.enablePointLightShadowDynamicLod);
+            ar.Property("enableSpotLightShadowDynamicLod", settings.enableSpotLightShadowDynamicLod);
 
             // Frustum Culling Toggles
             ar.Property("enableFrustumCulling", settings.enableFrustumCulling);

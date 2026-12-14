@@ -315,6 +315,14 @@ namespace Syn {
 
                     changed |= Syn::UI::PropertyCheckbox("Meshlet Cone Culling", settings.culling.enableMeshletConeCulling);
 
+                    Syn::UI::PropertySeparator();
+
+                    drawSectionHeader("Dynamic LOD");
+                    changed |= Syn::UI::PropertyCheckbox("Main Geometry##DynamicLod", settings.culling.enableGeometryDynamicLod);
+                    changed |= Syn::UI::PropertyCheckbox("DirLight Shadow##DynamicLod", settings.culling.enableDirectionLightShadowDynamicLod);
+                    changed |= Syn::UI::PropertyCheckbox("PointLight Shadow##DynamicLod", settings.culling.enablePointLightShadowDynamicLod);
+                    changed |= Syn::UI::PropertyCheckbox("SpotLight Shadow##DynamicLod", settings.culling.enableSpotLightShadowDynamicLod);
+
                     Syn::UI::EndPropertyGrid();
                 }
             }

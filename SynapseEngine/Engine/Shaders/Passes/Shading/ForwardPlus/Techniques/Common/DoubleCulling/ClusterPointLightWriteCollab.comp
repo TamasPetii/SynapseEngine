@@ -47,6 +47,7 @@ layout(push_constant) uniform PushConstants {
 };
 
 shared uint s_localPointLightCount;
+shared uint s_localPointLightCountLimit;
 shared uint s_localPointLightOffset;
 shared vec3 s_clusterAABBMin;
 shared vec3 s_clusterAABBMax;
@@ -73,6 +74,7 @@ void main() {
     if (threadId == 0u) {
         ClusterData cluster = GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, clusterIdx);
         s_localPointLightCount = 0u;
+        s_localPointLightCountLimit = cluster.pointLightCount;
         s_localPointLightOffset = cluster.pointLightOffset;
         s_clusterMinZ = cluster.minZ;
         s_clusterMaxZ = cluster.maxZ;
@@ -95,6 +97,8 @@ void main() {
     }
 
     barrier();
+
+    if (s_localPointLightCountLimit == 0u) return;
 
     uint totalLights = GET_VK_DRAW_CMD(ctx.pointLightIndirectCommandBufferAddr, 0).instanceCount;
     float depthRangeRecip = 31.0 / max(0.0001, s_clusterMaxZ - s_clusterMinZ);
@@ -139,8 +143,11 @@ void main() {
         uint threadOffset = subgroupBallotExclusiveBitCount(ballot);
 
         if (isIntersecting) {
-            uint finalIdx = s_localPointLightOffset + baseOffset + threadOffset;
-            GET_LIGHT_INDEX(ctx.forwardPlusPointLightIndexListBufferAddr, finalIdx) = entityIdx;
+            uint localIdx = baseOffset + threadOffset;
+            uint finalIdx = s_localPointLightOffset + localIdx;
+            if (localIdx < s_localPointLightCountLimit && finalIdx < ctx.forwardPlusMaxPointLightIndices) {
+                GET_LIGHT_INDEX(ctx.forwardPlusPointLightIndexListBufferAddr, finalIdx) = entityIdx;
+            }
         }
     }
 }

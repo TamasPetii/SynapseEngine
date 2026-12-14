@@ -260,6 +260,11 @@ namespace Syn {
 
         ctx.enableMeshletConeCulling = settings->culling.enableMeshletConeCulling ? 1 : 0;
 
+        ctx.enableGeometryDynamicLod = settings->culling.enableGeometryDynamicLod ? 1 : 0;
+        ctx.enableDirectionLightShadowDynamicLod = settings->culling.enableDirectionLightShadowDynamicLod ? 1 : 0;
+        ctx.enablePointLightShadowDynamicLod = settings->culling.enablePointLightShadowDynamicLod ? 1 : 0;
+        ctx.enableSpotLightShadowDynamicLod = settings->culling.enableSpotLightShadowDynamicLod ? 1 : 0;
+
         ctx.enableChunkFrustumCulling = settings->culling.enableFrustumCulling && settings->culling.enableChunkFrustumCulling ? 1 : 0;
         ctx.enableModelFrustumCulling = settings->culling.enableFrustumCulling && settings->culling.enableModelFrustumCulling ? 1 : 0;
         ctx.enableMeshFrustumCulling = settings->culling.enableFrustumCulling && settings->culling.enableMeshFrustumCulling ? 1 : 0;
@@ -311,6 +316,8 @@ namespace Syn {
 
         float tanHalfFov = std::tan(glm::radians(cameraPool->Get(ctx.mainCameraEntity).fov) * 0.5f);
         ctx.sliceScaleFactor = 1.0f / std::log2(1.0f + (2.0f * tanHalfFov / static_cast<float>(ctx.tileCountY)));
+        ctx.forwardPlusMaxPointLightIndices = static_cast<uint32_t>(drawData->ForwardPlus.pointLightIndexBuffer.GetElementCount(fIdx));
+        ctx.forwardPlusMaxSpotLightIndices = static_cast<uint32_t>(drawData->ForwardPlus.spotLightIndexBuffer.GetElementCount(fIdx));
 
         ctx.brdfLutTextureIndex = environmentManager->GetBrdfLutId();
         ctx.activeEnvironmentIndex = settings->environment.activeEnvironmentId;;

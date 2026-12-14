@@ -277,8 +277,7 @@ namespace Syn
                     if (screenSizePixels < 1.0f)
                         continue;
 
-                    uint32_t lod = CollisionTester::CalculateLodFromScreenSize(screenSizePixels);
-                    lod = std::min(lod + SHADOW_LOD_BIAS, 3u);
+                    uint32_t lod = CollisionTester::CalculateLodFromScreenSize(screenSizePixels, settings->culling.enableDirectionLightShadowDynamicLod, SHADOW_LOD_BIAS);
 
                     uint32_t allocIndex = data.modelAlloc->meshAllocationOffset + (m * 4) + lod;
                     const auto& meshAlloc = drawData->Models.meshAllocations[allocIndex];

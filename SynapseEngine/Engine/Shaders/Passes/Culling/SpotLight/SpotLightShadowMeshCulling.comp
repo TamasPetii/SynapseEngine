@@ -137,8 +137,7 @@ void main() {
         float mainCamScreenSize = CalculateSphereScreenSizePerspective(worldCollider.center, worldCollider.radius, camera.view, camera.proj, cameraNear, screenRes);
         if (mainCamScreenSize < 1.0) continue;
 
-        uint rawLod = CalculateLodFromScreenSize(mainCamScreenSize);
-        uint lod = min(rawLod + ctx.spotLightShadowLodBias, 3u);
+        uint lod = CalculateLodFromScreenSize(mainCamScreenSize, ctx.enableSpotLightShadowDynamicLod, ctx.spotLightShadowLodBias);
 
         // 11. Emit to Radix Sort Buffers
         MeshAllocationInfo meshAlloc = GET_MESH_ALLOC(ctx.globalMeshAllocationBufferAddr, mAlloc.meshAllocationOffset + (m * 4) + lod);

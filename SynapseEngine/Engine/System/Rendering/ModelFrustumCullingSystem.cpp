@@ -211,7 +211,7 @@ namespace Syn
                     if (screenSizePixels < 1.0f)
                         continue;
 
-                    uint32_t lod = CollisionTester::CalculateLodFromScreenSize(screenSizePixels);
+                    uint32_t lod = CollisionTester::CalculateLodFromScreenSize(screenSizePixels, settings->culling.enableGeometryDynamicLod);
 
                     uint32_t allocIndex = modelAlloc.meshAllocationOffset + (m * 4) + lod;
                     const auto& meshAlloc = drawData->Models.meshAllocations[allocIndex];
