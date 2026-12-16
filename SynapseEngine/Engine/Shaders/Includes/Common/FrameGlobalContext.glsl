@@ -214,6 +214,8 @@ struct FrameGlobalContext {
 
     uint staticChunkCount;
     uint modelCount;
+    uint maxMeshCullingBatches;
+    uint totalAllocatedInstances;
     uint directionLightCount;
     uint activeDirectionLightCount;
     uint pointLightCount;
