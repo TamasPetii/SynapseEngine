@@ -133,6 +133,11 @@ namespace Syn
                 if (cfg.value("enabled", false))
                     entityEstimate += std::max(0, cfg.value("count", 1));
             }
+            {
+                const json cfg = config.value("new_sponza", json::object());
+                if (cfg.value("enabled", false))
+                    entityEstimate += std::max(0, cfg.value("count", 1)) * 4;
+            }
 
             entityEstimate += std::max(0, config.value("/static_geometry/count"_json_pointer, 0));
             entityEstimate += std::max(0, config.value("/physics/boxes"_json_pointer, 0));
@@ -411,6 +416,87 @@ namespace Syn
                     registry.GetPool<MeshColliderComponent>()->SetCategory(e, StorageCategory::Stream);
 
                     hm->AttachChild(rootEnvironment, e);
+                }
+            }
+        }
+
+        { // New Sponza
+            const json cfg = config.value("new_sponza", json::object());
+            bool enabled = cfg.value("enabled", false);
+            int count = cfg.value("count", 1);
+            float scale = cfg.value("scale", 1.0f);
+            bool firstAtOrigin = cfg.value("first_at_origin", true);
+            float spread = cfg.value("spread", 0.0f);
+            float minHeight = cfg.value("min_height", 0.0f);
+            float maxHeight = cfg.value("max_height", 0.0f);
+            bool randomRotation = cfg.value("random_rotation", false);
+
+            if (enabled && count > 0)
+            {
+                struct NewSponzaPart {
+                    const char* name;
+                    std::string path;
+                };
+
+                const NewSponzaPart partConfigs[] = {
+                    { "Main",     cfg.value("main_path", std::string()) },
+                    { "Curtains", cfg.value("curtains_path", std::string()) },
+                    { "Flowers",  cfg.value("flowers_path", std::string()) },
+                    { "Tree",     cfg.value("tree_path", std::string()) }
+                };
+
+                struct LoadedPart {
+                    const char* name;
+                    uint32_t modelId;
+                };
+
+                std::vector<LoadedPart> loadedParts;
+                for (const auto& part : partConfigs)
+                {
+                    if (!part.path.empty())
+                    {
+                        loadedParts.push_back({ part.name, modelManager->LoadModelAsync(PathUtils::GetAbsolutePathString(part.path)) });
+                    }
+                }
+
+                for (int i = 0; i < count; i++)
+                {
+                    glm::vec3 translation(0.0f);
+                    glm::vec3 rotation(0.0f);
+                    if (i > 0 || !firstAtOrigin) {
+                        translation = glm::vec3(RandFloat(-spread * 0.5f, spread * 0.5f), RandFloat(minHeight, maxHeight), RandFloat(-spread * 0.5f, spread * 0.5f));
+                        if (randomRotation)
+                            rotation = glm::vec3(RandFloat(0.0f, 360.0f), RandFloat(0.0f, 360.0f), RandFloat(0.0f, 360.0f));
+                    }
+
+                    for (const auto& part : loadedParts)
+                    {
+                        EntityID e = scene.CreateEntity();
+                        registry.AddComponent<TagComponent>(e);
+                        registry.GetComponent<TagComponent>(e).name = count == 1
+                            ? std::string("New_Sponza_") + part.name
+                            : std::string("New_Sponza_") + part.name + "_" + std::to_string(i);
+                        registry.GetComponent<TagComponent>(e).tag = "Model";
+                        registry.AddComponent<TransformComponent>(e);
+                        registry.AddComponent<ModelComponent>(e);
+                        registry.AddComponent<MaterialOverrideComponent>(e);
+                        registry.AddComponent<PipelineOverrideComponent>(e);
+
+                        auto& transform = registry.GetComponent<TransformComponent>(e);
+                        transform.translation = translation;
+                        transform.rotation = rotation;
+                        transform.scale = glm::vec3(scale);
+
+                        registry.GetComponent<ModelComponent>(e).modelIndex = part.modelId;
+
+                        registry.GetPool<TransformComponent>()->SetCategory(e, StorageCategory::Static);
+                        registry.GetPool<ModelComponent>()->SetCategory(e, StorageCategory::Static);
+                        registry.GetPool<MaterialOverrideComponent>()->SetCategory(e, StorageCategory::Static);
+                        registry.GetPool<PipelineOverrideComponent>()->SetCategory(e, StorageCategory::Static);
+                        registry.GetPool<TagComponent>()->SetCategory(e, StorageCategory::Static);
+
+                        hm->AttachChild(rootEnvironment, e);
+                    }
                 }
             }
         }
