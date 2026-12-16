@@ -194,27 +194,32 @@ void main() {
             continue;
         }
 
-        // 11. Slow-path: Defer large/complex models to the Mesh Culling pass
-        uint needsWrite = 1;
-        uint subgroupWriteCount = subgroupAdd(needsWrite);
-        uint localOffset = subgroupExclusiveAdd(needsWrite);
-        uint baseOffset = 0;
+        // 11. Slow-path: Defer large/complex models to the Mesh Culling pass in batches
+        uint batchCount = (safeMeshCount + MESH_CULL_BATCH_SIZE - 1u) / MESH_CULL_BATCH_SIZE;
+        uint subgroupWriteCount = subgroupAdd(batchCount);
+        uint localOffset = subgroupExclusiveAdd(batchCount);
+        uint baseOffset = 0u;
         
         if (subgroupElect()) {
             baseOffset = atomicAdd(GET_DISPATCH_CMD(ctx.directionLightShadowModelCountBufferAddr).groupCountX, subgroupWriteCount);
         }
 
         baseOffset = subgroupBroadcastFirst(baseOffset);
+        uint maxVisibleBatches = ctx.maxMeshCullingBatches * ctx.directionLightShadowMultiplier;
         
-        if(needsWrite == 1)
+        for (uint b = 0u; b < batchCount; ++b)
         {
-            uint finalIndex = baseOffset + localOffset;
-            VisibleModelData outData;
+            uint finalIndex = baseOffset + localOffset + b;
+            if (finalIndex < maxVisibleBatches) {
+                VisibleModelData outData;
 
-            outData.entityId = payload;
-            outData.modelIndex = modelComp.modelIndex;
+                outData.entityId = payload;
+                outData.modelIndex = modelComp.modelIndex;
+                outData.meshStartOffset = b * MESH_CULL_BATCH_SIZE;
+                outData.padding = 0u;
 
-            GET_VISIBLE_MODEL(ctx.directionLightShadowModelVisibleIndexBufferAddr, finalIndex) = outData;
+                GET_VISIBLE_MODEL(ctx.directionLightShadowModelVisibleIndexBufferAddr, finalIndex) = outData;
+            }
         }
     }
 }

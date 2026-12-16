@@ -30,6 +30,7 @@ struct MeshCullingPayload {
     // DIRECTIONAL LIGHT SHADOW PASS: [Bit 31: Inside Frustum] [Bits 28-30: LightIdx] [Bits 26-27: CascadeIdx] [Bits 0-25: EntityID]
     uint entityId; 
     uint modelIndex;
+    uint meshStartOffset;
 };
 
 #endif

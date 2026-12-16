@@ -166,17 +166,22 @@ void main()
         return;
     }
     #ifdef ENABLE_WORK_GRAPH
-        // 8. Slow-path: WORK GRAPH ENQUEUE (Directly spawn a Mesh Culling Node)
-        allocateNodeRecordAMDX(GeometryWorkGraphMeshCullingNode, 1);
-        payloadOut.entityId = SET_BIT_TO(entityId, 31, visibility == INTERSECTION_INSIDE);
-        payloadOut.modelIndex = modelComp.modelIndex;
-        submitNodeRecordAMDX(GeometryWorkGraphMeshCullingNode);
+        // 8. Slow-path: WORK GRAPH ENQUEUE (Directly spawn Mesh Culling Nodes in batches)
+        uint batchCount = (safeMeshCount + MESH_CULL_BATCH_SIZE - 1u) / MESH_CULL_BATCH_SIZE;
+        uint packedEntityId = SET_BIT_TO(entityId, 31, visibility == INTERSECTION_INSIDE);
+        for (uint b = 0u; b < batchCount; ++b) {
+            allocateNodeRecordAMDX(GeometryWorkGraphMeshCullingNode, 1);
+            payloadOut.entityId = packedEntityId;
+            payloadOut.modelIndex = modelComp.modelIndex;
+            payloadOut.meshStartOffset = b * MESH_CULL_BATCH_SIZE;
+            submitNodeRecordAMDX(GeometryWorkGraphMeshCullingNode);
+        }
     #else
-        // 8. Slow-path: Defer large/complex models to the Mesh Culling pass
-        uint needsWrite = 1;
-        uint subgroupWriteCount = subgroupAdd(needsWrite);
-        uint localOffset = subgroupExclusiveAdd(needsWrite);
-        uint baseOffset = 0;
+        // 8. Slow-path: Defer large/complex models to the Mesh Culling pass in batches
+        uint batchCount = (safeMeshCount + MESH_CULL_BATCH_SIZE - 1u) / MESH_CULL_BATCH_SIZE;
+        uint subgroupWriteCount = subgroupAdd(batchCount);
+        uint localOffset = subgroupExclusiveAdd(batchCount);
+        uint baseOffset = 0u;
 
         // Elect one thread per subgroup to perform the atomic memory allocation
         if (subgroupElect()) {
@@ -185,15 +190,20 @@ void main()
 
         baseOffset = subgroupBroadcastFirst(baseOffset);
 
-        if (needsWrite == 1) {
-            uint finalIndex = baseOffset + localOffset;
-            VisibleModelData outData;
+        uint packedEntityId = SET_BIT_TO(entityId, 31, visibility == INTERSECTION_INSIDE);
+        for (uint b = 0u; b < batchCount; ++b) {
+            uint finalIndex = baseOffset + localOffset + b;
+            if (finalIndex < ctx.maxMeshCullingBatches) {
+                VisibleModelData outData;
 
-            // Encode full visibility flag into entity ID
-            outData.entityId = SET_BIT_TO(entityId, 31, visibility == INTERSECTION_INSIDE);
-            outData.modelIndex = modelComp.modelIndex;
+                // Encode full visibility flag into entity ID
+                outData.entityId = packedEntityId;
+                outData.modelIndex = modelComp.modelIndex;
+                outData.meshStartOffset = b * MESH_CULL_BATCH_SIZE;
+                outData.padding = 0u;
 
-            GET_VISIBLE_MODEL(ctx.modelVisibleIndexBufferAddr, finalIndex) = outData;
+                GET_VISIBLE_MODEL(ctx.modelVisibleIndexBufferAddr, finalIndex) = outData;
+            }
         }
     #endif
 }

@@ -189,6 +189,7 @@ namespace Syn
         uint32_t globalInstanceOffset = 0;
         uint32_t totalMaterialIndicesCapacity = 0;
         uint32_t totalMaxMeshletInstances = 0;
+        uint32_t totalMaxMeshCullingBatches = 0;
 
         uint64_t maxTotalVertices = 0;
         uint64_t maxTotalIndices = 0;
@@ -295,6 +296,9 @@ namespace Syn
             totalMaxMeshletInstances += capacity * maxMeshletsForModel;
             totalMaterialIndicesCapacity += capacity * meshCount;
 
+            uint32_t batchesPerInstance = (meshCount + ModelDrawGroup::MESH_CULL_BATCH_SIZE - 1u) / ModelDrawGroup::MESH_CULL_BATCH_SIZE;
+            totalMaxMeshCullingBatches += capacity * std::max(1u, batchesPerInstance);
+
             const auto& blueprints = model->cpuData.baseDrawCommands;
             ModelAllocationInfo& allocationInfo = drawData->Models.modelAllocations[modelId];
             allocationInfo.maxInstances = capacity;
@@ -371,6 +375,7 @@ namespace Syn
         }
 
         drawData->Models.totalAllocatedInstances = globalInstanceOffset;
+        drawData->Models.maxMeshCullingBatches = totalMaxMeshCullingBatches;
         drawData->Debug.totalMaxMeshletInstances = totalMaxMeshletInstances;
         drawData->Models.requiredMaterialBufferSize = totalMaterialIndicesCapacity;
 

@@ -308,6 +308,8 @@ namespace Syn {
 
 		ctx.staticChunkCount = drawData->Chunks.chunkCounter.load(std::memory_order_relaxed);
         ctx.modelCount = static_cast<uint32_t>(modelPool->Size());
+        ctx.maxMeshCullingBatches = std::max(ctx.modelCount, drawData->Models.maxMeshCullingBatches);
+        ctx.totalAllocatedInstances = drawData->Models.totalAllocatedInstances;
         ctx.directionLightCount = static_cast<uint32_t>(directionLightPool->Size());
         ctx.pointLightCount = static_cast<uint32_t>(pointLightPool->Size());
         ctx.spotLightCount = static_cast<uint32_t>(spotLightPool->Size());

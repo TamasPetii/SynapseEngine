@@ -57,19 +57,27 @@ layout(set = 2, binding = 0) uniform sampler2D depthPyramid;
 void main() {
     FrameGlobalContext ctx = GET_FRAME_CONTEXT(pc.frameGlobalContextBufferAddr);
 
-    // Thread mapping: 1 WorkGroup = 1 Deferred Model, Local Threads = Meshes
+    // Thread mapping: 1 WorkGroup = 1 Deferred Mesh Batch (32 meshes), 1 Local Thread = 1 Mesh
     uint localThreadId = gl_LocalInvocationID.x;
 
     #ifdef ENABLE_WORK_GRAPH
         uint rawEntityId = payloadIn.entityId;
         uint modelIndex = payloadIn.modelIndex;
+        uint meshStartOffset = payloadIn.meshStartOffset;
     #else
         uint jobIndex = gl_WorkGroupID.x;
-        if (jobIndex >= GET_DISPATCH_CMD(ctx.modelCountBufferAddr).groupCountX) return;
+        uint jobCount = min(GET_DISPATCH_CMD(ctx.modelCountBufferAddr).groupCountX, ctx.maxMeshCullingBatches);
+        if (jobIndex >= jobCount) return;
         VisibleModelData modelData = GET_VISIBLE_MODEL(ctx.modelVisibleIndexBufferAddr, jobIndex);
         uint rawEntityId = modelData.entityId;
         uint modelIndex = modelData.modelIndex;
+        uint meshStartOffset = modelData.meshStartOffset;
     #endif
+
+    // Resolve Model addresses and native 1:1 mesh index
+    GpuModelAddresses addrs = GET_MODEL_ADDRESSES(ctx.modelAddressBufferAddr, modelIndex);
+    uint m = meshStartOffset + localThreadId;
+    if (m >= addrs.meshCount) return;
 
     // Unpack payload: [Bit 31: Inside Frustum] [Bits 0-30: EntityID]
     bool parentFullyInside = (rawEntityId >> 31) != 0; 
@@ -82,14 +90,13 @@ void main() {
     uint cameraIdx = GET_SPARSE_INDEX(ctx.cameraSparseMapBufferAddr, ctx.mainCameraEntity);
     CameraComponent camera = GET_CAMERA(ctx.cameraBufferAddr, cameraIdx);
 
-    // 4. Resolve Model allocation and addresses
-    ModelAllocationInfo mAlloc = GET_MODEL_ALLOC(ctx.globalModelAllocationBufferAddr, modelData.modelIndex);
-    GpuModelAddresses addrs = GET_MODEL_ADDRESSES(ctx.modelAddressBufferAddr, modelData.modelIndex);
+    // 4. Resolve Model allocation and component
+    ModelAllocationInfo mAlloc = GET_MODEL_ALLOC(ctx.globalModelAllocationBufferAddr, modelIndex);
     
     uint sparseIdx = GET_SPARSE_INDEX(ctx.modelSparseMapBufferAddr, pureEntityId);
     ModelComponent modelComp = GET_MODEL_COMP(ctx.modelBufferAddr, sparseIdx);
 
-    // 5. Evaluate Animation state upfront for the whole model
+    // 5. Evaluate Animation state upfront for the model
     uint animFrameIndex = 0;
     bool hasAnimation = false;
     GpuAnimationAddresses animAddrs;
@@ -112,65 +119,62 @@ void main() {
     vec2 screenRes = vec2(ctx.screenWidth, ctx.screenHeight);
     bool enableDepthOcclusion = (ctx.enableMeshOcclusionCulling == 1);
 
-    // 6. Collaborative Loop: Process all meshes of the current model
-    for (uint m = localThreadId; m < addrs.meshCount; m += gl_WorkGroupSize.x) 
-    {
-        MeshAllocationInfo baseAlloc = GET_MESH_ALLOC(ctx.globalMeshAllocationBufferAddr, mAlloc.meshAllocationOffset + (m * 4));
+    // 6. Native 1:1 Mesh Processing (no loop)
+    MeshAllocationInfo baseAlloc = GET_MESH_ALLOC(ctx.globalMeshAllocationBufferAddr, mAlloc.meshAllocationOffset + (m * 4));
 
-        GpuMeshCollider localMeshCollider;
-        mat4 meshToWorld = transform.transform;
+    GpuMeshCollider localMeshCollider;
+    mat4 meshToWorld = transform.transform;
 
-        if (hasAnimation) {
-            uint frameOffset = animFrameIndex * animAddrs.descriptor.globalMeshCount;
-            localMeshCollider = GET_MESH_COLLIDER(animAddrs.frameMeshColliders, frameOffset + m);
+    if (hasAnimation) {
+        uint frameOffset = animFrameIndex * animAddrs.descriptor.globalMeshCount;
+        localMeshCollider = GET_MESH_COLLIDER(animAddrs.frameMeshColliders, frameOffset + m);
+    } else {
+        localMeshCollider = GET_MESH_COLLIDER(addrs.meshColliders, baseAlloc.colliderIndex);
+        meshToWorld = transform.transform * GET_NODE_TRANSFORM(addrs.nodeTransforms, baseAlloc.nodeIndex).globalTransform;
+    }
+
+    GpuMeshCollider worldCollider = TransformCollider(localMeshCollider, meshToWorld);
+
+    // 7. Precise Frustum Test (Optimization: Skip if parent model is already fully inside)
+    uint visibility = parentFullyInside ? INTERSECTION_INSIDE : INTERSECTION_INTERSECT;
+    if (!parentFullyInside && ctx.enableMeshFrustumCulling == 1) {
+        visibility = TestFrustum(worldCollider, camera);
+        if (visibility == INTERSECTION_OUTSIDE) return;
+    }
+
+    // 8. Occlusion Culling using Main Camera HZB
+    float screenSizePixels = 0.0;
+    if (IsSphereOccludedPerspective(worldCollider.center, worldCollider.radius, camera.view, camera.projVulkan, camera.params.x, camera.params.y, depthPyramid, screenRes, enableDepthOcclusion, screenSizePixels)) {
+        return;
+    }
+
+    // 9. Determine LOD based on screen size
+    uint lod = CalculateLodFromScreenSize(screenSizePixels, ctx.enableGeometryDynamicLod);
+    
+    // Resolve Material
+    uint matIdx = GET_MATERIAL_INDEX(ctx.materialLookupBufferAddr, modelComp.materialOffset + m);
+    Material mat = GET_MATERIAL(ctx.materialBufferAddr, matIdx);
+
+    // 10. Resolve material render type bitmask
+    uint matType = GetMaterialRenderType(mat); 
+
+    MeshAllocationInfo meshAlloc = GET_MESH_ALLOC(ctx.globalMeshAllocationBufferAddr, mAlloc.meshAllocationOffset + (m * 4) + lod);
+    uint pipeIdx = GET_PIPELINE_INDEX(ctx.pipelineLookupBufferAddr, modelComp.pipelineOffset + m);
+
+    if (meshAlloc.activeTypes[pipeIdx][matType] == 1) {
+        uint slotIndex = 0;
+        uint indirectIdx = meshAlloc.indirectIndices[pipeIdx][matType];
+
+        // 11. Append instance to the appropriate indirect draw command
+        if (pipeIdx == PIPELINE_MESHLET) {
+            uint64_t meshletBaseAddr = ctx.globalIndirectCommandBufferAddr + (ctx.globalTraditionalCommandsCount * 16ul);
+            slotIndex = atomicAdd(GET_MESHLET_CMD(meshletBaseAddr, indirectIdx).groupCountX, 1);
         } else {
-            localMeshCollider = GET_MESH_COLLIDER(addrs.meshColliders, baseAlloc.colliderIndex);
-            meshToWorld = transform.transform * GET_NODE_TRANSFORM(addrs.nodeTransforms, baseAlloc.nodeIndex).globalTransform;
+            slotIndex = atomicAdd(GET_TRADITIONAL_CMD(ctx.globalIndirectCommandBufferAddr, indirectIdx).instanceCount, 1);
         }
 
-        GpuMeshCollider worldCollider = TransformCollider(localMeshCollider, meshToWorld);
-
-        // 7. Precise Frustum Test (Optimization: Skip if parent model is already fully inside)
-        uint visibility = parentFullyInside ? INTERSECTION_INSIDE : INTERSECTION_INTERSECT;
-        if (!parentFullyInside && ctx.enableMeshFrustumCulling == 1) {
-            visibility = TestFrustum(worldCollider, camera);
-            if (visibility == INTERSECTION_OUTSIDE) continue;
-        }
-
-        // 8. Occlusion Culling using Main Camera HZB
-        float screenSizePixels = 0.0;
-        if (IsSphereOccludedPerspective(worldCollider.center, worldCollider.radius, camera.view, camera.projVulkan, camera.params.x, camera.params.y, depthPyramid, screenRes, enableDepthOcclusion, screenSizePixels)) {
-            continue;
-        }
-
-        // 9. Determine LOD based on screen size
-        uint lod = CalculateLodFromScreenSize(screenSizePixels, ctx.enableGeometryDynamicLod);
-        
-        // Resolve Material
-        uint matIdx = GET_MATERIAL_INDEX(ctx.materialLookupBufferAddr, modelComp.materialOffset + m);
-        Material mat = GET_MATERIAL(ctx.materialBufferAddr, matIdx);
-
-        // 10. Resolve material render type bitmask
-        uint matType = GetMaterialRenderType(mat); 
-
-        MeshAllocationInfo meshAlloc = GET_MESH_ALLOC(ctx.globalMeshAllocationBufferAddr, mAlloc.meshAllocationOffset + (m * 4) + lod);
-        uint pipeIdx = GET_PIPELINE_INDEX(ctx.pipelineLookupBufferAddr, modelComp.pipelineOffset + m);
-
-        if (meshAlloc.activeTypes[pipeIdx][matType] == 1) {
-            uint slotIndex = 0;
-            uint indirectIdx = meshAlloc.indirectIndices[pipeIdx][matType];
-
-            // 11. Append instance to the appropriate indirect draw command
-            if (pipeIdx == PIPELINE_MESHLET) {
-                uint64_t meshletBaseAddr = ctx.globalIndirectCommandBufferAddr + (ctx.globalTraditionalCommandsCount * 16ul);
-                slotIndex = atomicAdd(GET_MESHLET_CMD(meshletBaseAddr, indirectIdx).groupCountX, 1);
-            } else {
-                slotIndex = atomicAdd(GET_TRADITIONAL_CMD(ctx.globalIndirectCommandBufferAddr, indirectIdx).instanceCount, 1);
-            }
-
-            // Repack payload with precise mesh-level visibility flag and write instance data
-            uint payload = SET_BIT_TO(pureEntityId, 31, visibility == INTERSECTION_INSIDE);
-            GET_INSTANCE(ctx.globalInstanceIndexBufferAddr, meshAlloc.instanceOffsets[pipeIdx][matType] + slotIndex) = payload;
-        }
+        // Repack payload with precise mesh-level visibility flag and write instance data
+        uint payload = SET_BIT_TO(pureEntityId, 31, visibility == INTERSECTION_INSIDE);
+        GET_INSTANCE(ctx.globalInstanceIndexBufferAddr, meshAlloc.instanceOffsets[pipeIdx][matType] + slotIndex) = payload;
     }
 }

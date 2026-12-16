@@ -124,6 +124,8 @@ void main()
     entityData = SET_BIT_TO(entityData, 31, visibility == INTERSECTION_INSIDE);
 
     uint safeMeshCount = mAlloc.meshAllocationCount / 4;
+    uint maxSortInstances = ctx.totalAllocatedInstances * ctx.pointLightShadowMultiplier;
+    uint maxVisibleBatches = ctx.maxMeshCullingBatches * ctx.pointLightShadowMultiplier;
 
     // 7. Fast-Path: Direct write to Radix Sort Buffers (Small Models)
     if (IsModelSimpleEnoughForFastPath(safeMeshCount, addrs.vertexCount)) {
@@ -156,9 +158,11 @@ void main()
                         uvec2 gpuPayload = uvec2(entityData, lightDataPacked);
 
                         uint sortSlot = atomicAdd(GET_POINT_VISIBLE_COUNT_DATA(ctx.pointLightShadowVisibleMeshCountBufferAddr), 1);
-                        GET_POINT_DRAW_CALL_KEY_DATA(ctx.pointLightShadowDrawCallKeyBufferAddr, sortSlot) = drawCallKey;
-                        GET_POINT_SORTED_VALUE(ctx.pointLightShadowSortValuesBufferAddr, sortSlot) = sortSlot;
-                        GET_POINT_SHADOW_INSTANCE_UNSORTED(ctx.pointLightShadowUnsortedInstanceBufferAddr, sortSlot) = gpuPayload;
+                        if (sortSlot < maxSortInstances) {
+                            GET_POINT_DRAW_CALL_KEY_DATA(ctx.pointLightShadowDrawCallKeyBufferAddr, sortSlot) = drawCallKey;
+                            GET_POINT_SORTED_VALUE(ctx.pointLightShadowSortValuesBufferAddr, sortSlot) = sortSlot;
+                            GET_POINT_SHADOW_INSTANCE_UNSORTED(ctx.pointLightShadowUnsortedInstanceBufferAddr, sortSlot) = gpuPayload;
+                        }
                     }
                 }
             }
@@ -166,11 +170,11 @@ void main()
         return;
     }
 
-    // 9. Slow-Path: Defer to Mesh Culling
-    uint needsWrite = 1;
-    uint subgroupWriteCount = subgroupAdd(needsWrite);
-    uint localOffset = subgroupExclusiveAdd(needsWrite);
-    uint baseOffset = 0;
+    // 9. Slow-Path: Defer to Mesh Culling in batches
+    uint batchCount = (safeMeshCount + MESH_CULL_BATCH_SIZE - 1u) / MESH_CULL_BATCH_SIZE;
+    uint subgroupWriteCount = subgroupAdd(batchCount);
+    uint localOffset = subgroupExclusiveAdd(batchCount);
+    uint baseOffset = 0u;
 
     if (subgroupElect()) {
         baseOffset = atomicAdd(GET_DISPATCH_CMD(ctx.pointLightShadowModelCountBufferAddr).groupCountX, subgroupWriteCount);
@@ -178,15 +182,19 @@ void main()
 
     baseOffset = subgroupBroadcastFirst(baseOffset);
 
-    if (needsWrite == 1) {
-        uint finalIndex = baseOffset + localOffset;
-        uint modelPayload = (modelComp.modelIndex & 0xFFFFFu);
-        modelPayload |= ((lightIdx & 0xFFFu) << 20);
+    uint modelPayload = (modelComp.modelIndex & 0xFFFFFu);
+    modelPayload |= ((lightIdx & 0xFFFu) << 20);
 
-        VisibleModelData outData;
-        outData.entityId = entityData;
-        outData.modelIndex = modelPayload; // [Bits 20-31: LightIdx, Bits 0-19: pureModelIndex]
-        
-        GET_VISIBLE_MODEL(ctx.pointLightShadowModelVisibleIndexBufferAddr, finalIndex) = outData;
+    for (uint b = 0u; b < batchCount; ++b) {
+        uint finalIndex = baseOffset + localOffset + b;
+        if (finalIndex < maxVisibleBatches) {
+            VisibleModelData outData;
+            outData.entityId = entityData;
+            outData.modelIndex = modelPayload; // [Bits 20-31: LightIdx, Bits 0-19: pureModelIndex]
+            outData.meshStartOffset = b * MESH_CULL_BATCH_SIZE;
+            outData.padding = 0u;
+            
+            GET_VISIBLE_MODEL(ctx.pointLightShadowModelVisibleIndexBufferAddr, finalIndex) = outData;
+        }
     }
 }

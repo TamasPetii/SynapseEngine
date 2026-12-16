@@ -47,10 +47,12 @@ void main() {
     uint jobIndex = gl_WorkGroupID.x;
     uint localThreadId = gl_LocalInvocationID.x;
 
-    // 1. Boundary check against the deferred model count
-    if (jobIndex >= GET_DISPATCH_CMD(ctx.spotLightShadowModelCountBufferAddr).groupCountX) return;
+    // 1. Boundary check against the deferred batch count
+    uint maxVisibleBatches = ctx.maxMeshCullingBatches * ctx.spotLightShadowMultiplier;
+    uint jobCount = min(GET_DISPATCH_CMD(ctx.spotLightShadowModelCountBufferAddr).groupCountX, maxVisibleBatches);
+    if (jobIndex >= jobCount) return;
 
-    // 2. Fetch the deferred model data
+    // 2. Fetch the deferred model batch data
     VisibleModelData modelData = GET_VISIBLE_MODEL(ctx.spotLightShadowModelVisibleIndexBufferAddr, jobIndex);
 
     // 3. Unpack the encoded payload
@@ -60,6 +62,10 @@ void main() {
     uint pureModelIndex = modelData.modelIndex & 0xFFFFFu;
     uint lightIdx = (modelData.modelIndex >> 20) & 0xFFFu;
 
+    GpuModelAddresses addrs = GET_MODEL_ADDRESSES(ctx.modelAddressBufferAddr, pureModelIndex);
+    uint m = modelData.meshStartOffset + localThreadId;
+    if (m >= addrs.meshCount) return;
+
     // 4. Resolve Context
     uint transformIdx = GET_SPARSE_INDEX(ctx.transformSparseMapBufferAddr, pureEntityId);
     TransformComponent transform = GET_TRANSFORM(ctx.transformBufferAddr, transformIdx);
@@ -68,7 +74,6 @@ void main() {
     CameraComponent camera = GET_CAMERA(ctx.cameraBufferAddr, cameraIdx);
 
     ModelAllocationInfo mAlloc = GET_MODEL_ALLOC(ctx.globalModelAllocationBufferAddr, pureModelIndex);
-    GpuModelAddresses addrs = GET_MODEL_ADDRESSES(ctx.modelAddressBufferAddr, pureModelIndex);
 
     uint sparseIdx = GET_SPARSE_INDEX(ctx.modelSparseMapBufferAddr, pureEntityId);
     ModelComponent modelComp = GET_MODEL_COMP(ctx.modelBufferAddr, sparseIdx);
@@ -102,59 +107,59 @@ void main() {
 
     vec2 screenRes = vec2(ctx.screenWidth, ctx.screenHeight);
     float cameraNear = GET_CAMERA_NEAR(camera);
+    uint maxSortInstances = ctx.totalAllocatedInstances * ctx.spotLightShadowMultiplier;
 
-    // 7. Collaborative Loop: Process all meshes
-    for (uint m = localThreadId; m < addrs.meshCount; m += gl_WorkGroupSize.x) {    
+    // 7. Native 1:1 Mesh Processing (no loop)
+    uint matIdx = GET_MATERIAL_INDEX(ctx.materialLookupBufferAddr, modelComp.materialOffset + m);
+    Material mat = GET_MATERIAL(ctx.materialBufferAddr, matIdx);
+    uint matType = GetMaterialRenderType(mat);
+
+    MeshAllocationInfo baseAlloc = GET_MESH_ALLOC(ctx.globalMeshAllocationBufferAddr, mAlloc.meshAllocationOffset + (m * 4));
+
+    GpuMeshCollider localMeshCollider;
+    mat4 meshToWorld = transform.transform;
+
+    // Skinned colliders are already in model space, the node transform is part of the bone matrices.
+    if (hasAnimation) {
+        uint frameOffset = animFrameIndex * animAddrs.descriptor.globalMeshCount;
+        localMeshCollider = GET_MESH_COLLIDER(animAddrs.frameMeshColliders, frameOffset + m);
+    } else {
+        localMeshCollider = GET_MESH_COLLIDER(addrs.meshColliders, baseAlloc.colliderIndex);
+        meshToWorld = transform.transform * GET_NODE_TRANSFORM(addrs.nodeTransforms, baseAlloc.nodeIndex).globalTransform;
+    }
+
+    GpuMeshCollider worldCollider = TransformCollider(localMeshCollider, meshToWorld);
+
+    // 8. Cone Culling against Spot Light (Csak akkor, ha a parent model nem volt fully inside)
+    uint visibility = parentFullyInside ? INTERSECTION_INSIDE : INTERSECTION_INTERSECT;
+    if (!parentFullyInside && ctx.enableMeshFrustumCulling == 1) {
+        visibility = TestConeSphereState(lightCollider.worldPos, lightCollider.worldDir, lightCollider.range, lightCollider.outerAngleCos, lightCollider.outerAngleSin, worldCollider.center, worldCollider.radius);
+        if (visibility == INTERSECTION_OUTSIDE) return;
+    }
+
+    // 9. Zero Triangle Culling (LOD check via Main Camera)
+    float mainCamScreenSize = CalculateSphereScreenSizePerspective(worldCollider.center, worldCollider.radius, camera.view, camera.proj, cameraNear, screenRes);
+    if (mainCamScreenSize < 1.0) return;
+
+    uint lod = CalculateLodFromScreenSize(mainCamScreenSize, ctx.enableSpotLightShadowDynamicLod, ctx.spotLightShadowLodBias);
+
+    // 11. Emit to Radix Sort Buffers
+    MeshAllocationInfo meshAlloc = GET_MESH_ALLOC(ctx.globalMeshAllocationBufferAddr, mAlloc.meshAllocationOffset + (m * 4) + lod);
+    uint pipeIdx = GET_PIPELINE_INDEX(ctx.pipelineLookupBufferAddr, modelComp.pipelineOffset + m);
+
+    if (meshAlloc.activeTypes[pipeIdx][matType] == 1) {
         
-        uint matIdx = GET_MATERIAL_INDEX(ctx.materialLookupBufferAddr, modelComp.materialOffset + m);
-        Material mat = GET_MATERIAL(ctx.materialBufferAddr, matIdx);
-        uint matType = GetMaterialRenderType(mat);
+        uint indirectIdx = meshAlloc.indirectIndices[pipeIdx][matType];
+        uint isMeshlet = (pipeIdx == PIPELINE_MESHLET) ? 1u : 0u;
 
-        MeshAllocationInfo baseAlloc = GET_MESH_ALLOC(ctx.globalMeshAllocationBufferAddr, mAlloc.meshAllocationOffset + (m * 4));
+        uint drawCallKey = (isMeshlet << 31) | (indirectIdx & 0x7FFFFFFF);
+        
+        uint entityData = pureEntityId;
+        entityData = SET_BIT_TO(entityData, 31, visibility == INTERSECTION_INSIDE);
+        uvec2 gpuPayload = uvec2(entityData, lightIdx);
 
-        GpuMeshCollider localMeshCollider;
-        mat4 meshToWorld = transform.transform;
-
-        // Skinned colliders are already in model space, the node transform is part of the bone matrices.
-        if (hasAnimation) {
-            uint frameOffset = animFrameIndex * animAddrs.descriptor.globalMeshCount;
-            localMeshCollider = GET_MESH_COLLIDER(animAddrs.frameMeshColliders, frameOffset + m);
-        } else {
-            localMeshCollider = GET_MESH_COLLIDER(addrs.meshColliders, baseAlloc.colliderIndex);
-            meshToWorld = transform.transform * GET_NODE_TRANSFORM(addrs.nodeTransforms, baseAlloc.nodeIndex).globalTransform;
-        }
-
-        GpuMeshCollider worldCollider = TransformCollider(localMeshCollider, meshToWorld);
-
-        // 8. Cone Culling against Spot Light (Csak akkor, ha a parent model nem volt fully inside)
-        uint visibility = parentFullyInside ? INTERSECTION_INSIDE : INTERSECTION_INTERSECT;
-        if (!parentFullyInside && ctx.enableMeshFrustumCulling == 1) {
-            visibility = TestConeSphereState(lightCollider.worldPos, lightCollider.worldDir, lightCollider.range, lightCollider.outerAngleCos, lightCollider.outerAngleSin, worldCollider.center, worldCollider.radius);
-            if (visibility == INTERSECTION_OUTSIDE) continue;
-        }
-
-        // 9. Zero Triangle Culling (LOD check via Main Camera)
-        float mainCamScreenSize = CalculateSphereScreenSizePerspective(worldCollider.center, worldCollider.radius, camera.view, camera.proj, cameraNear, screenRes);
-        if (mainCamScreenSize < 1.0) continue;
-
-        uint lod = CalculateLodFromScreenSize(mainCamScreenSize, ctx.enableSpotLightShadowDynamicLod, ctx.spotLightShadowLodBias);
-
-        // 11. Emit to Radix Sort Buffers
-        MeshAllocationInfo meshAlloc = GET_MESH_ALLOC(ctx.globalMeshAllocationBufferAddr, mAlloc.meshAllocationOffset + (m * 4) + lod);
-        uint pipeIdx = GET_PIPELINE_INDEX(ctx.pipelineLookupBufferAddr, modelComp.pipelineOffset + m);
-
-        if (meshAlloc.activeTypes[pipeIdx][matType] == 1) {
-            
-            uint indirectIdx = meshAlloc.indirectIndices[pipeIdx][matType];
-            uint isMeshlet = (pipeIdx == PIPELINE_MESHLET) ? 1u : 0u;
-
-            uint drawCallKey = (isMeshlet << 31) | (indirectIdx & 0x7FFFFFFF);
-            
-            uint entityData = pureEntityId;
-            entityData = SET_BIT_TO(entityData, 31, visibility == INTERSECTION_INSIDE);
-            uvec2 gpuPayload = uvec2(entityData, lightIdx);
-
-            uint sortSlot = atomicAdd(GET_SPOT_VISIBLE_COUNT_DATA(ctx.spotLightShadowVisibleMeshCountBufferAddr), 1);
+        uint sortSlot = atomicAdd(GET_SPOT_VISIBLE_COUNT_DATA(ctx.spotLightShadowVisibleMeshCountBufferAddr), 1);
+        if (sortSlot < maxSortInstances) {
             GET_SPOT_DRAW_CALL_KEY_DATA(ctx.spotLightShadowDrawCallKeyBufferAddr, sortSlot) = drawCallKey;
             GET_SPOT_SORTED_VALUE(ctx.spotLightShadowSortValuesBufferAddr, sortSlot) = sortSlot;
             GET_SPOT_SHADOW_INSTANCE_UNSORTED(ctx.spotLightShadowUnsortedInstanceBufferAddr, sortSlot) = gpuPayload;

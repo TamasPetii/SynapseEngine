@@ -46,7 +46,10 @@ namespace Syn
 	struct SYN_API VisibleModelData {
 		uint32_t entityId;
 		uint32_t modelIndex;
+		uint32_t meshStartOffset;
+		uint32_t padding;
 	};
+	static_assert(sizeof(VisibleModelData) == 16, "VisibleModelData must be 16 bytes");
 }
 
 
