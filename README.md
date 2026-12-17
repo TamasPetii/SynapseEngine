@@ -283,7 +283,7 @@ The engine includes several Forward+ techniques that can be switched at runtime:
   </td></tr>
 </table>
 
-# IV. PRESENTATIONS
+# IV. Presentations
 
 | Date | Title | Type | Venue | Lang |
 | :--- | :--- | :--- | :--- | :---: |
@@ -297,7 +297,7 @@ The engine includes several Forward+ techniques that can be switched at runtime:
 | Earlier | [**Synapse Engine v1.1**](https://synapseengine.dev/Presentations/SynapseEngine_v1.1.pdf) | Slides | University Project Laboratory 2, BME | `HU` |
 | Earlier | [**Synapse Engine v1.0**](https://synapseengine.dev/Presentations/SynapseEngine_v1.0.pdf) | Slides | University Project Laboratory, BME | `HU` |
 
-# V. BUILD
+# V. Build
 
 We use **xmake** for seamless cross-platform building on Windows and Linux.
 
