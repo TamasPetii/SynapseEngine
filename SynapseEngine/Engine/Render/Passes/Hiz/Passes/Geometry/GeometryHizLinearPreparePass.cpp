@@ -41,18 +41,30 @@ namespace Syn {
 
     void GeometryHizLinearPreparePass::Initialize() {
         auto shaderManager = ServiceLocator::Get<ShaderManager>();
-        _shaderProgramId = shaderManager->LoadProgramAsync("HizLinearizeDepthProgram", {
+        _shaderProgramIds[0] = shaderManager->LoadProgramAsync("HizLinearizeDepthProgram", {
             ShaderNames::HizLinearizeDepth
+            });
+        _shaderProgramIds[1] = shaderManager->LoadProgramAsync("HizLinearizeOpaqueOnlyDepthProgram", {
+            ShaderNames::HizLinearizeSingleDepth
             });
     }
 
     void GeometryHizLinearPreparePass::PrepareFrame(const RenderContext& context) {
         auto scene = context.scene;
+        const auto& lighting = scene->GetSettings()->lighting;
+
+        _useOpaqueOnly = (lighting.pipelineType == PipelineType::ForwardPlus
+            && lighting.forwardPlusTechnique == ForwardPlusTechnique::DHBAC);
+
+        size_t idx = _useOpaqueOnly ? 1u : 0u;
+        if (!_shaderPrograms[idx] && _shaderProgramIds[idx] != UINT32_MAX) {
+            _shaderPrograms[idx] = ServiceLocator::Get<ShaderManager>()->GetResource(_shaderProgramIds[idx]).get();
+        }
+        _shaderProgram = _shaderPrograms[idx];
 
         auto currGroup = context.renderTargetManager->GetGroup(RenderTargetGroupNames::Main, context.frameIndex);
 
         auto depthOpaque = currGroup->GetImage(RenderTargetNames::OpaqueDepth);
-        auto depthOpaqueTransparent = currGroup->GetImage(RenderTargetNames::TransparentDepth);
         auto depthPyramid = currGroup->GetImage(RenderTargetNames::DepthPyramid);
 
         _imageTransitions.push_back({
@@ -63,13 +75,16 @@ namespace Syn {
             false
             });
 
-        _imageTransitions.push_back({
-            depthOpaqueTransparent,
-            VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
-            VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
-            VK_ACCESS_SHADER_READ_BIT,
-            false
-            });
+        if (!_useOpaqueOnly) {
+            auto depthOpaqueTransparent = currGroup->GetImage(RenderTargetNames::TransparentDepth);
+            _imageTransitions.push_back({
+                depthOpaqueTransparent,
+                VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                VK_ACCESS_SHADER_READ_BIT,
+                false
+                });
+        }
 
         _imageTransitions.push_back({
             depthPyramid,
@@ -81,18 +96,17 @@ namespace Syn {
     }
 
     void GeometryHizLinearPreparePass::BindDescriptors(const RenderContext& context) {
-        auto scene = context.scene;
-
-        uint32_t prevFrameIndex = (context.frameIndex + context.framesInFlight - 1) % context.framesInFlight;
-
         auto imageManager = ServiceLocator::Get<ImageManager>();
 
         auto currGroup = context.renderTargetManager->GetGroup(RenderTargetGroupNames::Main, context.frameIndex);
 
         auto depthOpaque = currGroup->GetImage(RenderTargetNames::OpaqueDepth);
-		auto depthOpaqueTransparent = currGroup->GetImage(RenderTargetNames::TransparentDepth);
         auto depthPyramid = currGroup->GetImage(RenderTargetNames::DepthPyramid);
         auto sampler = imageManager->GetSampler(SamplerNames::NearestClampEdge);
+
+        std::string mip0ViewName = std::string(Vk::ImageViewNames::Default) +
+                                   std::string(Vk::ImageViewNames::Mip) +
+                                   "0";
 
         Vk::PushDescriptorWriter pushWriter;
 
@@ -103,22 +117,27 @@ namespace Syn {
             VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
         );
 
-        pushWriter.AddCombinedImageSampler(
-            1,
-            depthOpaqueTransparent->GetView(Vk::ImageViewNames::Default),
-            sampler->Handle(),
-            VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
-        );
+        if (_useOpaqueOnly) {
+            pushWriter.AddStorageImage(
+                1,
+                depthPyramid->GetView(mip0ViewName),
+                VK_IMAGE_LAYOUT_GENERAL
+            );
+        } else {
+            auto depthOpaqueTransparent = currGroup->GetImage(RenderTargetNames::TransparentDepth);
+            pushWriter.AddCombinedImageSampler(
+                1,
+                depthOpaqueTransparent->GetView(Vk::ImageViewNames::Default),
+                sampler->Handle(),
+                VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
+            );
 
-        std::string mip0ViewName = std::string(Vk::ImageViewNames::Default) +
-                                   std::string(Vk::ImageViewNames::Mip) +
-                                   "0";
-
-        pushWriter.AddStorageImage(
-            2,
-            depthPyramid->GetView(mip0ViewName),
-            VK_IMAGE_LAYOUT_GENERAL
-        );
+            pushWriter.AddStorageImage(
+                2,
+                depthPyramid->GetView(mip0ViewName),
+                VK_IMAGE_LAYOUT_GENERAL
+            );
+        }
 
         pushWriter.Push(context.cmd, _shaderProgram->GetLayout(), 2, VK_PIPELINE_BIND_POINT_COMPUTE);
     }

@@ -116,7 +116,8 @@ namespace Syn
         RenderBuffer transparentSpotLightIndexBuffer;
 
         static bool UsesSeparatedTransparentClusters(ForwardPlusTechnique technique) {
-            return technique == ForwardPlusTechnique::DBC
+            return technique == ForwardPlusTechnique::DHBAC
+                || technique == ForwardPlusTechnique::DBC
                 || technique == ForwardPlusTechnique::DBBC
                 || technique == ForwardPlusTechnique::DBAC;
         }

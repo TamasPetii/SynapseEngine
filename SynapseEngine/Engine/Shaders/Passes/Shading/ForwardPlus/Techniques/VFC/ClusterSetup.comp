@@ -55,6 +55,7 @@ void main() {
         tileData.maxZ = far;
         tileData.sliceCount = sliceCount;
         tileData.clusterBaseOffset = baseOffset;
+        tileData.sliceMask = 0ul;
         GET_TILE_DATA(ctx.forwardPlusTileGridListBufferAddr, flattenTileIdx) = tileData;
 
         atomicAdd(GET_CLUSTER_COUNT(ctx.forwardPlusClusterCountBufferAddr), sliceCount);

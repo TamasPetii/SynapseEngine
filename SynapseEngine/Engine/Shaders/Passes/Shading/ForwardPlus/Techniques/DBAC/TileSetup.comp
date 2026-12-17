@@ -93,6 +93,7 @@ void main() {
         tileData.maxZ = finalMaxZ;
         tileData.sliceCount = 0; 
         tileData.clusterBaseOffset = 0;
+        tileData.sliceMask = 0ul;
         GET_TILE_DATA(ctx.forwardPlusTileGridListBufferAddr, flattenTileIdx) = tileData;
     }
 }

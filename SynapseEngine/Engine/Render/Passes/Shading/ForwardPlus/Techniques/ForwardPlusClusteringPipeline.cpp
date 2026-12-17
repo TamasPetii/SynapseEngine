@@ -17,6 +17,7 @@
 #include "ForwardPlusClusteringPipeline.h"
 #include "Engine/Scene/Scene.h"
 
+#include "Engine/Render/Passes/Shading/ForwardPlus/Techniques/DHBAC/Pipeline/ForwardPlusPipelineDHBAC.h"
 #include "Engine/Render/Passes/Shading/ForwardPlus/Techniques/DHAC/Pipeline/ForwardPlusPipelineDHAC.h"
 #include "Engine/Render/Passes/Shading/ForwardPlus/Techniques/VFC/Pipeline/ForwardPlusPipelineVFC.h"
 #include "Engine/Render/Passes/Shading/ForwardPlus/Techniques/DBC/Pipeline/ForwardPlusPipelineDBC.h"
@@ -28,6 +29,7 @@ namespace Syn
     ForwardPlusClusteringPipeline::ForwardPlusClusteringPipeline()
         : RenderPipeline("ForwardPlusClusteringPipeline", PassGroupNames::UndefinedPasses)
     {
+        AddPass(std::make_unique<ForwardPlusPipelineDHBAC>());
         AddPass(std::make_unique<ForwardPlusPipelineDHAC>());
         AddPass(std::make_unique<ForwardPlusPipelineDBAC>());
         AddPass(std::make_unique<ForwardPlusPipelineDBBC>());

@@ -1,6 +1,7 @@
 Forward & Forward+ Shader Directories - Naming & References:
 
 [Forward+ Spatial Culling Techniques]
+- DHBAC [Dual-HiZ Bitmask Adaptive Clustered - Synapse Engine]: Opaque-only Dual-HiZ O(1) tile min/max combined with collaborative configurable-mip HiZ occupancy bitmasking that emits compact clusters only for active geometry slices.
 - DHAC [Dual-HiZ Adaptive Clustered - Synapse Engine]: Adaptive Z-sliced 3D clustering using O(1) Min/Max Dual-HiZ pyramid lookups for opaque and transparent geometry.
 - DBAC [Depth-Bounded Adaptive Clustered - Synapse Engine]: Adaptive Z-sliced 3D clustering using per-tile raw depth-buffer min/max reduction (without Hi-Z).
 - DBBC [Depth-Bounded Bitmask Clustered - Wicked Engine]: Single depth-bounded tile frustum combined with a 2.5D depth-slice bitmask light culling pass.

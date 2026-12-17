@@ -42,6 +42,7 @@ namespace Syn
         ~JobSystemTaskflow() override;
         int GetMaxConcurrency() const override;
         JPH::JobHandle CreateJob(const char* inName, JPH::ColorArg inColor, const JobFunction& inJobFunction, JPH::uint32 inNumDependencies = 0) override;
+        void CreateJobs(const char* inName, JPH::ColorArg inColor, const JobFunction& inJobFunction, JPH::JobHandle* outJobs, JPH::uint32 inNumJobs, JPH::uint32 inNumDependencies = 0) override;
     protected:
         void FreeJob(Job* inJob) override;
         void QueueJob(Job* inJob) override;

@@ -27,6 +27,7 @@
 #include "../../../Includes/Common/Transform.glsl"
 #include "../../../Includes/Common/Material.glsl"
 #include "../../../Includes/Common/Cluster.glsl"
+#include "../../../Includes/Utils/ClusterMath.glsl"
 
 layout(location = 0) in vec2 inUV;
 layout(location = 0) out vec4 outColor;
@@ -139,8 +140,9 @@ void main() {
             uint tileY = uint(gl_FragCoord.y) / ctx.tileSize;
             uint tileIndex = tileY * ctx.tileCountX + tileX;
             TileData tile = GET_TILE_DATA(ctx.forwardPlusTileGridListBufferAddr, tileIndex);
+            uint activeClusterCount = GetTileActiveClusterCount(tile.sliceCount, tile.sliceMask);
             
-            float heat = float(tile.sliceCount) / 16.0; 
+            float heat = float(activeClusterCount) / 16.0; 
             vec3 heatColor = GetHeatmapColor(heat);
             
             if (int(gl_FragCoord.x) % int(ctx.tileSize) == 0 || int(gl_FragCoord.y) % int(ctx.tileSize) == 0) {
@@ -156,9 +158,10 @@ void main() {
             uint tileY = uint(gl_FragCoord.y) / ctx.tileSize;
             uint tileIndex = tileY * ctx.tileCountX + tileX;
             TileData tile = GET_TILE_DATA(ctx.forwardPlusTileGridListBufferAddr, tileIndex);
+            uint activeClusterCount = GetTileActiveClusterCount(tile.sliceCount, tile.sliceMask);
             
             uint totalLights = 0;
-            for(uint s = 0; s < tile.sliceCount; ++s) {
+            for(uint s = 0; s < activeClusterCount; ++s) {
                 uint clusterIndex = tile.clusterBaseOffset + s;
                 ClusterData cluster = GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, clusterIndex);
                 totalLights += (cluster.pointLightCount + cluster.spotLightCount);

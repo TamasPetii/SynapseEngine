@@ -119,9 +119,9 @@ void main()
         uint tileIndex = tileY * ctx.tileCountX + tileX;
 
         TileData tile = GET_TILE_DATA(ctx.forwardPlusTransparentTileGridListBufferAddr, tileIndex);
-        if (tile.sliceCount > 0u) {
-            uint sliceIdx = GetClusterSliceIndex(viewDepth, tile.minZ, tile.maxZ, tile.sliceCount);
-            uint clusterIndex = tile.clusterBaseOffset + sliceIdx;
+        uint localClusterOffset = 0u;
+        if (ResolveTileClusterOffset(viewDepth, tile.minZ, tile.maxZ, tile.sliceCount, tile.sliceMask, localClusterOffset)) {
+            uint clusterIndex = tile.clusterBaseOffset + localClusterOffset;
             cluster = GET_CLUSTER_DATA(ctx.forwardPlusTransparentClusterListBufferAddr, clusterIndex);
         }
     } else {
@@ -144,9 +144,9 @@ void main()
                 uint tileIndex = tileY * ctx.tileCountX + tileX;
 
                 TileData tile = GET_TILE_DATA(ctx.forwardPlusTransparentTileGridListBufferAddr, tileIndex);
-                if (tile.sliceCount > 0u) {
-                    uint sliceIdx = GetClusterSliceIndex(mainViewDepth, tile.minZ, tile.maxZ, tile.sliceCount);
-                    uint clusterIndex = tile.clusterBaseOffset + sliceIdx;
+                uint localClusterOffset = 0u;
+                if (ResolveTileClusterOffset(mainViewDepth, tile.minZ, tile.maxZ, tile.sliceCount, tile.sliceMask, localClusterOffset)) {
+                    uint clusterIndex = tile.clusterBaseOffset + localClusterOffset;
                     cluster = GET_CLUSTER_DATA(ctx.forwardPlusTransparentClusterListBufferAddr, clusterIndex);
                 }
             }

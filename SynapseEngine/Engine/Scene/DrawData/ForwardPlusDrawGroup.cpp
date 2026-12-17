@@ -24,7 +24,7 @@ namespace Syn
         VkBufferUsageFlags storageTransferUsage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
         VkBufferUsageFlags indirectUsage = VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
 
-        tileGridBuffer.Initialize({ "ForwardPlusDrawGroup_TileGridBuffer", BufferStrategy::GpuOnly, frameCount, 16, storageUsage, 3000, 6000 });
+        tileGridBuffer.Initialize({ "ForwardPlusDrawGroup_TileGridBuffer", BufferStrategy::GpuOnly, frameCount, 24, storageUsage, 3000, 6000 });
 		tileGridBuffer.UpdateCapacityAll(1); 
 
         clusterListBuffer.Initialize({ "ForwardPlusDrawGroup_ClusterListBuffer", BufferStrategy::GpuOnly, frameCount, 36, storageUsage, 48000, 96000 });
@@ -43,7 +43,7 @@ namespace Syn
         spotLightIndexBuffer.UpdateCapacityAll(1);
 
         // Dedicated Transparent cluster buffers
-        transparentTileGridBuffer.Initialize({ "ForwardPlusDrawGroup_TransparentTileGridBuffer", BufferStrategy::GpuOnly, frameCount, 16, storageUsage, 3000, 6000 });
+        transparentTileGridBuffer.Initialize({ "ForwardPlusDrawGroup_TransparentTileGridBuffer", BufferStrategy::GpuOnly, frameCount, 24, storageUsage, 3000, 6000 });
         transparentTileGridBuffer.UpdateCapacityAll(1);
 
         transparentClusterListBuffer.Initialize({ "ForwardPlusDrawGroup_TransparentClusterListBuffer", BufferStrategy::GpuOnly, frameCount, 36, storageUsage, 48000, 96000 });
@@ -165,7 +165,7 @@ namespace Syn
         uint64_t scratchMaxSpotIndices = spotLightIndexBuffer.GetElementCount(frameIndex);
 
         if (UsesSeparatedTransparentClusters(technique)) {
-            uint64_t transparentMaxSlices = (technique == ForwardPlusTechnique::DBAC) ? clampedMaxSlices : 1ull;
+            uint64_t transparentMaxSlices = (technique == ForwardPlusTechnique::DBAC || technique == ForwardPlusTechnique::DHBAC) ? clampedMaxSlices : 1ull;
             uint64_t transparentClusterCap = static_cast<uint64_t>(gridX) * static_cast<uint64_t>(gridY) * transparentMaxSlices;
             transparentMaxClusters = static_cast<uint32_t>(std::max<uint64_t>(transparentClusterCap, 1ull));
 
