@@ -112,6 +112,7 @@ void main() {
             tileData.maxZ = far;
             tileData.sliceCount = 0u;
             tileData.clusterBaseOffset = 0u;
+            tileData.sliceMask = 0ul;
             GET_TILE_DATA(ctx.forwardPlusTileGridListBufferAddr, flattenTileIdx) = tileData;
 
             // Transparent objects can still appear in front of sky tiles -> [near, far]
@@ -122,6 +123,7 @@ void main() {
             transTile.maxZ = far;
             transTile.sliceCount = 1u;
             transTile.clusterBaseOffset = transClusterIdx;
+            transTile.sliceMask = 0ul;
             GET_TILE_DATA(ctx.forwardPlusTransparentTileGridListBufferAddr, flattenTileIdx) = transTile;
 
             ClusterData transCluster;
@@ -181,6 +183,7 @@ void main() {
         tileData.maxZ = finalMaxZ;
         tileData.sliceCount = 1u;
         tileData.clusterBaseOffset = clusterIdx;
+        tileData.sliceMask = 0ul;
         GET_TILE_DATA(ctx.forwardPlusTileGridListBufferAddr, flattenTileIdx) = tileData;
 
         ClusterData clusterData;
@@ -204,6 +207,7 @@ void main() {
         transTile.maxZ = finalMaxZ;
         transTile.sliceCount = 1u;
         transTile.clusterBaseOffset = transClusterIdx;
+        transTile.sliceMask = 0ul;
         GET_TILE_DATA(ctx.forwardPlusTransparentTileGridListBufferAddr, flattenTileIdx) = transTile;
 
         ClusterData transCluster;

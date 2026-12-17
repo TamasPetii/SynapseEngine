@@ -101,6 +101,9 @@ namespace Syn::Vk {
         features12.uniformAndStorageBuffer8BitAccess = VK_TRUE;
         features12.vulkanMemoryModel = VK_TRUE; 
         features12.vulkanMemoryModelDeviceScope = VK_TRUE;
+        features12.shaderBufferInt64Atomics = VK_TRUE;
+        features12.shaderSharedInt64Atomics = VK_TRUE;
+        features12.shaderSubgroupExtendedTypes = VK_TRUE;
 
         VkPhysicalDeviceVulkan11Features features11{ VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES };
         features11.shaderDrawParameters = VK_TRUE;

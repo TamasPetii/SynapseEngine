@@ -107,6 +107,67 @@ uint GetClusterSliceIndex(float viewSpaceDepth, float tileMinZ, float tileMaxZ, 
     return clamp(sliceIdx, 0u, sliceCount - 1u);
 }
 
+uint BitCount64(uint64_t mask) {
+    uvec2 parts = unpackUint2x32(mask);
+    return bitCount(parts.x) + bitCount(parts.y);
+}
+
+uint64_t ConstructSliceRangeMask(uint startBit, uint endBit) {
+    uint64_t mask = 0xFFFFFFFFFFFFFFFFul;
+    mask >>= (63u - (endBit - startBit));
+    mask <<= startBit;
+    return mask;
+}
+
+bool IsSliceBitSet(uint sliceIdx, uint64_t mask) {
+    return (mask & (1ul << sliceIdx)) != 0ul;
+}
+
+uint CountSliceBitsBefore(uint sliceIdx, uint64_t mask) {
+    return BitCount64(mask & ((1ul << sliceIdx) - 1ul));
+}
+
+uint GetTileActiveClusterCount(uint sliceCount, uint64_t mask) {
+    uint maskCount = BitCount64(mask);
+    return (maskCount > 0u) ? maskCount : sliceCount;
+}
+
+bool ResolveTileClusterOffset(
+    float viewSpaceDepth, float tileMinZ, float tileMaxZ, uint sliceCount,
+    uint64_t sliceMask, out uint outLocalOffset)
+{
+    outLocalOffset = 0u;
+    if (sliceCount == 0u) {
+        return false;
+    }
+
+    uint sliceIdx = GetClusterSliceIndex(viewSpaceDepth, tileMinZ, tileMaxZ, sliceCount);
+
+    // Dense slicing (DHAC, DBAC, DBBC, DBC, VFC, or transparent tiles)
+    if (sliceMask == 0ul) {
+        outLocalOffset = sliceIdx;
+        return true;
+    }
+
+    // DHBAC sparse bitmask slicing: cluster offset = number of set bits preceding sliceIdx
+    if (IsSliceBitSet(sliceIdx, sliceMask)) {
+        outLocalOffset = CountSliceBitsBefore(sliceIdx, sliceMask);
+        return true;
+    }
+
+    // Guard against +/-1 slice boundary float rounding between depth linearization and view-space reconstruction
+    if (sliceIdx > 0u && IsSliceBitSet(sliceIdx - 1u, sliceMask)) {
+        outLocalOffset = CountSliceBitsBefore(sliceIdx - 1u, sliceMask);
+        return true;
+    }
+    if (sliceIdx + 1u < sliceCount && IsSliceBitSet(sliceIdx + 1u, sliceMask)) {
+        outLocalOffset = CountSliceBitsBefore(sliceIdx + 1u, sliceMask);
+        return true;
+    }
+
+    return false;
+}
+
 uint ConstructEntityDepthMask(float minZ, float maxZ, float depthRangeMin, float depthRangeMax, float depthRangeRecip) {
     if (maxZ < depthRangeMin || minZ > depthRangeMax) {
         return 0u;

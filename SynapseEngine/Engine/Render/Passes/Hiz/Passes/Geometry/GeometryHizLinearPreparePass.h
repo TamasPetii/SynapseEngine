@@ -17,6 +17,7 @@
 #pragma once
 #include "Engine/SynApi.h"
 #include "Engine/Render/Passes/ComputePass.h"
+#include <array>
 
 namespace Syn {
     class SYN_API GeometryHizLinearPreparePass : public ComputePass {
@@ -30,5 +31,9 @@ namespace Syn {
         void BindDescriptors(const RenderContext& context) override;
         void PushConstants(const RenderContext& context) override;
         void Dispatch(const RenderContext& context) override;
+    private:
+        std::array<uint32_t, 2> _shaderProgramIds{ UINT32_MAX, UINT32_MAX };
+        std::array<Vk::ShaderProgram*, 2> _shaderPrograms{ nullptr, nullptr };
+        bool _useOpaqueOnly = false;
     };
 }

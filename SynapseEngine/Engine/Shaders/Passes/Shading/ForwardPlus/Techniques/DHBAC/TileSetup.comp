@@ -1,0 +1,198 @@
+// Copyright (C) 2026 Tamás Péter
+// This file is part of SynapseEngine.
+//
+// SynapseEngine is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// SynapseEngine is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
+
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_buffer_reference2 : require
+#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
+#extension GL_EXT_shader_atomic_int64 : require
+#extension GL_KHR_shader_subgroup_basic : require
+#extension GL_KHR_shader_subgroup_arithmetic : require
+#extension GL_EXT_shader_subgroup_extended_types_int64 : require
+
+#include "../../../../../Includes/Core.glsl"
+#include "../../../../../Includes/Common/FrameGlobalContext.glsl"
+#include "../../../../../Includes/Common/Camera.glsl"
+#include "../../../../../Includes/Common/Cluster.glsl"
+#include "../../../../../Includes/Utils/ClusterMath.glsl"
+
+#define THREAD_DIM 8
+
+layout(local_size_x = THREAD_DIM, local_size_y = THREAD_DIM, local_size_z = 1) in;
+
+#include "../../../../../Includes/PushConstants/ClusterSetupPC.glsl"
+
+layout(push_constant) uniform PushConstants {
+    ClusterSetupPC pc;
+};
+
+layout(set = 2, binding = 0) uniform sampler2D hizDepth;
+
+shared float    s_near;
+shared float    s_far;
+shared float    s_minZ;
+shared float    s_maxZ;
+shared uint     s_hasGeometry;
+shared uint     s_bitCount;
+shared uint64_t s_sliceMask;
+
+void main() {
+    FrameGlobalContext ctx = GET_FRAME_CONTEXT(pc.frameGlobalContextBufferAddr);
+
+    uint threadIdx = gl_LocalInvocationIndex;
+    ivec2 tileId = ivec2(gl_WorkGroupID.xy);
+    uint flattenTileIdx = tileId.y * ctx.tileCountX + tileId.x;
+
+    // 1. O(1) Dual-HiZ tile min/max lookup (opaque-only Dual-HiZ)
+    if (threadIdx == 0u) {
+        uint cameraIdx = GET_SPARSE_INDEX(ctx.cameraSparseMapBufferAddr, ctx.mainCameraEntity);
+        CameraComponent camera = GET_CAMERA(ctx.cameraBufferAddr, cameraIdx);
+        float near = GET_CAMERA_NEAR(camera);
+        float far  = GET_CAMERA_FAR(camera);
+
+        s_near = near;
+        s_far  = far;
+        s_sliceMask = 0ul;
+
+        int tileMip = int(ctx.hizMipLevel);
+        ivec2 tileMipSize = textureSize(hizDepth, tileMip);
+        ivec2 tileTexelCoord = min(tileId, tileMipSize - ivec2(1));
+        vec2 hizValue = texelFetch(hizDepth, tileTexelCoord, tileMip).xy;
+
+        // Pure background / sky tile -> empty opaque tile
+        if (hizValue.y >= 0.9999) {
+            s_minZ = near;
+            s_maxZ = far;
+            s_hasGeometry = 0u;
+            s_bitCount = 0u;
+
+            TileData tileData;
+            tileData.minZ = near;
+            tileData.maxZ = far;
+            tileData.sliceCount = 0u;
+            tileData.clusterBaseOffset = 0u;
+            tileData.sliceMask = 0ul;
+            GET_TILE_DATA(ctx.forwardPlusTileGridListBufferAddr, flattenTileIdx) = tileData;
+        } else {
+            float zMax = near + hizValue.x * (far - near);
+            float zMin = near + hizValue.y * (far - near);
+
+            s_minZ = clamp(zMin, near, far);
+            s_maxZ = clamp(zMax, s_minZ, far);
+            s_hasGeometry = 1u;
+
+            uint clampedMaxSlices = clamp(ctx.maxSlicesPerTile, 1u, 64u);
+            s_bitCount = CalculateClusterSliceCount(s_minZ, s_maxZ, ctx.sliceScaleFactor, clampedMaxSlices);
+        }
+    }
+
+    barrier();
+
+    if (s_hasGeometry == 0u) return;
+
+    // 2. Collaborative Hi-Z occupancy bitmask generation (1..64 slices, configurable mip level)
+    if (s_bitCount == 1u) {
+        if (threadIdx == 0u) {
+            s_sliceMask = 1ul;
+        }
+    } else {
+        uint tileMipU = uint(ctx.hizMipLevel);
+        uint sampleMip = min(ctx.dhbacHizSampleMip, tileMipU);
+        ivec2 sampleMipSize = textureSize(hizDepth, int(sampleMip));
+
+        uvec2 screenSizeU = uvec2(max(ctx.screenWidth, 1.0), max(ctx.screenHeight, 1.0));
+        uvec2 pixelStart = uvec2(tileId) * ctx.tileSize;
+        uvec2 pixelEnd = min(pixelStart + uvec2(ctx.tileSize), screenSizeU) - uvec2(1u);
+
+        ivec2 texelMin = min(ivec2(pixelStart >> sampleMip), sampleMipSize - ivec2(1));
+        ivec2 texelMax = min(ivec2(pixelEnd >> sampleMip), sampleMipSize - ivec2(1));
+        ivec2 texelCount = max(texelMax - texelMin + ivec2(1), ivec2(1));
+
+        float finalMinZ = s_minZ;
+        float finalMaxZ = s_maxZ;
+        float near = s_near;
+        float depthSpan = s_far - near;
+        uint bitCountTotal = s_bitCount;
+
+        uint64_t threadMask = 0ul;
+
+        if (sampleMip == 0u) {
+            for (int ly = int(gl_LocalInvocationID.y); ly < texelCount.y; ly += THREAD_DIM) {
+                for (int lx = int(gl_LocalInvocationID.x); lx < texelCount.x; lx += THREAD_DIM) {
+                    ivec2 tc = texelMin + ivec2(lx, ly);
+                    float linearDepth = texelFetch(hizDepth, tc, 0).x;
+
+                    if (linearDepth >= 0.9999) continue;
+
+                    float viewZ = near + linearDepth * depthSpan;
+                    uint bitIdx = GetClusterSliceIndex(viewZ, finalMinZ, finalMaxZ, bitCountTotal);
+                    threadMask |= (1ul << bitIdx);
+                }
+            }
+        } else {
+            for (int ly = int(gl_LocalInvocationID.y); ly < texelCount.y; ly += THREAD_DIM) {
+                for (int lx = int(gl_LocalInvocationID.x); lx < texelCount.x; lx += THREAD_DIM) {
+                    ivec2 tc = texelMin + ivec2(lx, ly);
+                    vec2 hizTexel = texelFetch(hizDepth, tc, int(sampleMip)).xy;
+
+                    if (hizTexel.y >= 0.9999) continue;
+
+                    float blockMinZ = near + hizTexel.y * depthSpan;
+                    float blockMaxZ = near + hizTexel.x * depthSpan;
+
+                    uint startBit = GetClusterSliceIndex(blockMinZ, finalMinZ, finalMaxZ, bitCountTotal);
+                    uint endBit   = GetClusterSliceIndex(blockMaxZ, finalMinZ, finalMaxZ, bitCountTotal);
+
+                    if (endBit < startBit) {
+                        uint tmp = startBit;
+                        startBit = endBit;
+                        endBit = tmp;
+                    }
+
+                    threadMask |= ConstructSliceRangeMask(startBit, endBit);
+                }
+            }
+        }
+
+        uint64_t sgMask = subgroupOr(threadMask);
+        if (subgroupElect()) {
+            atomicOr(s_sliceMask, sgMask);
+        }
+    }
+
+    barrier();
+
+    // 3. Store tile depth bounds & active slice bitmask for ClusterSetup
+    if (threadIdx == 0u) {
+        uint64_t mask = s_sliceMask;
+
+        TileData tileData;
+        if (mask != 0ul) {
+            tileData.minZ = s_minZ;
+            tileData.maxZ = s_maxZ;
+            tileData.sliceCount = s_bitCount;
+            tileData.clusterBaseOffset = 0u;
+            tileData.sliceMask = mask;
+        } else {
+            tileData.minZ = s_near;
+            tileData.maxZ = s_far;
+            tileData.sliceCount = 0u;
+            tileData.clusterBaseOffset = 0u;
+            tileData.sliceMask = 0ul;
+        }
+        GET_TILE_DATA(ctx.forwardPlusTileGridListBufferAddr, flattenTileIdx) = tileData;
+    }
+}

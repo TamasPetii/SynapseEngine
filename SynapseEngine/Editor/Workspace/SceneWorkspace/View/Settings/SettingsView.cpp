@@ -20,6 +20,7 @@
 #include "Editor/Widgets/CardWidget.h"
 #include "Editor/Widgets/PropertyGrid.h"
 #include "Editor/Widgets/Vector3Widget.h"
+#include <algorithm>
 #include <imgui.h>
 #include <string>
 #include <glm/glm.hpp>
@@ -106,6 +107,7 @@ namespace Syn {
                             changed = true;
                         }
                         const char* techniqueNames[] = {
+                            "DHBAC (Synapse)",
                             "DHAC (Synapse)",
                             "DBAC (Synapse)",
                             "DBBC (Wicked)",
@@ -152,6 +154,12 @@ namespace Syn {
                                 ImGui::TextUnformatted(desc);
                                 ImGui::EndGroup();
                                 };
+
+                            drawTechItem(
+                                "DHBAC [Dual-HiZ Bitmask Adaptive Clustered - Synapse Engine]:",
+                                "Opaque Dual-HiZ O(1) tile min/max + configurable-mip Hi-Z occupancy bitmask emitting compact clusters only for occupied slices."
+                            );
+                            ImGui::Spacing();
 
                             drawTechItem(
                                 "DHAC [Dual-HiZ Adaptive Clustered - Synapse Engine]:",
@@ -297,6 +305,40 @@ namespace Syn {
                         if (ImGui::Combo("##FwPlusMaxSlices", &currentMaxSlicesIndex, maxSliceNames, IM_ARRAYSIZE(maxSliceNames))) {
                             settings.lighting.maxSlicesPerTile = maxSliceValues[currentMaxSlicesIndex];
                             changed = true;
+                        }
+
+                        if (settings.lighting.forwardPlusTechnique == ForwardPlusTechnique::DHBAC) {
+                            const char* hizSampleMipNames[] = {
+                                "Mip 0 (1x1)",
+                                "Mip 1 (2x2)",
+                                "Mip 2 (4x4)",
+                                "Mip 3 (8x8)",
+                                "Mip 4 (16x16)",
+                                "Mip 5 (32x32)",
+                                "Mip 6 (64x64)",
+                                "Mip 7 (128x128)",
+                                "Mip 8 (256x256)",
+                                "Mip 9 (512x512)"
+                            };
+
+                            int maxAllowedMip = 0;
+                            uint32_t ts = settings.lighting.tileSize;
+                            while (ts > 1u && maxAllowedMip < IM_ARRAYSIZE(hizSampleMipNames) - 1) {
+                                ts >>= 1u;
+                                ++maxAllowedMip;
+                            }
+
+                            int currentSampleMip = std::clamp(static_cast<int>(settings.lighting.dhbacHizSampleMip), 0, maxAllowedMip);
+                            if (currentSampleMip != static_cast<int>(settings.lighting.dhbacHizSampleMip)) {
+                                settings.lighting.dhbacHizSampleMip = static_cast<uint32_t>(currentSampleMip);
+                                changed = true;
+                            }
+
+                            Syn::UI::BeginProperty("DHBAC Hi-Z Sample Mip");
+                            if (ImGui::Combo("##FwPlusDhbacHizSampleMip", &currentSampleMip, hizSampleMipNames, maxAllowedMip + 1)) {
+                                settings.lighting.dhbacHizSampleMip = static_cast<uint32_t>(currentSampleMip);
+                                changed = true;
+                            }
                         }
 
                         changed |= Syn::UI::PropertyCheckbox("Opaque Light Culling", settings.lighting.enableForwardPlusOpaqueClustering);

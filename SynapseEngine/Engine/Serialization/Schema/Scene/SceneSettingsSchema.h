@@ -91,10 +91,12 @@ namespace Syn
             ar.Property("renderResolution", settings.renderResolution);
             ar.Property("viewportDisplayMode", settings.viewportDisplayMode);
             ar.Property("pipelineType", settings.pipelineType);
+            ar.Property("forwardPlusTechnique", settings.forwardPlusTechnique);
             ar.Property("msaaSamples", settings.msaaSamples);
             ar.Property("clusterSlicingMode", settings.clusterSlicingMode);
             ar.Property("tileSize", settings.tileSize);
             ar.Property("maxSlicesPerTile", settings.maxSlicesPerTile);
+            ar.Property("dhbacHizSampleMip", settings.dhbacHizSampleMip);
             ar.Property("ambientStrength", settings.ambientStrength);
             ar.Property("emissiveStrength", settings.emissiveStrength);
 

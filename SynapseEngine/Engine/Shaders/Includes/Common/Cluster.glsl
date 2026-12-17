@@ -25,6 +25,7 @@ struct TileData {
     float maxZ;
     uint sliceCount;
     uint clusterBaseOffset;
+    uint64_t sliceMask;
 };
 
 struct ClusterData {

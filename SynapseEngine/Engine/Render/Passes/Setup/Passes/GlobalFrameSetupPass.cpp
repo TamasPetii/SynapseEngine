@@ -331,6 +331,7 @@ namespace Syn {
         ctx.tileCountY = ComputeGroupSize::CalculateDispatchCount(rtGroup->GetHeight(), ctx.tileSize);
         ctx.maxSlicesPerTile = std::clamp(settings->lighting.maxSlicesPerTile, 1u, 64u);
         ctx.hizMipLevel = std::log2(static_cast<float>(ctx.tileSize));
+        ctx.dhbacHizSampleMip = std::min(settings->lighting.dhbacHizSampleMip, static_cast<uint32_t>(ctx.hizMipLevel));
 
         float tanHalfFov = std::tan(glm::radians(cameraPool->Get(ctx.mainCameraEntity).fov) * 0.5f);
         ctx.sliceScaleFactor = 1.0f / std::log2(1.0f + (2.0f * tanHalfFov / static_cast<float>(ctx.tileCountY)));

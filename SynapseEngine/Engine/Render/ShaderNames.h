@@ -125,6 +125,8 @@ namespace Syn
         static constexpr const char* ClusterSpotLightLinkedListBuildNative = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/LinkedList/ClusterSpotLightLinkedListBuildNative.comp";
         static constexpr const char* ClusterSpotLightLinkedListCompact = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/Common/LinkedList/ClusterSpotLightLinkedListCompact.comp";
         
+        static constexpr const char* TileSetupDHBAC = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/DHBAC/TileSetup.comp";
+        static constexpr const char* ClusterSetupDHBAC = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/DHBAC/ClusterSetup.comp";
         static constexpr const char* ClusterSetupDHAC = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/DHAC/ClusterSetup.comp";
 
         static constexpr const char* ClusterSetupVFC = "Engine/Shaders/Passes/Shading/ForwardPlus/Techniques/VFC/ClusterSetup.comp";

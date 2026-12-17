@@ -79,6 +79,7 @@ void main() {
         GET_TILE_DATA(ctx.forwardPlusTileGridListBufferAddr, flattenTileIdx).maxZ = s_maxZ;
         GET_TILE_DATA(ctx.forwardPlusTileGridListBufferAddr, flattenTileIdx).sliceCount = s_sliceCount;
         GET_TILE_DATA(ctx.forwardPlusTileGridListBufferAddr, flattenTileIdx).clusterBaseOffset = s_baseOffset;
+        GET_TILE_DATA(ctx.forwardPlusTileGridListBufferAddr, flattenTileIdx).sliceMask = 0ul;
 
         // Adaptively slice transparent cluster range [near, maxOpaqueZ] (or [near, far] for sky tiles)
         s_transSliceCount = CalculateClusterSliceCount(near, s_transMaxZ, ctx.sliceScaleFactor, ctx.maxSlicesPerTile);
@@ -89,6 +90,7 @@ void main() {
         transTile.maxZ = s_transMaxZ;
         transTile.sliceCount = s_transSliceCount;
         transTile.clusterBaseOffset = s_transBaseOffset;
+        transTile.sliceMask = 0ul;
         GET_TILE_DATA(ctx.forwardPlusTransparentTileGridListBufferAddr, flattenTileIdx) = transTile;
     }
 

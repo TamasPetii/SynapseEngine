@@ -58,6 +58,7 @@ namespace Syn
 
     enum SYN_API ForwardPlusTechnique
     {
+        DHBAC,
         DHAC,
         DBAC,
         DBBC,
@@ -113,6 +114,7 @@ namespace Syn
 
         uint32_t tileSize;
         uint32_t maxSlicesPerTile;
+        uint32_t dhbacHizSampleMip;
         uint32_t msaaSamples;
 
         float ambientStrength;

@@ -236,6 +236,7 @@ struct FrameGlobalContext {
     uint tileCountX;
     uint tileCountY;
     uint maxSlicesPerTile;
+    uint dhbacHizSampleMip;
     float hizMipLevel;
     float sliceScaleFactor;
     uint forwardPlusMaxPointLightIndices;
