@@ -32,6 +32,7 @@
 
 #include "Manager/GuiTextureManager.h"
 #include "Manager/EditorIcons.h"
+#include "Editor/Style/EditorTheme.h"
 #include "Engine/Utils/PathUtils.h"
 #include "Editor/Workspace/IGuiWindow.h"
 
@@ -120,17 +121,21 @@ void Synapse::OnInit() {
     );
 
     ImGuiIO& io = ImGui::GetIO();
-    ImFontConfig defaultConfig;
-    defaultConfig.SizePixels = 13.0f;
-    io.Fonts->AddFontDefault(&defaultConfig);
-
-    _iconManager->InitializeFontAwesome(io, Syn::PathUtils::GetAbsolutePathString(FONT_PATH), 16.0f);
+    Syn::UI::LoadEditorFonts(
+        io,
+        Syn::PathUtils::GetAbsolutePathString(FONT_DIR),
+        Syn::PathUtils::GetAbsolutePathString(FONT_PATH)
+    );
+    _iconManager->SetMainIconFont(Syn::UI::GetTheme().fonts.regular);
     _iconManager->LoadEngineIcons(Syn::PathUtils::GetAbsolutePathString(ICON_PATH));
+
+    _guiManager->SetWindow(&GetWindow());
+    _guiManager->SetLogoTexture(_iconManager->GetIconDescriptor(Syn::EditorIconType::Logo));
 
     std::string absoluteAssetsPath = std::filesystem::absolute(ASSET_PATH).generic_string();
 
     using MainMenuWin = Syn::EditorWindow<Syn::MainMenuView, Syn::MainMenuViewModel>;
-    _guiManager->AddGlobalWindow<MainMenuWin>(
+    _guiManager->SetMainMenuWindow<MainMenuWin>(
         Syn::MainMenuView{},
         Syn::MainMenuViewModel{ _editorContext->GetApi<Syn::ISceneApi>(), _guiManager->GetFileDialog() }
     );

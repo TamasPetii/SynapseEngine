@@ -17,6 +17,7 @@
 #pragma once
 #include <IconsFontAwesome5.h>
 
+constexpr const char* FONT_DIR  = "Assets/Editor/Fonts";
 constexpr const char* FONT_PATH = "Assets/Editor/Fonts/Font Awesome 5 Free-Solid-900.otf";
 constexpr const char* ICON_PATH = "Assets/Editor/Icons";
 constexpr const char* ASSET_PATH = "Assets";
@@ -41,6 +42,8 @@ constexpr const char* ASSET_PATH = "Assets";
 #define SYN_ICON_PLUS           ICON_FA_PLUS
 #define SYN_ICON_EYE            ICON_FA_EYE
 #define SYN_ICON_EYE_SLASH      ICON_FA_EYE_SLASH
+#define SYN_ICON_LOCK           ICON_FA_LOCK
+#define SYN_ICON_LOCK_OPEN      ICON_FA_LOCK_OPEN
 #define SYN_ICON_CUBE           ICON_FA_CUBE
 #define SYN_ICON_CUBES          ICON_FA_CUBES
 #define SYN_ICON_VIDEO          ICON_FA_VIDEO

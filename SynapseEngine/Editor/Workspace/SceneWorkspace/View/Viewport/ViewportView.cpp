@@ -17,6 +17,10 @@
 #include "ViewportView.h"
 #include "Engine/Vk/Image/ImageUtils.h"
 #include "Editor/Manager/EditorIcons.h"
+#include "Editor/Style/EditorTheme.h"
+#include "Editor/Widgets/SurfaceWidgets.h"
+#include "Editor/Widgets/Controls.h"
+#include "Editor/Widgets/ToggleWidget.h"
 #include <ImGuizmo.h>
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -132,150 +136,132 @@ namespace Syn {
     }
 
     void ViewportView::RenderSimulationToolbar(ViewportViewModel& vm, const ViewportState& state, ImVec2 startPos, ImVec2 size) {
-        float toolbarWidth = 110.0f;
-        float toolbarHeight = 40.0f;
+        const auto& p = Syn::UI::GetTheme().palette;
+        float toolbarWidth = 114.0f;
+        float toolbarHeight = 42.0f;
+        ImVec2 barPos(startPos.x + (size.x - toolbarWidth) * 0.5f, startPos.y + 10.0f);
 
-        ImGui::SetCursorScreenPos(ImVec2(startPos.x + (size.x - toolbarWidth) * 0.5f, startPos.y + 8.0f));
+        if (Syn::UI::BeginFloatingToolbar("##SimulationToolbar", barPos, ImVec2(toolbarWidth, toolbarHeight), ImVec2(6.0f, 6.0f))) {
+            const bool isPlaying = (state.simState == SimulationState::Playing);
+            const bool isPaused  = (state.simState == SimulationState::Paused);
 
-        ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.1f, 0.1f, 0.1f, 0.85f));
-        ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 6.0f);
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f, 6.0f));
-
-        if (ImGui::BeginChild("##SimulationToolbar", ImVec2(toolbarWidth, toolbarHeight), ImGuiChildFlags_AlwaysUseWindowPadding, ImGuiWindowFlags_NoScrollbar)) {
-
-            ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0, 0, 0, 0));
-            ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(4.0f, 6.0f));
-
-            if (state.simState == SimulationState::Playing)
-                ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.3f, 0.9f, 0.3f, 1.0f));
-
-            if (ImGui::Button(SYN_ICON_PLAY, ImVec2(26, 28))) 
+            if (Syn::UI::IconButton("##PlayBtn", SYN_ICON_PLAY, "Play", false, ImVec2(30, 30), isPlaying ? &p.success : nullptr))
                 vm.Dispatch(PlaySimulationIntent{});
 
-            if (state.simState == SimulationState::Playing) 
-                ImGui::PopStyleColor();
+            ImGui::SameLine(0.0f, 6.0f);
 
-            if (ImGui::IsItemHovered()) ImGui::SetTooltip("Play");
-
-            ImGui::SameLine();
-
-            if (state.simState == SimulationState::Paused)
-                ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.9f, 0.8f, 0.2f, 1.0f));
-
-            if (ImGui::Button(SYN_ICON_PAUSE, ImVec2(26, 28))) 
+            if (Syn::UI::IconButton("##PauseBtn", SYN_ICON_PAUSE, "Pause", false, ImVec2(30, 30), isPaused ? &p.warning : nullptr))
                 vm.Dispatch(PauseSimulationIntent{});
 
-            if (state.simState == SimulationState::Paused) 
-                ImGui::PopStyleColor();
+            ImGui::SameLine(0.0f, 6.0f);
 
-            if (ImGui::IsItemHovered()) ImGui::SetTooltip("Pause");
-
-            ImGui::SameLine();
-
-            if (ImGui::Button(SYN_ICON_STOP, ImVec2(26, 28))) 
+            if (Syn::UI::IconButton("##StopBtn", SYN_ICON_STOP, "Stop", false, ImVec2(30, 30)))
                 vm.Dispatch(StopSimulationIntent{});
-            if (ImGui::IsItemHovered()) ImGui::SetTooltip("Stop");
-
-            ImGui::PopStyleVar();
-            ImGui::PopStyleColor();
         }
-        ImGui::EndChild();
-
-        ImGui::PopStyleVar(2);
-        ImGui::PopStyleColor();
+        Syn::UI::EndFloatingToolbar();
     }
 
     void ViewportView::RenderFloatingToolbar(ViewportViewModel& vm, const ViewportState& state, ImVec2 startPos, ImVec2 size) {
-        float toolbarWidth = 40.0f;
-        float toolbarHeight = 110.0f;
+        float toolbarWidth = 44.0f;
+        float toolbarHeight = 114.0f;
+        ImVec2 barPos(startPos.x + size.x - toolbarWidth - 10.0f, startPos.y + 10.0f);
 
-        ImGui::SetCursorScreenPos(ImVec2(startPos.x + size.x - toolbarWidth - 8.0f, startPos.y + 8.0f));
+        if (Syn::UI::BeginFloatingToolbar("##FloatingToolbar", barPos, ImVec2(toolbarWidth, toolbarHeight), ImVec2(6.0f, 6.0f))) {
+            if (Syn::UI::IconButton("##GizmoBtn", SYN_ICON_ARROWS_ALT, "Gizmo Settings", false, ImVec2(32, 30)))
+                ImGui::OpenPopup("GizmoPopup");
 
-        ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.1f, 0.1f, 0.1f, 0.85f));
-        ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 6.0f);
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(4.0f, 6.0f));
+            if (Syn::UI::IconButton("##ImageBtn", SYN_ICON_LAYER_GROUP, "Render Targets & View Modes", false, ImVec2(32, 30)))
+                ImGui::OpenPopup("ImagePopup");
 
-        if (ImGui::BeginChild("##FloatingToolbar", ImVec2(toolbarWidth, toolbarHeight), ImGuiChildFlags_AlwaysUseWindowPadding, ImGuiWindowFlags_NoScrollbar)) {
-
-            ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0, 0, 0, 0));
-            ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(4.0f, 6.0f));
-
-            if (ImGui::Button(SYN_ICON_ARROWS_ALT, ImVec2(32, 28))) ImGui::OpenPopup("GizmoPopup");
-            if (ImGui::IsItemHovered()) ImGui::SetTooltip("Gizmo Settings");
-
-            if (ImGui::Button(SYN_ICON_LAYER_GROUP, ImVec2(32, 28))) ImGui::OpenPopup("ImagePopup");
-            if (ImGui::IsItemHovered()) ImGui::SetTooltip("Render Targets & View Modes");
-
-            if (ImGui::Button(SYN_ICON_BUG, ImVec2(32, 28))) ImGui::OpenPopup("DebugPopup");
-            if (ImGui::IsItemHovered()) ImGui::SetTooltip("Debug Visibility");
-
-            ImGui::PopStyleVar();
-            ImGui::PopStyleColor();
+            if (Syn::UI::IconButton("##DebugBtn", SYN_ICON_BUG, "Debug Visibility", false, ImVec2(32, 30)))
+                ImGui::OpenPopup("DebugPopup");
 
             DrawGizmoPopup(vm, state);
             DrawImagePopup(vm, state);
             DrawDebugPopup(vm, state);
         }
-        ImGui::EndChild();
-
-        ImGui::PopStyleVar(2);
-        ImGui::PopStyleColor();
+        Syn::UI::EndFloatingToolbar();
     }
 
     void ViewportView::DrawGizmoPopup(ViewportViewModel& vm, const ViewportState& state) {
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f, 8.0f));
+        const auto& p = Syn::UI::GetTheme().palette;
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(12.0f, 10.0f));
+        ImGui::PushStyleVar(ImGuiStyleVar_PopupRounding, 8.0f);
+        ImGui::PushStyleColor(ImGuiCol_PopupBg, p.bgPopup);
+        ImGui::PushStyleColor(ImGuiCol_Border, p.borderControl);
+
         if (ImGui::BeginPopup("GizmoPopup")) {
-            if (ImGui::BeginChild("##GizmoWindow", ImVec2(240, 210), false)) {
+            constexpr float kPopupW = 280.0f;
+            ImGui::BeginGroup();
+            ImGui::PushItemWidth(kPopupW);
 
-                ImGui::SeparatorText("Operation");
-
-                int mode = static_cast<int>(state.gizmoMode);
-                if (ImGui::RadioButton("Local##Gizmo", &mode, ImGuizmo::LOCAL))
+            Syn::UI::DrawSectionHeader("Transform Space");
+            {
+                const float halfW = (kPopupW - 6.0f) * 0.5f;
+                if (Syn::UI::ToggleButton("Local##Gizmo", state.gizmoMode == ImGuizmo::LOCAL, ImVec2(halfW, 28.0f)))
                     vm.Dispatch(ChangeGizmoModeIntent{ ImGuizmo::LOCAL });
-
-                ImGui::SameLine();
-                if (ImGui::RadioButton("World##Gizmo", &mode, ImGuizmo::WORLD))
+                ImGui::SameLine(0.0f, 6.0f);
+                if (Syn::UI::ToggleButton("World##Gizmo", state.gizmoMode == ImGuizmo::WORLD, ImVec2(halfW, 28.0f)))
                     vm.Dispatch(ChangeGizmoModeIntent{ ImGuizmo::WORLD });
-
-                int op = static_cast<int>(state.gizmoOperation);
-                if (ImGui::RadioButton("Translate##Gizmo", &op, ImGuizmo::TRANSLATE))
-                    vm.Dispatch(ChangeGizmoOperationIntent{ ImGuizmo::TRANSLATE });
-                ImGui::SameLine();
-                if (ImGui::RadioButton("Rotate##Gizmo", &op, ImGuizmo::ROTATE))
-                    vm.Dispatch(ChangeGizmoOperationIntent{ ImGuizmo::ROTATE });
-                ImGui::SameLine();
-                if (ImGui::RadioButton("Scale##Gizmo", &op, ImGuizmo::SCALE))
-                    vm.Dispatch(ChangeGizmoOperationIntent{ ImGuizmo::SCALE });
-
-                ImGui::SeparatorText("Snapping");
-
-                bool snap = state.useSnap;
-                if (ImGui::Checkbox("Enable##Snap", &snap))
-                    vm.Dispatch(ToggleSnapIntent{ snap });
-
-                glm::vec3 snapTrans = state.snapTranslate;
-                if (ImGui::DragFloat3("Translate##Snap", glm::value_ptr(snapTrans), 0.1f))
-                    vm.Dispatch(ChangeSnapTranslateIntent{ snapTrans });
-
-                float snapRot = state.snapAngle;
-                if (ImGui::DragFloat("Rotate##Snap", &snapRot, 1.0f))
-                    vm.Dispatch(ChangeSnapRotateIntent{ snapRot });
-
-                float snapScl = state.snapScale;
-                if (ImGui::DragFloat("Scale##Snap", &snapScl, 0.1f))
-                    vm.Dispatch(ChangeSnapScaleIntent{ snapScl });
-
             }
-            ImGui::EndChild();
+
+            ImGui::Spacing();
+            Syn::UI::DrawSectionHeader("Operation");
+            {
+                const float thirdW = (kPopupW - 12.0f) / 3.0f;
+                if (Syn::UI::ToggleButton("Translate##Gizmo", state.gizmoOperation == ImGuizmo::TRANSLATE, ImVec2(thirdW, 28.0f)))
+                    vm.Dispatch(ChangeGizmoOperationIntent{ ImGuizmo::TRANSLATE });
+                ImGui::SameLine(0.0f, 6.0f);
+                if (Syn::UI::ToggleButton("Rotate##Gizmo", state.gizmoOperation == ImGuizmo::ROTATE, ImVec2(thirdW, 28.0f)))
+                    vm.Dispatch(ChangeGizmoOperationIntent{ ImGuizmo::ROTATE });
+                ImGui::SameLine(0.0f, 6.0f);
+                if (Syn::UI::ToggleButton("Scale##Gizmo", state.gizmoOperation == ImGuizmo::SCALE, ImVec2(thirdW, 28.0f)))
+                    vm.Dispatch(ChangeGizmoOperationIntent{ ImGuizmo::SCALE });
+            }
+
+            ImGui::Spacing();
+            Syn::UI::DrawSectionHeader("Snapping");
+
+            bool snap = state.useSnap;
+            if (Syn::UI::Checkbox("Enable Snapping##Snap", &snap))
+                vm.Dispatch(ToggleSnapIntent{ snap });
+
+            ImGui::BeginDisabled(!state.useSnap);
+            ImGui::PushItemWidth(kPopupW - 76.0f);
+
+            glm::vec3 snapTrans = state.snapTranslate;
+            if (ImGui::DragFloat3("Translate##Snap", glm::value_ptr(snapTrans), 0.1f))
+                vm.Dispatch(ChangeSnapTranslateIntent{ snapTrans });
+
+            float snapRot = state.snapAngle;
+            if (ImGui::DragFloat("Rotate##Snap", &snapRot, 1.0f))
+                vm.Dispatch(ChangeSnapRotateIntent{ snapRot });
+
+            float snapScl = state.snapScale;
+            if (ImGui::DragFloat("Scale##Snap", &snapScl, 0.1f))
+                vm.Dispatch(ChangeSnapScaleIntent{ snapScl });
+
+            ImGui::PopItemWidth();
+            ImGui::EndDisabled();
+
+            ImGui::PopItemWidth();
+            ImGui::EndGroup();
             ImGui::EndPopup();
         }
-        ImGui::PopStyleVar();
+
+        ImGui::PopStyleColor(2);
+        ImGui::PopStyleVar(2);
     }
 
     void ViewportView::DrawImagePopup(ViewportViewModel& vm, const ViewportState& state) {
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f, 8.0f));
+        const auto& p = Syn::UI::GetTheme().palette;
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(12.0f, 10.0f));
+        ImGui::PushStyleVar(ImGuiStyleVar_PopupRounding, 8.0f);
+        ImGui::PushStyleColor(ImGuiCol_PopupBg, p.bgPopup);
+        ImGui::PushStyleColor(ImGuiCol_Border, p.borderControl);
+
         if (ImGui::BeginPopup("ImagePopup")) {
-            if (ImGui::BeginChild("##ViewportImage", ImVec2(280, 380), false)) {
+            if (ImGui::BeginChild("##ViewportImage", ImVec2(310, 420), false)) {
 
                 auto RadioButton = [&](const char* label, const std::string& group, const std::string& target, const std::string& view) {
                     bool isActive = (state.currentTarget == target && state.currentView == view);
@@ -482,24 +468,30 @@ namespace Syn {
             ImGui::EndChild();
             ImGui::EndPopup();
         }
-        ImGui::PopStyleVar();
+        ImGui::PopStyleColor(2);
+        ImGui::PopStyleVar(2);
     }
 
     void ViewportView::DrawDebugPopup(ViewportViewModel& vm, const ViewportState& state) {
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f, 8.0f));
-        if (ImGui::BeginPopup("DebugPopup")) {
-            if (ImGui::BeginChild("##VisualizationWindow", ImVec2(220, 280), false)) {
+        const auto& p = Syn::UI::GetTheme().palette;
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(12.0f, 10.0f));
+        ImGui::PushStyleVar(ImGuiStyleVar_PopupRounding, 8.0f);
+        ImGui::PushStyleColor(ImGuiCol_PopupBg, p.bgPopup);
+        ImGui::PushStyleColor(ImGuiCol_Border, p.borderControl);
 
-                ImGui::SeparatorText("Debug Visibility");
+        if (ImGui::BeginPopup("DebugPopup")) {
+            if (ImGui::BeginChild("##VisualizationWindow", ImVec2(250, 320), false)) {
+
+                Syn::UI::DrawSectionHeader("Debug Visibility");
 
                 bool enabled = state.enableDebugVisibility;
-                if (ImGui::Checkbox("Enable", &enabled)) {
+                if (Syn::UI::Checkbox("Enable##DebugVis", &enabled)) {
                     vm.Dispatch(ToggleDebugVisibilityIntent{ enabled });
                 }
 
                 ImGui::BeginDisabled(!state.enableDebugVisibility);
 
-                ImGui::SeparatorText("Mode");
+                Syn::UI::DrawSectionHeader("Mode");
 
                 int mode = static_cast<int>(state.debugVisibilityMode);
                 auto RadioButton = [&](const char* label, int targetMode) {
@@ -525,7 +517,8 @@ namespace Syn {
             ImGui::EndChild();
             ImGui::EndPopup();
         }
-        ImGui::PopStyleVar();
+        ImGui::PopStyleColor(2);
+        ImGui::PopStyleVar(2);
     }
 
     void ViewportView::DrawGizmo(ViewportViewModel& vm, const ViewportState& state, ImVec2 startPos, ImVec2 size) {

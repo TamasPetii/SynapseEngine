@@ -19,6 +19,7 @@
 
 namespace Syn {
     enum class EditorIconType {
+        Logo,
         Folder,
         File,
         Image,

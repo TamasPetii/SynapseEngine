@@ -15,7 +15,8 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #include "MaterialGraphView.h"
-#include "Editor/Manager/EditorIcons.h" 
+#include "Editor/Manager/EditorIcons.h"
+#include "Editor/Style/EditorTheme.h" 
 #include <imgui.h>
 #include <imgui_node_editor.h>
 
@@ -121,7 +122,7 @@ namespace Syn {
     void MaterialGraphView::DrawMaterialNode(const GraphNodeData& node) {
         ed::BeginNode(ed::NodeId(node.id));
 
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.8f, 0.2f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Text, Syn::UI::GetTheme().palette.warning);
         ImGui::TextUnformatted((SYN_ICON_BRUSH " " + node.name).c_str());
         ImGui::PopStyleColor();
         ImGui::Spacing();
@@ -151,7 +152,7 @@ namespace Syn {
     void MaterialGraphView::DrawTextureNode(const GraphNodeData& node) {
         ed::BeginNode(ed::NodeId(node.id));
 
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.4f, 0.8f, 1.0f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_Text, Syn::UI::GetTheme().palette.accentText);
         ImGui::TextUnformatted((SYN_ICON_IMAGE " " + node.name).c_str());
         ImGui::PopStyleColor();
         ImGui::Spacing();

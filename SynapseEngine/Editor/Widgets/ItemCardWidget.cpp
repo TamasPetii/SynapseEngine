@@ -15,6 +15,8 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #include "ItemCardWidget.h"
+#include "Editor/Style/EditorTheme.h"
+#include "Editor/Style/DrawPrimitives.h"
 #include <cstring>
 #include <algorithm>
 
@@ -24,17 +26,8 @@ namespace Syn::UI {
         constexpr float kPadding = 6.0f;
         constexpr float kRounding = 6.0f;
         constexpr float kImageRounding = 4.0f;
-        constexpr float kTextGap = 4.0f;
+        constexpr float kTextGap = 5.0f;
         constexpr int   kMaxTitleLines = 2;
-
-        constexpr ImU32 kColBg = IM_COL32(36, 36, 40, 255);
-        constexpr ImU32 kColBgHovered = IM_COL32(50, 50, 56, 255);
-        constexpr ImU32 kColBgActive = IM_COL32(58, 62, 70, 255);
-        constexpr ImU32 kColBgSelected = IM_COL32(38, 56, 80, 255);
-        constexpr ImU32 kColAccent = IM_COL32(66, 150, 250, 255);
-        constexpr ImU32 kColBorder = IM_COL32(255, 255, 255, 18);
-        constexpr ImU32 kColText = IM_COL32(230, 230, 230, 255);
-        constexpr ImU32 kColPlaceholder = IM_COL32(20, 20, 22, 255);
 
         const char* Utf8Next(const char* s, const char* end) {
             if (s >= end) return end;
@@ -78,6 +71,8 @@ namespace Syn::UI {
     }
 
     bool ItemCard(const ItemCardDesc& desc, float thumbnailSize) {
+        const auto& p = GetTheme().palette;
+
         const char* idStr = desc.id ? desc.id : desc.title;
         ImGui::PushID(idStr);
 
@@ -99,32 +94,30 @@ namespace Syn::UI {
 
         ImDrawList* dl = ImGui::GetWindowDrawList();
 
-        {
-            const float yOffset = 2.0f;
-            const int   layers = 3;
-            const int   alpha = hovered ? 20 : 13;
-            for (int i = 0; i < layers; ++i) {
-                const float expand = 1.5f * static_cast<float>(i + 1);
-                dl->AddRectFilled(
-                    ImVec2(min.x - expand, min.y - expand + yOffset),
-                    ImVec2(max.x + expand, max.y + expand + yOffset),
-                    IM_COL32(0, 0, 0, alpha), kRounding + expand);
-            }
-        }
+        // Soft ambient drop shadow
+        DrawSoftShadow(dl, min, max, kRounding, hovered ? 4.5f : 3.0f, 2.0f, hovered ? 1.15f : 0.85f);
 
-        // Background
-        ImU32 bgCol = kColBg;
-        if (desc.selected)  bgCol = kColBgSelected;
-        if (hovered)        bgCol = desc.selected ? kColBgSelected : kColBgHovered;
-        if (active)         bgCol = kColBgActive;
-        dl->AddRectFilled(min, max, bgCol, kRounding);
-
-        // Border
+        // Beveled surface background
+        ImVec4 topCol = p.bgHeaderTop;
+        ImVec4 botCol = p.bgSurface;
         if (desc.selected) {
-            dl->AddRect(min, max, kColAccent, kRounding, 0, 2.0f);
+            topCol = ImVec4(0.180f, 0.245f, 0.340f, 1.0f);
+            botCol = ImVec4(0.145f, 0.196f, 0.275f, 1.0f);
+        } else if (active) {
+            topCol = p.bgControlActive;
+            botCol = p.bgSurface;
+        } else if (hovered) {
+            topCol = p.bgHeaderHoverTop;
+            botCol = p.bgSurfaceHover;
         }
-        else {
-            dl->AddRect(min, max, kColBorder, kRounding, 0, 1.0f);
+
+        const ImU32 borderCol = desc.selected
+            ? ToU32(p.accentBorder)
+            : (hovered ? ToU32(p.borderControl) : ToU32(p.borderDark));
+
+        DrawBeveledPanel(dl, min, max, ToU32(topCol), ToU32(botCol), borderCol, kRounding, ImDrawFlags_RoundCornersAll, !active);
+        if (desc.selected) {
+            dl->AddRect(min, max, ToU32(p.accent), kRounding, 0, 1.5f);
         }
 
         // Thumbnail
@@ -137,9 +130,10 @@ namespace Syn::UI {
                 kImageRounding);
         }
         else {
-            dl->AddRectFilled(imgMin, imgMax, kColPlaceholder, kImageRounding);
+            DrawInsetWell(dl, imgMin, imgMax, ToU32(p.bgInset), ToU32(p.borderDark), kImageRounding);
         }
 
+        const ImU32 colText = ToU32(desc.selected || hovered ? p.textPrimary : p.textSecondary);
         const char* text = desc.title;
         const char* textEnd = text + std::strlen(text);
         const float maxTextWidth = thumbnailSize;
@@ -159,7 +153,7 @@ namespace Syn::UI {
                 const float w = ImGui::CalcTextSize(lineStart, lineEnd).x;
                 const float x = min.x + kPadding
                     + std::max(0.0f, (maxTextWidth - w) * 0.5f);
-                dl->AddText(ImVec2(x, textY), kColText, lineStart, lineEnd);
+                dl->AddText(ImVec2(x, textY), colText, lineStart, lineEnd);
                 lineStart = nextStart;
             }
             else {
@@ -183,10 +177,10 @@ namespace Syn::UI {
 
                 const float x = min.x + kPadding
                     + std::max(0.0f, (maxTextWidth - w) * 0.5f);
-                dl->AddText(ImVec2(x, textY), kColText, lineStart, lineEnd);
+                dl->AddText(ImVec2(x, textY), colText, lineStart, lineEnd);
                 if (truncated) {
                     const float usedW = ImGui::CalcTextSize(lineStart, lineEnd).x;
-                    dl->AddText(ImVec2(x + usedW, textY), kColText, "...");
+                    dl->AddText(ImVec2(x + usedW, textY), colText, "...");
                 }
                 lineStart = textEnd;
             }

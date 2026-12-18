@@ -16,6 +16,7 @@
 
 #include "TextureGraphView.h"
 #include "Editor/Manager/EditorIcons.h"
+#include "Editor/Style/EditorTheme.h"
 #include <imgui.h>
 #include <imgui_node_editor.h>
 #include <algorithm>
@@ -68,7 +69,7 @@ namespace Syn {
             if (state.previewNode.isVisible) {
                 ed::BeginNode(ed::NodeId(1));
 
-                ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.4f, 0.8f, 1.0f, 1.0f));
+                ImGui::PushStyleColor(ImGuiCol_Text, Syn::UI::GetTheme().palette.accentText);
                 ImGui::Text(SYN_ICON_IMAGE " %s", state.previewNode.name.empty() ? "Selected Texture" : state.previewNode.name.c_str());
                 ImGui::PopStyleColor();
                 ImGui::Dummy(ImVec2(0, 4.0f));

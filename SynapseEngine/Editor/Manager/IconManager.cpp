@@ -40,9 +40,7 @@ namespace Syn {
         Vk::Sampler* sampler = _imageManager->GetSampler(SamplerNames::LinearClampEdge);
         if (!sampler) return;
 
-        auto loadAndRegister = [&](EditorIconType type, const std::string& fileName) {
-            std::string fullPath = PathUtils::GetAbsolutePathString(iconDirectory + "/" + fileName);
-
+        auto loadPathAndRegister = [&](EditorIconType type, const std::string& fullPath) {
             uint32_t imageId = _imageManager->LoadImageSync(fullPath);
             auto texture = _imageManager->GetResource(imageId);
 
@@ -55,6 +53,11 @@ namespace Syn {
             }
             };
 
+        auto loadAndRegister = [&](EditorIconType type, const std::string& fileName) {
+            loadPathAndRegister(type, PathUtils::GetAbsolutePathString(iconDirectory + "/" + fileName));
+            };
+
+        loadPathAndRegister(EditorIconType::Logo, PathUtils::GetAbsolutePathString(std::string(ASSET_PATH) + "/logo.svg"));
         loadAndRegister(EditorIconType::Folder, "folder.png");
         loadAndRegister(EditorIconType::File, "txt.png");
         loadAndRegister(EditorIconType::Image, "png.png");

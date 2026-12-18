@@ -20,6 +20,7 @@
 #include "Editor/Widgets/CardWidget.h"
 #include "Editor/Widgets/PropertyGrid.h"
 #include "Editor/Widgets/Vector3Widget.h"
+#include "Editor/Style/EditorTheme.h"
 #include <algorithm>
 #include <imgui.h>
 #include <string>
@@ -43,10 +44,12 @@ namespace Syn {
                 };
 
             auto drawSectionHeader = [](const char* title) {
+                const auto& theme = Syn::UI::GetTheme();
                 ImGui::TableNextRow();
                 ImGui::TableSetColumnIndex(0);
                 ImGui::Spacing();
-                ImGui::TextDisabled("%s", title);
+                Syn::UI::ScopedFont semiBold(theme.fonts.semiBold);
+                ImGui::TextColored(theme.palette.textPrimary, "%s", title);
                 };
 
             constexpr const char* CardGlobalPipelineTitle = "Global Pipeline";
@@ -137,8 +140,9 @@ namespace Syn {
                         }
 
                         auto drawHelpContent = []() {
-                            const ImVec4 synBlue = ImVec4(0.18f, 0.69f, 0.92f, 1.0f); // A Global Pipeline kékje
-                            const ImVec4 synRed = ImVec4(1.0f, 0.35f, 0.35f, 1.0f);
+                            const auto& p = Syn::UI::GetTheme().palette;
+                            const ImVec4 synBlue = p.accentText;
+                            const ImVec4 synRed = p.error;
 
                             ImGui::PushTextWrapPos(ImGui::GetFontSize() * 42.0f);
                             ImGui::TextColored(synRed, "Forward+ Light Culling Techniques:");

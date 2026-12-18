@@ -16,6 +16,7 @@
 
 #include "ModelPropertiesView.h"
 #include "Editor/Manager/EditorIcons.h"
+#include "Editor/Style/EditorTheme.h"
 #include "Editor/Widgets/CardWidget.h"
 #include "Editor/Widgets/PropertyGrid.h"
 #include <imgui.h>
@@ -42,8 +43,8 @@ namespace Syn {
                 };
 
             if (Syn::UI::BeginCard("ModelGlobalPropsCard", SYN_ICON_CUBE, getCardState("ModelGlobalPropsCard"))) {
-                ImGui::Text("Model: "); ImGui::SameLine();
-                ImGui::TextColored(ImVec4(0.4f, 0.8f, 1.0f, 1.0f), "%s", state.modelName.c_str());
+                ImGui::TextColored(Syn::UI::GetTheme().palette.textSecondary, "Model: "); ImGui::SameLine();
+                ImGui::TextColored(Syn::UI::GetTheme().palette.accentText, "%s", state.modelName.c_str());
 
                 if (Syn::UI::BeginPropertyGrid("GlobalGrid")) {
                     DrawPropertyRow("Vertices", std::to_string(state.globalVertexCount));
@@ -57,8 +58,8 @@ namespace Syn {
             if (state.isNodeSelected) {
                 ImGui::Spacing();
                 if (Syn::UI::BeginCard("NodePropsCard", SYN_ICON_PROJECT_DIAGRAM, getCardState("NodePropsCard"))) {
-                    ImGui::Text("Node: "); ImGui::SameLine();
-                    ImGui::TextColored(ImVec4(0.4f, 1.0f, 0.6f, 1.0f), "%s", state.nodeName.c_str());
+                    ImGui::TextColored(Syn::UI::GetTheme().palette.textSecondary, "Node: "); ImGui::SameLine();
+                    ImGui::TextColored(Syn::UI::GetTheme().palette.success, "%s", state.nodeName.c_str());
 
                     if (Syn::UI::BeginPropertyGrid("NodeGrid")) {
                         DrawPropertyRow("Mesh Index", state.meshIndex == 0xFFFF ? "None" : std::to_string(state.meshIndex));

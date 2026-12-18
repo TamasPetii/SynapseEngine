@@ -20,16 +20,20 @@
 #include <string>
 
 namespace Syn::UI {
-    bool BeginPropertyGrid(const char* id);
+    bool BeginPropertyGrid(const char* id, float labelColumnRatio = 0.38f);
     void EndPropertyGrid();
 
     void PropertySeparator();
+    void PropertySectionHeader(const char* title);
     void BeginProperty(const char* label, int indentLevel = 0);
 
     bool PropertyDragFloat(const char* label, float& value, float v_speed = 1.0f, float v_min = 0.0f, float v_max = 0.0f, const char* format = "%.3f", int indentLevel = 0);
     bool PropertyDragFloat2(const char* label, glm::vec2& values, float v_speed = 1.0f, float v_min = 0.0f, float v_max = 0.0f, const char* format = "%.3f", int indentLevel = 0);
     bool PropertyDragFloat3(const char* label, glm::vec3& values, float v_speed = 1.0f, float v_min = 0.0f, float v_max = 0.0f, const char* format = "%.3f", int indentLevel = 0);
     bool PropertyDragFloat4(const char* label, glm::vec4& values, float v_speed = 1.0f, float v_min = 0.0f, float v_max = 0.0f, const char* format = "%.3f", int indentLevel = 0);
+
+    bool PropertyDragInt(const char* label, int& value, float v_speed = 1.0f, int v_min = 0, int v_max = 0, const char* format = "%d", int indentLevel = 0);
+    bool PropertySliderInt(const char* label, int& value, int v_min, int v_max, const char* format = "%d", int indentLevel = 0);
 
     bool PropertySliderFloat(const char* label, float& value, float v_min, float v_max, const char* format = "%.3f", int indentLevel = 0);
     bool PropertySliderFloat2(const char* label, glm::vec2& values, float v_min, float v_max, const char* format = "%.3f", int indentLevel = 0);
@@ -40,6 +44,7 @@ namespace Syn::UI {
     bool PropertyColor4(const char* label, glm::vec4& color, int indentLevel = 0);
 
     bool PropertyCheckbox(const char* label, bool& value, int indentLevel = 0);
+    bool PropertyToggleSwitch(const char* label, bool& value, int indentLevel = 0);
 
     bool BeginPropertyCombo(const char* label, const char* preview_value, int indentLevel = 0);
     void EndPropertyCombo();

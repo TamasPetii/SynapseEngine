@@ -16,8 +16,11 @@
 
 #include "StatisticsView.h"
 #include "Editor/Manager/EditorIcons.h"
+#include "Editor/Style/EditorTheme.h"
 #include "Editor/Widgets/CardWidget.h"
 #include "Editor/Widgets/ToggleWidget.h"
+#include "Editor/Widgets/SurfaceWidgets.h"
+#include "Editor/Widgets/Controls.h"
 #include <imgui.h>
 #include <imgui_internal.h>
 #include <format>
@@ -90,28 +93,34 @@ namespace Syn
         float meshletDrawPercent = state.cpuStats.totalMaxMeshlets > 0 ? ((static_cast<float>(state.totalMSInvocations) / 32.0f) / state.cpuStats.totalMaxMeshlets) : 0.0f;
         float vertexEfficiency = state.cpuStats.maxPossibleVertices > 0 ? (static_cast<float>(state.totalVSInvocations) / state.cpuStats.maxPossibleVertices) : 0.0f;
 
-        ImGui::PushStyleColor(ImGuiCol_PlotHistogram, ImVec4(0.2f, 0.7f, 0.3f, 1.0f));
-        ImGui::ProgressBar(meshletDrawPercent, ImVec2(-1.0f, 20.0f), std::format("Meshlets: {:.1f}% Submitted (Rest Culled)", meshletDrawPercent * 100.0f).c_str());
+        const auto& p = Syn::UI::GetTheme().palette;
+        Syn::UI::ProgressBar(
+            meshletDrawPercent,
+            ImVec2(-1.0f, 22.0f),
+            &p.success,
+            std::format("Meshlets: {:.1f}% Submitted (Rest Culled)", meshletDrawPercent * 100.0f).c_str()
+        );
 
-        ImGui::PushStyleColor(ImGuiCol_PlotHistogram, ImVec4(0.8f, 0.4f, 0.2f, 1.0f));
-        ImGui::ProgressBar(vertexEfficiency, ImVec2(-1.0f, 20.0f), std::format("Vertices: {:.1f}% Shaded (Rest Culled)", vertexEfficiency * 100.0f).c_str());
-        ImGui::PopStyleColor(2);
+        Syn::UI::ProgressBar(
+            vertexEfficiency,
+            ImVec2(-1.0f, 22.0f),
+            &p.warning,
+            std::format("Vertices: {:.1f}% Shaded (Rest Culled)", vertexEfficiency * 100.0f).c_str()
+        );
 
         ImGui::Spacing();
         ImGui::Spacing();
 
         auto DrawStatRow = [](const char* label, const std::string& value) {
-            ImGui::Text("%s: ", label);
+            const auto& theme = Syn::UI::GetTheme();
+            ImGui::TextColored(theme.palette.textSecondary, "%s: ", label);
             ImGui::SameLine();
-            ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.4f, 1.0f), "%s", value.c_str());
+            Syn::UI::ScopedFont mono(theme.fonts.mono);
+            ImGui::TextColored(theme.palette.warning, "%s", value.c_str());
             };
 
         auto DrawSectionHeader = [](const char* title) {
-            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.6f, 0.8f, 1.0f, 1.0f));
-            ImGui::TextUnformatted(title);
-            ImGui::PopStyleColor();
-            ImGui::Separator();
-            ImGui::Spacing();
+            Syn::UI::DrawSectionHeader(title);
             };
 
         DrawSectionHeader(SYN_ICON_LIGHTBULB " Lights & Shadows");
@@ -157,72 +166,63 @@ namespace Syn
     }
 
     void StatisticsView::RenderPassStatsCard(StatisticsViewModel& vm, const StatisticsState& state, float mainContentBottomY) {
-        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(6, 6));
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextDisabled(SYN_ICON_SEARCH);
-        ImGui::SameLine();
-
         char searchBuffer[256];
         strncpy(searchBuffer, state.searchQuery.c_str(), sizeof(searchBuffer));
         searchBuffer[sizeof(searchBuffer) - 1] = '\0';
 
-        ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
-        if (ImGui::InputTextWithHint("##StatsSearch", "Filter render passes...", searchBuffer, IM_ARRAYSIZE(searchBuffer))) {
+        if (Syn::UI::SearchInput("##StatsSearch", "Filter render passes...", searchBuffer, IM_ARRAYSIZE(searchBuffer))) {
             vm.Dispatch(StatisticsSetSearchQueryIntent{ std::string(searchBuffer) });
         }
-        ImGui::PopStyleVar();
         ImGui::Spacing();
 
-        ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(4, 4));
+        ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(6, 4));
         ImGui::PushStyleVar(ImGuiStyleVar_IndentSpacing, 16.0f);
-        ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.08f, 0.08f, 0.08f, 0.6f));
-        ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 8.0f);
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
 
         float currentY = ImGui::GetCursorScreenPos().y;
         float tableHeight = mainContentBottomY - currentY - 12.0f;
         if (tableHeight < 350.0f) tableHeight = 350.0f;
 
-        ImGui::BeginChild("StatsTableContainer", ImVec2(0, tableHeight), ImGuiChildFlags_Borders, ImGuiWindowFlags_NoScrollbar);
+        if (Syn::UI::BeginInsetPanel("StatsTableContainer", ImVec2(0, tableHeight))) {
 
-        if (ImGui::BeginTable("GpuStatsTable", 7, ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_Resizable | ImGuiTableFlags_ScrollY)) {
-            ImGui::TableSetupScrollFreeze(0, 1);
-            ImGui::TableSetupColumn("Group / Pass", ImGuiTableColumnFlags_WidthStretch, 2.0f);
-            ImGui::TableSetupColumn("Vertices", ImGuiTableColumnFlags_WidthFixed, 80.0f);
-            ImGui::TableSetupColumn("Primitives", ImGuiTableColumnFlags_WidthFixed, 80.0f);
-            ImGui::TableSetupColumn("VS Invoc", ImGuiTableColumnFlags_WidthFixed, 80.0f);
-            ImGui::TableSetupColumn("Clip In/Out", ImGuiTableColumnFlags_WidthFixed, 100.0f);
-            ImGui::TableSetupColumn("FS Invoc", ImGuiTableColumnFlags_WidthFixed, 80.0f);
-            ImGui::TableSetupColumn("MS/TS Invoc", ImGuiTableColumnFlags_WidthFixed, 100.0f);
+            if (ImGui::BeginTable("GpuStatsTable", 7, ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_Resizable | ImGuiTableFlags_ScrollY | ImGuiTableFlags_RowBg)) {
+                ImGui::TableSetupScrollFreeze(0, 1);
+                ImGui::TableSetupColumn("Group / Pass", ImGuiTableColumnFlags_WidthStretch, 2.0f);
+                ImGui::TableSetupColumn("Vertices", ImGuiTableColumnFlags_WidthFixed, 80.0f);
+                ImGui::TableSetupColumn("Primitives", ImGuiTableColumnFlags_WidthFixed, 80.0f);
+                ImGui::TableSetupColumn("VS Invoc", ImGuiTableColumnFlags_WidthFixed, 80.0f);
+                ImGui::TableSetupColumn("Clip In/Out", ImGuiTableColumnFlags_WidthFixed, 100.0f);
+                ImGui::TableSetupColumn("FS Invoc", ImGuiTableColumnFlags_WidthFixed, 80.0f);
+                ImGui::TableSetupColumn("MS/TS Invoc", ImGuiTableColumnFlags_WidthFixed, 100.0f);
 
-            ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
-            for (int i = 0; i < 7; ++i) {
-                ImGui::TableSetColumnIndex(i);
-                ImGui::PushID(i);
-                const char* columnName = ImGui::TableGetColumnName(i);
-                float cellWidth = ImGui::GetColumnWidth();
-                float textWidth = ImGui::CalcTextSize(columnName).x;
-                ImVec2 startPos = ImGui::GetCursorPos();
+                ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
+                for (int i = 0; i < 7; ++i) {
+                    ImGui::TableSetColumnIndex(i);
+                    ImGui::PushID(i);
+                    const char* columnName = ImGui::TableGetColumnName(i);
+                    float cellWidth = ImGui::GetColumnWidth();
+                    float textWidth = ImGui::CalcTextSize(columnName).x;
+                    ImVec2 startPos = ImGui::GetCursorPos();
 
-                ImGui::TableHeader("");
+                    ImGui::TableHeader("");
 
-                ImGui::SetCursorPos(ImVec2(startPos.x + (cellWidth - textWidth) * 0.5f, startPos.y + 3.0f));
-                ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 1.0f, 1.0f, 1.0f));
-                ImGui::TextUnformatted(columnName);
-                ImGui::PopStyleColor();
-                ImGui::PopID();
+                    ImGui::SetCursorPos(ImVec2(startPos.x + (cellWidth - textWidth) * 0.5f, startPos.y + 3.0f));
+                    {
+                        Syn::UI::ScopedFont headerFont(Syn::UI::GetTheme().fonts.semiBold);
+                        ImGui::TextColored(Syn::UI::GetTheme().palette.textSecondary, "%s", columnName);
+                    }
+                    ImGui::PopID();
+                }
+
+                for (const auto& group : state.groupedGpuStats) {
+                    RenderGroupRow(group);
+                }
+
+                ImGui::EndTable();
             }
-
-            for (const auto& group : state.groupedGpuStats) {
-                RenderGroupRow(group);
-            }
-
-            ImGui::EndTable();
         }
-        ImGui::EndChild();
+        Syn::UI::EndInsetPanel();
 
-        ImGui::PopStyleVar(4);
-        ImGui::PopStyleColor();
+        ImGui::PopStyleVar(2);
     }
 
     void StatisticsView::RenderGroupRow(const UiStatGroup& group) {

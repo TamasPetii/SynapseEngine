@@ -16,7 +16,11 @@
 
 #include "HierarchyView.h"
 #include "Editor/Manager/EditorIcons.h"
+#include "Editor/Style/EditorTheme.h"
 #include "Editor/Widgets/CardWidget.h"
+#include "Editor/Widgets/SurfaceWidgets.h"
+#include "Editor/Widgets/Controls.h"
+#include "Editor/Widgets/TreeRowWidget.h"
 #include <imgui.h>
 
 namespace Syn {
@@ -33,81 +37,61 @@ namespace Syn {
                 };
 
             float mainContentBottomY = ImGui::GetWindowPos().y + ImGui::GetWindowContentRegionMax().y;
-            constexpr const char* CardEntitiesTitle = "EntitiesCard";
+            constexpr const char* CardEntitiesTitle = "Entities";
             if (Syn::UI::BeginCard(CardEntitiesTitle, SYN_ICON_CUBE, getCardState(CardEntitiesTitle))) {
 
                 RenderTopBar(vm);
 
                 const auto& state = vm.GetState();
 
-                ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.08f, 0.08f, 0.08f, 0.6f));
-                ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 8.0f);
-                ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
-
                 float currentY = ImGui::GetCursorScreenPos().y;
-                float tableHeight = mainContentBottomY - currentY - 12.0f;
-                if (tableHeight < 100.0f) tableHeight = 100.0f;
+                float listHeight = mainContentBottomY - currentY - 12.0f;
+                if (listHeight < 100.0f) listHeight = 100.0f;
 
-                ImGui::BeginChild("HierarchyTableContainer", ImVec2(0, tableHeight), ImGuiChildFlags_Borders, ImGuiWindowFlags_NoScrollbar);
+                if (Syn::UI::BeginInsetPanel("HierarchyListContainer", ImVec2(0, listHeight), ImVec2(6.0f, 6.0f), 0)) {
+                    if (state.flatNodes.empty()) {
+                        ImGui::SetCursorPos(ImVec2(10.0f, 10.0f));
+                        ImGui::TextDisabled("No entities in scene.");
+                    } else {
+                        constexpr float kRowHeight = 28.0f;
+                        constexpr float kRowSpacing = 2.0f;
+                        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0.0f, kRowSpacing));
 
-                if (ImGui::BeginTable("HierarchyTable", 1, ImGuiTableFlags_ScrollY | ImGuiTableFlags_Resizable)) {
+                        ImGuiListClipper clipper;
+                        clipper.Begin(static_cast<int>(state.flatNodes.size()), kRowHeight + kRowSpacing);
 
-                    ImGui::TableSetupScrollFreeze(0, 1);
-                    ImGui::TableSetupColumn("Name", ImGuiTableColumnFlags_WidthStretch);
-
-                    ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
-                    ImGui::TableSetColumnIndex(0);
-
-                    ImGui::PushID(0);
-                    float cellWidth = ImGui::GetColumnWidth();
-                    const char* columnName = "Name";
-                    float textWidth = ImGui::CalcTextSize(columnName).x;
-                    ImVec2 startPos = ImGui::GetCursorPos();
-
-                    ImGui::TableHeader("");
-
-                    ImGui::SetCursorPos(ImVec2(startPos.x + (cellWidth - textWidth) * 0.5f, startPos.y + 3.0f));
-                    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 1.0f, 1.0f, 1.0f));
-                    ImGui::Text("%s", columnName);
-                    ImGui::PopStyleColor();
-                    ImGui::PopID();
-
-                    ImGuiListClipper clipper;
-                    clipper.Begin(static_cast<int>(state.flatNodes.size()));
-
-                    while (clipper.Step()) {
-                        for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; ++row) {
-                            RenderEntityRow(vm, state.flatNodes[row]);
+                        while (clipper.Step()) {
+                            for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; ++row) {
+                                RenderEntityRow(vm, state.flatNodes[row]);
+                            }
                         }
+
+                        ImGui::PopStyleVar();
                     }
 
-                    ImGui::EndTable();
-                }
-                ImGui::EndChild();
-                ImGui::PopStyleVar(2);
-                ImGui::PopStyleColor();
-
-                if (ImGui::BeginDragDropTarget()) {
-                    if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("ENTITY_DRAG")) {
-                        EntityID droppedEntity = *(EntityID*)payload->Data;
-                        if (droppedEntity != NULL_ENTITY) {
-                            vm.Dispatch(HierarchyReparentEntityIntent{ droppedEntity, NULL_ENTITY });
+                    if (ImGui::BeginDragDropTarget()) {
+                        if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("ENTITY_DRAG")) {
+                            EntityID droppedEntity = *(EntityID*)payload->Data;
+                            if (droppedEntity != NULL_ENTITY) {
+                                vm.Dispatch(HierarchyReparentEntityIntent{ droppedEntity, NULL_ENTITY });
+                            }
                         }
+                        ImGui::EndDragDropTarget();
                     }
-                    ImGui::EndDragDropTarget();
-                }
 
-                if (ImGui::BeginPopupContextWindow("HierarchyContext", ImGuiPopupFlags_MouseButtonRight | ImGuiPopupFlags_NoOpenOverItems)) {
-                    RenderContextMenu(vm, NULL_ENTITY);
-                    ImGui::EndPopup();
+                    if (ImGui::BeginPopupContextWindow("HierarchyContext", ImGuiPopupFlags_MouseButtonRight | ImGuiPopupFlags_NoOpenOverItems)) {
+                        RenderContextMenu(vm, NULL_ENTITY);
+                        ImGui::EndPopup();
+                    }
+
+                    if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) && ImGui::IsWindowHovered() && !ImGui::IsAnyItemHovered()) {
+                        vm.Dispatch(HierarchySelectEntityIntent{ NULL_ENTITY });
+                    }
                 }
+                Syn::UI::EndInsetPanel();
 
             }
             Syn::UI::EndCard();
-
-            if (ImGui::IsMouseDown(ImGuiMouseButton_Left) && ImGui::IsWindowHovered()) {
-                vm.Dispatch(HierarchySelectEntityIntent{ NULL_ENTITY });
-            }
         }
 
         ImGui::End();
@@ -115,43 +99,31 @@ namespace Syn {
     }
 
     void HierarchyView::RenderTopBar(HierarchyViewModel& vm) {
-        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(8, 6));
-
-        float barHeight = ImGui::GetFrameHeight();
+        const float barHeight = ImGui::GetFrameHeight();
         ImGui::BeginChild("TopBar", ImVec2(0, barHeight), false, ImGuiWindowFlags_NoScrollbar);
 
-        if (ImGui::Button(SYN_ICON_PLUS " Add")) {
+        if (Syn::UI::BeveledButton(SYN_ICON_PLUS " Add")) {
             ImGui::OpenPopup("AddEntityPopup");
         }
 
         ImGui::SameLine();
-        if (ImGui::Button(SYN_ICON_EXPAND_ALL)) {
+        if (Syn::UI::IconButton("##ExpandAll", SYN_ICON_EXPAND_ALL, "Expand All")) {
             vm.Dispatch(HierarchyExpandAllIntent{});
         }
-        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Expand All");
 
-        ImGui::SameLine();
-        if (ImGui::Button(SYN_ICON_COLLAPSE_ALL)) {
+        ImGui::SameLine(0.0f, 3.0f);
+        if (Syn::UI::IconButton("##CollapseAll", SYN_ICON_COLLAPSE_ALL, "Collapse All")) {
             vm.Dispatch(HierarchyCollapseAllIntent{});
         }
-        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Collapse All");
 
         ImGui::SameLine();
-        ImGui::Dummy(ImVec2(8.0f, 0.0f));
-        ImGui::SameLine();
-
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextDisabled(SYN_ICON_SEARCH);
-        ImGui::SameLine();
-
-        ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
 
         const auto& state = vm.GetState();
         char searchBuffer[256];
         strncpy(searchBuffer, state.searchQuery.c_str(), sizeof(searchBuffer));
         searchBuffer[sizeof(searchBuffer) - 1] = '\0';
 
-        if (ImGui::InputTextWithHint("##SearchEntities", "Search...", searchBuffer, IM_ARRAYSIZE(searchBuffer))) {
+        if (Syn::UI::SearchInput("##SearchEntities", "Search...", searchBuffer, IM_ARRAYSIZE(searchBuffer))) {
             vm.Dispatch(HierarchySetSearchQueryIntent{ std::string(searchBuffer) });
         }
 
@@ -161,75 +133,64 @@ namespace Syn {
         }
 
         ImGui::EndChild();
-        ImGui::PopStyleVar();
-
         ImGui::Spacing();
     }
 
     void HierarchyView::RenderEntityRow(HierarchyViewModel& vm, const HierarchyNode& node) {
-        ImGui::PushID(node.id);
-        ImGui::TableNextRow();
-        ImGui::TableNextColumn();
+        const bool isLocked = _lockedEntities.contains(node.id);
 
-        ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanFullWidth | ImGuiTreeNodeFlags_FramePadding | ImGuiTreeNodeFlags_AllowOverlap;
+        Syn::UI::TreeRowDesc desc;
+        desc.id = static_cast<uint64_t>(node.id);
+        desc.label = node.name.c_str();
+        desc.icon = node.icon.c_str();
+        desc.depth = node.depth;
+        desc.hasChildren = node.hasChildren;
+        desc.isExpanded = node.isExpanded;
+        desc.isSelected = (vm.GetState().selectedEntity == node.id);
+        desc.isVisible = node.isVisible;
+        desc.isLocked = isLocked;
+        desc.showVisibilityToggle = true;
+        desc.showLockToggle = true;
 
-        if (!node.hasChildren) flags |= ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen;
-        if (vm.GetState().selectedEntity == node.id) flags |= ImGuiTreeNodeFlags_Selected;
+        desc.onDragDropSource = [entity = node.id]() {
+            ImGui::SetDragDropPayload("ENTITY_DRAG", &entity, sizeof(EntityID));
+            ImGui::Text("Move Entity");
+        };
 
-        ImGui::SetNextItemOpen(node.isExpanded, ImGuiCond_Always);
+        desc.onDragDropTarget = [&vm, entity = node.id]() {
+            if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("ENTITY_DRAG")) {
+                EntityID droppedEntity = *(EntityID*)payload->Data;
+                if (droppedEntity != entity) {
+                    vm.Dispatch(HierarchyReparentEntityIntent{ droppedEntity, entity });
+                }
+            }
+        };
 
-        float indentStep = 16.0f;
-        ImGui::Indent(node.depth * indentStep);
+        desc.onContextMenu = [this, &vm, entity = node.id]() {
+            RenderContextMenu(vm, entity);
+        };
 
-        std::string label = node.icon + " " + node.name;
-        bool isOpened = ImGui::TreeNodeEx((void*)(intptr_t)node.id, flags, "%s", label.c_str());
+        const Syn::UI::TreeRowResult res = Syn::UI::DrawTreeRow(desc);
 
-        ImGui::Unindent(node.depth * indentStep);
-
-        if (ImGui::IsItemClicked(ImGuiMouseButton_Left) && !ImGui::IsItemToggledOpen()) {
-            vm.Dispatch(HierarchySelectEntityIntent{ node.id });
-        }
-
-        if (ImGui::IsItemToggledOpen()) {
+        if (res.toggleExpand) {
             vm.Dispatch(HierarchyToggleExpandIntent{ node.id, !node.isExpanded });
         }
-
-        HandleDragAndDrop(vm, node.id);
-
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f, 8.0f));
-        if (ImGui::BeginPopupContextItem()) {
-            RenderContextMenu(vm, node.id);
-            ImGui::EndPopup();
+        if (res.clicked && !isLocked) {
+            vm.Dispatch(HierarchySelectEntityIntent{ node.id });
         }
-        ImGui::PopStyleVar();
-
-        const char* eyeIcon = node.isVisible ? SYN_ICON_EYE : SYN_ICON_EYE_SLASH;
-        ImVec4 eyeColor = node.isVisible ? ImGui::GetStyleColorVec4(ImGuiCol_Text) : ImVec4(0.5f, 0.5f, 0.5f, 1.0f);
-
-        ImGui::PushStyleColor(ImGuiCol_Text, eyeColor);
-        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0, 0, 0, 0));
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(1.0f, 1.0f, 1.0f, 0.1f));
-        ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(1.0f, 1.0f, 1.0f, 0.2f));
-
-        float iconWidth = ImGui::CalcTextSize(eyeIcon).x;
-        ImGui::SameLine();
-
-        float availX = ImGui::GetContentRegionAvail().x;
-        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + availX - iconWidth - 12.0f);
-
-        ImGui::PushID("VisibilityToggle");
-        if (ImGui::Button(eyeIcon)) {
+        if (res.toggleVisibility) {
             vm.Dispatch(HierarchyToggleVisibilityIntent{ node.id, !node.isVisible });
         }
-        ImGui::PopID();
-
-        ImGui::PopStyleColor(4);
-
-        if (node.hasChildren && isOpened) {
-            ImGui::TreePop();
+        if (res.toggleLock) {
+            if (isLocked) {
+                _lockedEntities.erase(node.id);
+            } else {
+                _lockedEntities.insert(node.id);
+                if (vm.GetState().selectedEntity == node.id) {
+                    vm.Dispatch(HierarchySelectEntityIntent{ NULL_ENTITY });
+                }
+            }
         }
-
-        ImGui::PopID();
     }
 
     void HierarchyView::HandleDragAndDrop(HierarchyViewModel& vm, EntityID entity) {
