@@ -16,6 +16,7 @@
 
 #include "AnimationHierarchyView.h"
 #include "Editor/Manager/EditorIcons.h"
+#include "Editor/Style/EditorTheme.h"
 #include "Editor/Widgets/CardWidget.h"
 #include "Editor/Widgets/ItemCardWidget.h"
 #include "Editor/Widgets/ItemCardContainerWidget.h"
@@ -212,7 +213,7 @@ namespace Syn
         ImGui::Indent(node.depth * indentStep);
 
         if (node.isAnimatedNode) {
-            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.5f, 0.8f, 1.0f, 1.0f));
+            ImGui::PushStyleColor(ImGuiCol_Text, Syn::UI::GetTheme().palette.accentText);
         }
 
         std::string label = node.icon + " " + node.name + "##AnimNodeID_" + std::to_string(node.animationId) + "_" + std::to_string(node.descriptorIndex);

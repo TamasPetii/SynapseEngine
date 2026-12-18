@@ -33,9 +33,8 @@ namespace Syn {
         {
             if (Syn::UI::BeginPropertyGrid("MeshColliderGrid"))
             {
-                Syn::UI::BeginProperty("Target LOD");
                 int lodLevel = static_cast<int>(state.targetLodLevel);
-                if (ImGui::SliderInt("##TargetLOD", &lodLevel, 0, 3)) {
+                if (Syn::UI::PropertySliderInt("Target LOD", lodLevel, 0, 3)) {
                     vm.Dispatch(SetMeshColliderTargetLodLevelIntent{ static_cast<uint32_t>(lodLevel) });
                 }
 

@@ -18,6 +18,7 @@
 #include "Editor/Workspace/IView.h"
 #include "EditorCore/ViewModels/SceneWorkspace/Hierarchy/HierarchyViewModel.h"
 #include <unordered_map>
+#include <unordered_set>
 #include <string>
 
 namespace Syn {
@@ -31,5 +32,6 @@ namespace Syn {
         void RenderContextMenu(HierarchyViewModel& vm, EntityID contextEntity);
     private:
         std::unordered_map<std::string, bool> _cardStates;
+        std::unordered_set<EntityID> _lockedEntities;
     };
 }

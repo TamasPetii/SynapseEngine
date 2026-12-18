@@ -159,7 +159,7 @@
   "materials": {
     "use_unique_materials": false,
     "shared_material_count": 1000,
-    "random_transparency": true
+    "random_transparency": false
   },
 
   "static_geometry": {

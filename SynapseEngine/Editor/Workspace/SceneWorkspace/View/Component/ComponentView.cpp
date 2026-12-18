@@ -18,6 +18,7 @@
 #include "Editor/Manager/EditorIcons.h"
 #include "Editor/Widgets/CardWidget.h"
 #include "Editor/Widgets/Vector3Widget.h"
+#include "Editor/Widgets/Controls.h"
 #include <imgui.h>
 
 namespace Syn {
@@ -69,8 +70,8 @@ namespace Syn {
             ImGui::Separator();
             ImGui::Spacing();
 
-            ImGui::SetCursorPosX((ImGui::GetWindowSize().x - 150.0f) * 0.5f);
-            if (ImGui::Button(SYN_ICON_PLUS " Add Component", ImVec2(150.0f, 32.0f))) {
+            ImGui::SetCursorPosX((ImGui::GetWindowSize().x - 160.0f) * 0.5f);
+            if (Syn::UI::BeveledButton(SYN_ICON_PLUS " Add Component", ImVec2(160.0f, 32.0f))) {
                 ImGui::OpenPopup("AddComponentPopup");
             }
 

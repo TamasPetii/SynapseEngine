@@ -66,6 +66,12 @@ namespace Syn
         virtual void SetIcon(uint32_t width, uint32_t height, const uint8_t* pixels) = 0;
         virtual void* GetNativePointer() const = 0;
 
+        virtual void Minimize() = 0;
+        virtual void ToggleMaximize() = 0;
+        virtual bool IsMaximized() const = 0;
+        virtual void RequestClose() = 0;
+        virtual void SetTitlebarHitTestCallback(std::function<bool(int, int)> callback) = 0;
+
         static std::unique_ptr<Window> Create(const WindowConfig& config);
     protected:
         WindowData _data;

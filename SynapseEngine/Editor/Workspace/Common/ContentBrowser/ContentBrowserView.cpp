@@ -19,6 +19,8 @@
 #include "Editor/Widgets/CardWidget.h"
 #include "Editor/Widgets/ItemCardWidget.h"
 #include "Editor/Widgets/ItemCardContainerWidget.h"
+#include "Editor/Widgets/SurfaceWidgets.h"
+#include "Editor/Widgets/Controls.h"
 #include <imgui.h>
 #include <imgui_internal.h>
 #include <sstream>
@@ -58,19 +60,13 @@ namespace Syn {
             constexpr const char* CardFoldersTitle = "Folders";
             if (Syn::UI::BeginCard(CardFoldersTitle, SYN_ICON_FOLDER, getCardState(CardFoldersTitle))) {
 
-                ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.08f, 0.08f, 0.08f, 0.6f));
-                ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 8.0f);
-                ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8, 8));
-
                 float treeHeight = mainContentBottomY - ImGui::GetCursorScreenPos().y - 12.0f;
                 if (treeHeight < 50.0f) treeHeight = 50.0f;
 
-                ImGui::BeginChild("FolderTreeScroll", ImVec2(0, treeHeight), ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding, 0);
-                RenderFolderTree(vm, state);
-                ImGui::EndChild();
-
-                ImGui::PopStyleVar(2);
-                ImGui::PopStyleColor();
+                if (Syn::UI::BeginInsetPanel("FolderTreeScroll", ImVec2(0, treeHeight), ImVec2(8, 8), 0)) {
+                    RenderFolderTree(vm, state);
+                }
+                Syn::UI::EndInsetPanel();
             }
             Syn::UI::EndCard();
             ImGui::EndChild();
@@ -78,6 +74,7 @@ namespace Syn {
             ImGui::SameLine(0, 0);
 
             ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0, 0, 0, 0));
+            ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0, 0, 0, 0));
             ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.3f, 0.3f, 0.3f, 0.5f));
             ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.4f, 0.4f, 0.4f, 0.8f));
 
@@ -88,7 +85,7 @@ namespace Syn {
                 _leftPanelWidth = std::clamp(_leftPanelWidth, 150.0f, 600.0f);
             }
 
-            ImGui::PopStyleColor(3);
+            ImGui::PopStyleColor(4);
 
             ImGui::SameLine(0, 0);
 
@@ -97,19 +94,13 @@ namespace Syn {
             constexpr const char* CardFilesTitle = "Content";
             if (Syn::UI::BeginCard(CardFilesTitle, SYN_ICON_FILE, getCardState(CardFilesTitle))) {
 
-                ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.08f, 0.08f, 0.08f, 0.6f));
-                ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 8.0f);
-                ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8, 8));
-
                 float gridHeight = mainContentBottomY - ImGui::GetCursorScreenPos().y - 12.0f;
                 if (gridHeight < 50.0f) gridHeight = 50.0f;
 
-                ImGui::BeginChild("ContentGridScroll", ImVec2(0, gridHeight), ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding, 0);
-                RenderContentArea(vm, state);
-                ImGui::EndChild();
-
-                ImGui::PopStyleVar(2);
-                ImGui::PopStyleColor();
+                if (Syn::UI::BeginInsetPanel("ContentGridScroll", ImVec2(0, gridHeight), ImVec2(8, 8), 0)) {
+                    RenderContentArea(vm, state);
+                }
+                Syn::UI::EndInsetPanel();
             }
             Syn::UI::EndCard();
             ImGui::EndChild();
@@ -137,16 +128,24 @@ namespace Syn {
         ImGui::Dummy(ImVec2(8.0f, 0.0f));
         ImGui::SameLine();
 
-        RenderBreadCrumbs(vm, state.currentPath);
+        const float sliderWidth = 120.0f;
+        const float winW = ImGui::GetWindowWidth();
+        const bool showSlider = (winW > sliderWidth + 90.0f);
+        const float breadcrumbMaxW = showSlider
+            ? std::max(24.0f, ImGui::GetContentRegionAvail().x - sliderWidth - 18.0f)
+            : std::max(24.0f, ImGui::GetContentRegionAvail().x);
 
-        float sliderWidth = 120.0f;
-        float avail = ImGui::GetContentRegionAvail().x;
-        if (avail > sliderWidth + 20) {
-            ImGui::SameLine(ImGui::GetWindowWidth() - sliderWidth - 8.0f);
+        if (ImGui::BeginChild("##BreadCrumbsClip", ImVec2(breadcrumbMaxW, barHeight), false, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
+            RenderBreadCrumbs(vm, state.currentPath);
+        }
+        ImGui::EndChild();
+
+        if (showSlider) {
+            ImGui::SameLine(winW - sliderWidth - 8.0f);
             ImGui::SetNextItemWidth(sliderWidth);
 
             float currentScale = state.thumbnailSize;
-            if (ImGui::SliderFloat("##Scale", &currentScale, 48.0f, 196.0f, " %.0f")) {
+            if (Syn::UI::SliderFloat("##Scale", &currentScale, 48.0f, 196.0f, "%.0f px")) {
                 vm.Dispatch(SetThumbnailSizeIntent{ currentScale });
             }
         }
@@ -163,6 +162,7 @@ namespace Syn {
         std::string currentBuildPath = "";
 
         ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0, 0, 0, 0));
+        ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0, 0, 0, 0));
 
         for (size_t i = 0; i < parts.size(); ++i) {
             currentBuildPath += parts[i];
@@ -182,7 +182,7 @@ namespace Syn {
                 currentBuildPath += "/";
             }
         }
-        ImGui::PopStyleColor();
+        ImGui::PopStyleColor(2);
     }
 
     void ContentBrowserView::RenderFolderTree(ContentBrowserViewModel& vm, const ContentBrowserState& state) {

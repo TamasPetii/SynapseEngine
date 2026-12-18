@@ -15,31 +15,90 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #include "MainMenuView.h"
+#include "Editor/Style/EditorTheme.h"
 
 namespace Syn
 {
     void MainMenuView::Draw(MainMenuViewModel& vm) {
+        if (ImGui::BeginMenu("File")) {
+            ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(8.0f, 5.0f));
 
-        if (ImGui::BeginMainMenuBar()) {
-
-            if (ImGui::BeginMenu("File")) {
-
-                if (ImGui::MenuItem("New Scene", "Ctrl+N")) {
-                    vm.Dispatch(NewSceneIntent{});
-                }
-
-                if (ImGui::MenuItem("Load Scene...", "Ctrl+O")) {
-                    vm.Dispatch(LoadSceneIntent{});
-                }
-
-                if (ImGui::MenuItem("Save Scene", "Ctrl+S")) {
-                    vm.Dispatch(SaveSceneIntent{});
-                }
-
-                ImGui::EndMenu();
+            if (ImGui::MenuItem("New Scene", "Ctrl+N")) {
+                vm.Dispatch(NewSceneIntent{});
             }
 
-            ImGui::EndMainMenuBar();
+            if (ImGui::MenuItem("Load Scene...", "Ctrl+O")) {
+                vm.Dispatch(LoadSceneIntent{});
+            }
+
+            if (ImGui::MenuItem("Save Scene", "Ctrl+S")) {
+                vm.Dispatch(SaveSceneIntent{});
+            }
+
+            ImGui::PopStyleVar();
+            ImGui::EndMenu();
+        }
+
+        if (ImGui::BeginMenu("Edit")) {
+            ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(8.0f, 5.0f));
+
+            ImGui::MenuItem("Undo", "Ctrl+Z", false, false);
+            ImGui::MenuItem("Redo", "Ctrl+Y", false, false);
+            ImGui::Separator();
+            ImGui::MenuItem("Duplicate", "Ctrl+D", false, false);
+            ImGui::MenuItem("Delete", "Del", false, false);
+
+            ImGui::PopStyleVar();
+            ImGui::EndMenu();
+        }
+
+        if (ImGui::BeginMenu("View")) {
+            ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(8.0f, 5.0f));
+
+            ImGui::MenuItem("Scene Hierarchy", nullptr, true);
+            ImGui::MenuItem("Inspector", nullptr, true);
+            ImGui::MenuItem("Content Browser", nullptr, true);
+            ImGui::MenuItem("Output Log", nullptr, true);
+            ImGui::Separator();
+            ImGui::MenuItem("Performance Profiler", nullptr, true);
+            ImGui::MenuItem("Render Statistics", nullptr, true);
+            ImGui::MenuItem("Graphics & Environment", nullptr, true);
+
+            ImGui::PopStyleVar();
+            ImGui::EndMenu();
+        }
+
+        if (ImGui::BeginMenu("Tools")) {
+            ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(8.0f, 5.0f));
+
+            ImGui::MenuItem("Shader Compiler", nullptr, false, false);
+            ImGui::MenuItem("Asset Importer", nullptr, false, false);
+            ImGui::MenuItem("GPU Capture", nullptr, false, false);
+
+            ImGui::PopStyleVar();
+            ImGui::EndMenu();
+        }
+
+        if (ImGui::BeginMenu("Settings")) {
+            ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(8.0f, 5.0f));
+
+            ImGui::MenuItem("Editor Preferences...", nullptr, false, false);
+            ImGui::MenuItem("Project Settings...", nullptr, false, false);
+            ImGui::MenuItem("Appearance & Theme...", nullptr, false, false);
+            ImGui::MenuItem("Keyboard Shortcuts...", nullptr, false, false);
+
+            ImGui::PopStyleVar();
+            ImGui::EndMenu();
+        }
+
+        if (ImGui::BeginMenu("Help")) {
+            ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(8.0f, 5.0f));
+
+            ImGui::MenuItem("Documentation", nullptr, false, false);
+            ImGui::MenuItem("About Synapse", nullptr, false, false);
+
+            ImGui::PopStyleVar();
+            ImGui::EndMenu();
         }
     }
 }

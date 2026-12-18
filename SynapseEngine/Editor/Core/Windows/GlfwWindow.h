@@ -40,10 +40,19 @@ namespace Syn {
         void SetCallbacks(const WindowCallbacks& callbacks) override;
         void SetIcon(uint32_t width, uint32_t height, const uint8_t* pixels) override;
         void* GetNativePointer() const override { return _window; }
+
+        void Minimize() override;
+        void ToggleMaximize() override;
+        bool IsMaximized() const override;
+        void RequestClose() override;
+        void SetTitlebarHitTestCallback(std::function<bool(int, int)> callback) override;
+
+        bool IsTitlebarHit(int clientX, int clientY) const;
     private:
         void Init(const WindowConfig& config);
         void Shutdown();
     private:
         GLFWwindow* _window = nullptr;
+        std::function<bool(int, int)> _titlebarHitTestCallback;
     };
 }

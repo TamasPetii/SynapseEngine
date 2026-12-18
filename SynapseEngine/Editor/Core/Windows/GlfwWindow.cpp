@@ -23,8 +23,11 @@
 #ifdef _WIN32
 #define GLFW_EXPOSE_NATIVE_WIN32
 #include <GLFW/glfw3native.h>
+#include <windowsx.h>
 #include <dwmapi.h>
 #pragma comment(lib, "Dwmapi.lib")
+#undef IsMaximized
+#undef IsMinimized
 #endif
 
 #include <vulkan/vulkan.h>
@@ -34,6 +37,73 @@ namespace Syn {
     static void GLFWErrorCallback(int error, const char* description) {
         std::println(stderr, "GLFW Error ({}): {}", error, description);
     }
+
+#ifdef _WIN32
+    namespace {
+        constexpr const wchar_t* kPropWindowPtr   = L"SynGlfwWindowPtr";
+        constexpr const wchar_t* kPropOrigWndProc = L"SynOrigWndProc";
+
+        LRESULT CALLBACK CustomTitlebarWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+            auto* origProc = reinterpret_cast<WNDPROC>(GetPropW(hwnd, kPropOrigWndProc));
+            auto* self = reinterpret_cast<GlfwWindow*>(GetPropW(hwnd, kPropWindowPtr));
+
+            if (msg == WM_NCCALCSIZE && wParam == TRUE) {
+                if (IsZoomed(hwnd)) {
+                    auto* params = reinterpret_cast<NCCALCSIZE_PARAMS*>(lParam);
+                    const int frameX = GetSystemMetrics(SM_CXSIZEFRAME) + GetSystemMetrics(SM_CXPADDEDBORDER);
+                    const int frameY = GetSystemMetrics(SM_CYSIZEFRAME) + GetSystemMetrics(SM_CXPADDEDBORDER);
+                    params->rgrc[0].left   += frameX;
+                    params->rgrc[0].right  -= frameX;
+                    params->rgrc[0].top    += frameY;
+                    params->rgrc[0].bottom -= frameY;
+                }
+                return 0;
+            }
+
+            if (msg == WM_NCHITTEST && self) {
+                POINT pt{ GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
+                ScreenToClient(hwnd, &pt);
+
+                RECT rc{};
+                GetClientRect(hwnd, &rc);
+
+                if (!IsZoomed(hwnd)) {
+                    constexpr int kBorder = 6;
+                    const bool left   = pt.x < kBorder;
+                    const bool right  = pt.x >= rc.right - kBorder;
+                    const bool top    = pt.y < kBorder;
+                    const bool bottom = pt.y >= rc.bottom - kBorder;
+
+                    if (top && left)     return HTTOPLEFT;
+                    if (top && right)    return HTTOPRIGHT;
+                    if (bottom && left)  return HTBOTTOMLEFT;
+                    if (bottom && right) return HTBOTTOMRIGHT;
+                    if (left)            return HTLEFT;
+                    if (right)           return HTRIGHT;
+                    if (top)             return HTTOP;
+                    if (bottom)          return HTBOTTOM;
+                }
+
+                if (self->IsTitlebarHit(pt.x, pt.y)) {
+                    return HTCAPTION;
+                }
+
+                return HTCLIENT;
+            }
+
+            if (msg == WM_NCDESTROY) {
+                RemovePropW(hwnd, kPropWindowPtr);
+                RemovePropW(hwnd, kPropOrigWndProc);
+                if (origProc) {
+                    SetWindowLongPtrW(hwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(origProc));
+                }
+            }
+
+            return origProc ? CallWindowProcW(origProc, hwnd, msg, wParam, lParam)
+                            : DefWindowProcW(hwnd, msg, wParam, lParam);
+        }
+    }
+#endif
 
     GlfwWindow::GlfwWindow(const WindowConfig& config) {
         Init(config);
@@ -58,6 +128,9 @@ namespace Syn {
 
         glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
         glfwWindowHint(GLFW_RESIZABLE, config.resizable ? GLFW_TRUE : GLFW_FALSE);
+#ifndef _WIN32
+        glfwWindowHint(GLFW_DECORATED, GLFW_FALSE);
+#endif
 
         _window = glfwCreateWindow(
             width,
@@ -133,9 +206,23 @@ namespace Syn {
 
 #ifdef _WIN32
         HWND hwnd = glfwGetWin32Window(_window);
-        COLORREF color = RGB(0, 0, 0);
-        const DWORD DWMWA_CAPTION_COLOR = 35;
-        HRESULT hr = DwmSetWindowAttribute(hwnd, DWMWA_CAPTION_COLOR, &color, sizeof(color));
+
+        // Preserve Windows 11 native shadow & subtle rounded corners while removing the native titlebar
+        const MARGINS shadowMargins = { 0, 0, 1, 0 };
+        DwmExtendFrameIntoClientArea(hwnd, &shadowMargins);
+
+        const BOOL darkMode = TRUE;
+        constexpr DWORD kDwmwaUseImmersiveDarkMode = 20;
+        DwmSetWindowAttribute(hwnd, kDwmwaUseImmersiveDarkMode, &darkMode, sizeof(darkMode));
+
+        WNDPROC origProc = reinterpret_cast<WNDPROC>(
+            SetWindowLongPtrW(hwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(CustomTitlebarWndProc))
+        );
+        SetPropW(hwnd, kPropWindowPtr, this);
+        SetPropW(hwnd, kPropOrigWndProc, origProc);
+
+        SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
+            SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 #endif
 
         const int32_t windowLeft = videoMode->width / 2 - width / 2;
@@ -186,5 +273,38 @@ namespace Syn {
         image.pixels = const_cast<unsigned char*>(pixels);
 
         glfwSetWindowIcon(_window, 1, &image);
+    }
+
+    void GlfwWindow::Minimize() {
+        if (_window) {
+            glfwIconifyWindow(_window);
+        }
+    }
+
+    void GlfwWindow::ToggleMaximize() {
+        if (!_window) return;
+        if (IsMaximized()) {
+            glfwRestoreWindow(_window);
+        } else {
+            glfwMaximizeWindow(_window);
+        }
+    }
+
+    bool GlfwWindow::IsMaximized() const {
+        return _window && glfwGetWindowAttrib(_window, GLFW_MAXIMIZED) == GLFW_TRUE;
+    }
+
+    void GlfwWindow::RequestClose() {
+        if (_window) {
+            glfwSetWindowShouldClose(_window, GLFW_TRUE);
+        }
+    }
+
+    void GlfwWindow::SetTitlebarHitTestCallback(std::function<bool(int, int)> callback) {
+        _titlebarHitTestCallback = std::move(callback);
+    }
+
+    bool GlfwWindow::IsTitlebarHit(int clientX, int clientY) const {
+        return _titlebarHitTestCallback ? _titlebarHitTestCallback(clientX, clientY) : false;
     }
 }

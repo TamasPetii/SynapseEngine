@@ -28,6 +28,7 @@ namespace Syn {
         ~IconManager() override = default;
 
         void InitializeFontAwesome(ImGuiIO& io, const std::string& fontPath, float fontSize);
+        void SetMainIconFont(ImFont* font) { _fontAwesome = font; }
         void LoadEngineIcons(const std::string& iconDirectory);
 
         ImTextureID GetIconDescriptor(EditorIconType type) const override;

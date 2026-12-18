@@ -20,6 +20,8 @@
 #include <memory>
 #include "GuiTextureManager.h"
 #include "EditorCore/Api/IFileDialogApi.h"
+#include "Editor/Core/Windows/Window.h"
+#include "Editor/Widgets/TitlebarWidget.h"
 #include "Editor/Workspace/IGuiWindow.h"
 #include "Editor/Workspace/IWorkspace.h"
 #include <unordered_map>
@@ -52,8 +54,16 @@ namespace Syn {
         GuiTextureManager* GetTextureManager() const { return _textureManager.get(); }
         IFileDialogApi* GetFileDialog() const { return _fileDialog.get(); }
 
+        void SetWindow(Window* window);
+        void SetLogoTexture(ImTextureID logoTexture) { _logoTexture = logoTexture; }
+
         void SetWorkspace(EditorWorkspace workspace) { _currentWorkspace = workspace; }
         EditorWorkspace GetWorkspace() const { return _currentWorkspace; }
+
+        template<typename TWindow, typename... Args>
+        void SetMainMenuWindow(Args&&... args) {
+            _mainMenuWindow = std::make_unique<TWindow>(std::forward<Args>(args)...);
+        }
 
         template<typename TWindow, typename... Args>
         void AddGlobalWindow(Args&&... args) {
@@ -70,12 +80,16 @@ namespace Syn {
     private:
         VkFormat _colorFormat;
         GLFWwindow* _windowHandle = nullptr;
+        Window* _editorWindow = nullptr;
+        ImTextureID _logoTexture = 0;
         VkDevice _device = VK_NULL_HANDLE;
         VkDescriptorPool _imguiPool = VK_NULL_HANDLE;
         std::unique_ptr<GuiTextureManager> _textureManager;
         std::unique_ptr<IFileDialogApi> _fileDialog;
+        Syn::UI::TitlebarHitTestState _titlebarHitTest;
 
         EditorWorkspace _currentWorkspace = EditorWorkspace::Scene;
+        std::unique_ptr<IGuiWindow> _mainMenuWindow;
         std::vector<std::unique_ptr<IGuiWindow>> _globalWindows;
         std::unordered_map<EditorWorkspace, std::unique_ptr<IWorkspace>> _workspaces;
     };

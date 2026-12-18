@@ -66,9 +66,8 @@ namespace Syn {
 
                 Syn::UI::PropertySeparator();
 
-                Syn::UI::BeginProperty("Layer");
                 int layerInt = static_cast<int>(state.layer);
-                if (ImGui::DragInt("##Layer", &layerInt, 1.0f, 0, 31)) {
+                if (Syn::UI::PropertyDragInt("Layer", layerInt, 1.0f, 0, 31)) {
                     vm.Dispatch(SetRigidBodyLayerIntent{ static_cast<uint32_t>(layerInt) });
                 }
 
