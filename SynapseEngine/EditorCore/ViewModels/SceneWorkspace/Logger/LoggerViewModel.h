@@ -19,6 +19,8 @@
 #include "EditorCore/Api/ILoggerApi.h"
 #include "LoggerState.h"
 #include "LoggerIntent.h"
+#include <string>
+#include <vector>
 
 namespace Syn {
     class LoggerViewModel : public IViewModel<LoggerState, LoggerIntent> {
@@ -30,13 +32,24 @@ namespace Syn {
 
         void SyncWithEngine() override;
         void Dispatch(const LoggerIntent& intent) override;
+
+        std::string GenerateClipboardExport() const;
+        const LoggerEntry* FindSelectedEntry() const;
+
     private:
-        void ApplyFilters(const std::vector<LogMessage>& rawLogs);
+        void RebuildViewEntries();
+        static uint64_t ComputeEntryId(const LogMessage& msg, size_t index, bool collapsed);
+        static std::string FormatShortTime(std::chrono::system_clock::time_point tp);
+        static std::string FormatFullTime(std::chrono::system_clock::time_point tp);
+        static std::string ExtractFileName(const std::string& filePath);
+        static std::string MakeSingleLine(const std::string& text);
+
     private:
         ILoggerApi* _api = nullptr;
         LoggerState _state;
 
-        size_t _lastLogCount = 0;
+        std::vector<LogMessage> _rawLogs;
+        uint64_t _lastSyncedVersion = UINT64_MAX;
         bool _filtersDirty = true;
     };
 }

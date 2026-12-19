@@ -17,11 +17,21 @@
 #include "LoggerApiImpl.h"
 
 namespace Syn {
-    const std::vector<LogMessage>& LoggerApiImpl::GetLogs() const {
-        return _engine->GetMemorySink()->GetLogs();
+    uint64_t LoggerApiImpl::GetVersion() const {
+        if (!_engine || !_engine->GetMemorySink()) return 0;
+        return _engine->GetMemorySink()->GetVersion();
+    }
+
+    void LoggerApiImpl::CopyLogs(std::vector<LogMessage>& outLogs) const {
+        if (!_engine || !_engine->GetMemorySink()) {
+            outLogs.clear();
+            return;
+        }
+        _engine->GetMemorySink()->CopyLogs(outLogs);
     }
 
     void LoggerApiImpl::ClearLogs() {
+        if (!_engine || !_engine->GetMemorySink()) return;
         _engine->GetMemorySink()->Clear();
     }
 }

@@ -16,8 +16,9 @@
 
 #pragma once
 #include "Engine/Logger/LogMessage.h"
-#include <variant>
+#include <cstdint>
 #include <string>
+#include <variant>
 
 namespace Syn {
     struct LoggerToggleLevelIntent {
@@ -29,8 +30,40 @@ namespace Syn {
         std::string query;
     };
 
+    struct LoggerSetCaseSensitiveIntent {
+        bool caseSensitive;
+    };
+
     struct LoggerSetAutoScrollIntent {
         bool autoScroll;
+    };
+
+    struct LoggerSetCollapseDuplicatesIntent {
+        bool collapse;
+    };
+
+    struct LoggerSetShowTimestampIntent {
+        bool show;
+    };
+
+    struct LoggerSetShowLevelIntent {
+        bool show;
+    };
+
+    struct LoggerSetShowSourceIntent {
+        bool show;
+    };
+
+    struct LoggerSetShowDetailPaneIntent {
+        bool show;
+    };
+
+    struct LoggerSetPauseIntent {
+        bool paused;
+    };
+
+    struct LoggerSelectEntryIntent {
+        uint64_t entryId;
     };
 
     struct LoggerClearIntent {};
@@ -38,7 +71,15 @@ namespace Syn {
     using LoggerIntent = std::variant<
         LoggerToggleLevelIntent,
         LoggerSetSearchQueryIntent,
+        LoggerSetCaseSensitiveIntent,
         LoggerSetAutoScrollIntent,
+        LoggerSetCollapseDuplicatesIntent,
+        LoggerSetShowTimestampIntent,
+        LoggerSetShowLevelIntent,
+        LoggerSetShowSourceIntent,
+        LoggerSetShowDetailPaneIntent,
+        LoggerSetPauseIntent,
+        LoggerSelectEntryIntent,
         LoggerClearIntent
     >;
 }

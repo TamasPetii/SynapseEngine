@@ -26,7 +26,7 @@ namespace Syn
         virtual ~ISink() = default;
         virtual void Log(const LogMessage& msg) = 0;
     protected:
-        std::mutex _mtx;
+        mutable std::mutex _mtx;
     };
 }
 
