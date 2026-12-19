@@ -114,6 +114,9 @@ namespace Syn
             if (_sortBuffer.size() < expectedMaxInstances) {
                 _sortBuffer.resize(expectedMaxInstances);
             }
+#ifndef SYN_DIST
+            drawData->CpuCullingStats.spotShadow.Reset();
+#endif
             });
 
         if (settings->culling.spotLightCullingDevice == CullingDeviceType::GPU)
@@ -223,7 +226,11 @@ namespace Syn
         // Mesh Level Cone Culling & Sort Payload Generation
         auto cullMeshes = [this, settings, drawData, matTypeSnapshot, cameraComp, screenRes]
         (const EntityCullData& data, uint32_t lightIndex, const ConeParams& cone, bool parentFullyInside) {
-
+#ifndef SYN_DIST
+            uint32_t localVisibleMeshes = 0;
+            uint32_t localCulledFrustumMeshes = 0;
+            uint32_t localCulledSmallMeshes = 0;
+#endif
             for (uint32_t m = 0; m < data.meshCount; ++m)
             {
                 uint32_t matIdx = data.modelResource->cpuData.meshMaterialIndices[m];
@@ -266,13 +273,24 @@ namespace Syn
                     worldCollider = data.globalWorldCollider;
                 }
 
-                if (isVisible)
+                if (!isVisible) {
+#ifndef SYN_DIST
+                    localCulledFrustumMeshes++;
+#endif
+                    continue;
+                }
+
                 {
                     float screenSizePixels = CollisionTester::CalculateSphereScreenSize(
                         worldCollider.center, worldCollider.radius,
                         cameraComp.view, cameraComp.proj, cameraComp.nearPlane, screenRes);
 
-                    if (screenSizePixels < 1.0f) continue;
+                    if (screenSizePixels < 1.0f) {
+#ifndef SYN_DIST
+                        localCulledSmallMeshes++;
+#endif
+                        continue;
+                    }
 
                     uint32_t lod = CollisionTester::CalculateLodFromScreenSize(screenSizePixels, settings->culling.enableSpotLightShadowDynamicLod, SPOT_SHADOW_LOD_BIAS);
 
@@ -302,9 +320,17 @@ namespace Syn
                         if (slot < _sortBuffer.size()) {
                             _sortBuffer[slot] = sortData;
                         }
+#ifndef SYN_DIST
+                        localVisibleMeshes++;
+#endif
                     }
                 }
             }
+#ifndef SYN_DIST
+            if (localVisibleMeshes > 0) drawData->CpuCullingStats.spotShadow.visibleMeshes.fetch_add(localVisibleMeshes, std::memory_order_relaxed);
+            if (localCulledFrustumMeshes > 0) drawData->CpuCullingStats.spotShadow.meshesCulledFrustum.fetch_add(localCulledFrustumMeshes, std::memory_order_relaxed);
+            if (localCulledSmallMeshes > 0) drawData->CpuCullingStats.spotShadow.meshesCulledSmall.fetch_add(localCulledSmallMeshes, std::memory_order_relaxed);
+#endif
             };
 
         // Process Light Loop (Per Entity vs Light Cone)
@@ -331,13 +357,20 @@ namespace Syn
                     data.globalWorldCollider.center, data.globalWorldCollider.radius
                 );
 
-                if (visibility == IntersectionType::Outside)
+                if (visibility == IntersectionType::Outside) {
+#ifndef SYN_DIST
+                    drawData->CpuCullingStats.spotShadow.modelsCulledFrustum.fetch_add(1, std::memory_order_relaxed);
+#endif
                     return;
+                }
             }
             else if (visibility == IntersectionType::Outside) {
                 return;
             }
 
+#ifndef SYN_DIST
+            drawData->CpuCullingStats.spotShadow.visibleModels.fetch_add(1, std::memory_order_relaxed);
+#endif
             bool parentFullyInside = (visibility == IntersectionType::Inside);
             cullMeshes(data, lightIndex, cone, parentFullyInside);
             };
@@ -378,6 +411,10 @@ namespace Syn
 
                     std::vector<IntersectionType> lightVisibilities(activeShadowLightCount, IntersectionType::Intersect);
                     bool isVisibleInAnyLight = false;
+#ifndef SYN_DIST
+                    uint32_t localVisibleChunkViews = 0;
+                    uint32_t localCulledChunkViews = 0;
+#endif
 
                     for (uint32_t lightIdx = 0; lightIdx < activeShadowLightCount; ++lightIdx)
                     {
@@ -397,8 +434,20 @@ namespace Syn
                         lightVisibilities[lightIdx] = visibility;
                         if (visibility != IntersectionType::Outside) {
                             isVisibleInAnyLight = true;
+#ifndef SYN_DIST
+                            localVisibleChunkViews++;
+#endif
+                        } else {
+#ifndef SYN_DIST
+                            localCulledChunkViews++;
+#endif
                         }
                     }
+
+#ifndef SYN_DIST
+                    if (localVisibleChunkViews > 0) drawData->CpuCullingStats.spotShadow.visibleChunks.fetch_add(localVisibleChunkViews, std::memory_order_relaxed);
+                    if (localCulledChunkViews > 0) drawData->CpuCullingStats.spotShadow.chunksCulledFrustum.fetch_add(localCulledChunkViews, std::memory_order_relaxed);
+#endif
 
                     if (!isVisibleInAnyLight)
                         return;

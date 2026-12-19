@@ -36,6 +36,7 @@
 #include "Engine/Vk/Rendering/GpuUploader.h"
 #include "Engine/Environment/EnvironmentManager.h"
 #include "Engine/Manager/DescriptorManager.h"
+#include "Engine/Statistics/FrameStatisticsManager.h"
 
 namespace Syn {
 
@@ -232,6 +233,8 @@ namespace Syn {
 
         ctx.hierarchySparseMapBufferAddr = compManager->GetBufferAddr(BufferNames::HierarchySparseMap, fIdx);
         ctx.selectionOutlineBufferAddr = compManager->GetBufferAddr(BufferNames::SelectionOutlineData, fIdx);
+        auto frameStatManager = ServiceLocator::Get<FrameStatisticsManager>();
+        ctx.gpuStatsBufferAddr = frameStatManager ? frameStatManager->GetGpuStatsBufferAddress(fIdx) : 0ull;
 
         ctx.boxColliderSparseMapBufferAddr = compManager->GetBufferAddr(BufferNames::BoxColliderSparseMap, fIdx);
         ctx.boxColliderDataBufferAddr = compManager->GetBufferAddr(BufferNames::BoxColliderData, fIdx);

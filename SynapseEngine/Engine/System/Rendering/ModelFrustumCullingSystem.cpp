@@ -75,6 +75,9 @@ namespace Syn
 
             drawData->Debug.modelAabbCmdTemplate.instanceCount = 0;
             drawData->Debug.modelSphereCmdTemplate.instanceCount = 0;
+#ifndef SYN_DIST
+            drawData->CpuCullingStats.scene.Reset();
+#endif
             });
 
         if (settings->culling.geometryCullingDevice == CullingDeviceType::GPU) {
@@ -156,8 +159,17 @@ namespace Syn
             IntersectionType visibility = chunkVisibility;
             if (visibility == IntersectionType::Intersect && settings->culling.enableFrustumCulling && settings->culling.enableModelFrustumCulling) {
                 visibility = CollisionTester::IsInFrustumIntersectionType(globalWorldCollider, frustum);
-                if (visibility == IntersectionType::Outside) return;
+                if (visibility == IntersectionType::Outside) {
+#ifndef SYN_DIST
+                    drawData->CpuCullingStats.scene.modelsCulledFrustum.fetch_add(1, std::memory_order_relaxed);
+#endif
+                    return;
+                }
             }
+
+#ifndef SYN_DIST
+            drawData->CpuCullingStats.scene.visibleModels.fetch_add(1, std::memory_order_relaxed);
+#endif
 
             bool parentFullyInside = (visibility == IntersectionType::Inside);
 
@@ -170,6 +182,12 @@ namespace Syn
             if (pipeOverridePool && pipeOverridePool->Has(entity)) {
                 pipeOverrides = pipeOverridePool->Get(entity).pipelines;
             }
+
+#ifndef SYN_DIST
+            uint32_t localVisibleMeshes = 0;
+            uint32_t localCulledFrustumMeshes = 0;
+            uint32_t localCulledSmallMeshes = 0;
+#endif
 
             for (uint32_t m = 0; m < meshCount; ++m)
             {
@@ -202,14 +220,24 @@ namespace Syn
                     worldCollider = globalWorldCollider;
                 }
 
-                if (isVisible)
+                if (!isVisible) {
+#ifndef SYN_DIST
+                    localCulledFrustumMeshes++;
+#endif
+                    continue;
+                }
+
                 {
                     float screenSizePixels = CollisionTester::CalculateSphereScreenSize(
                         worldCollider.center, worldCollider.radius,
                         cameraComp.view, cameraComp.proj, cameraComp.nearPlane, screenRes);
 
-                    if (screenSizePixels < 1.0f)
+                    if (screenSizePixels < 1.0f) {
+#ifndef SYN_DIST
+                        localCulledSmallMeshes++;
+#endif
                         continue;
+                    }
 
                     uint32_t lod = CollisionTester::CalculateLodFromScreenSize(screenSizePixels, settings->culling.enableGeometryDynamicLod);
 
@@ -263,9 +291,18 @@ namespace Syn
 
                             drawData->Models.instances[bufferIndex] = payload;
                         }
+#ifndef SYN_DIST
+                        localVisibleMeshes++;
+#endif
                     }
                 }
             }
+
+#ifndef SYN_DIST
+            if (localVisibleMeshes > 0) drawData->CpuCullingStats.scene.visibleMeshes.fetch_add(localVisibleMeshes, std::memory_order_relaxed);
+            if (localCulledFrustumMeshes > 0) drawData->CpuCullingStats.scene.meshesCulledFrustum.fetch_add(localCulledFrustumMeshes, std::memory_order_relaxed);
+            if (localCulledSmallMeshes > 0) drawData->CpuCullingStats.scene.meshesCulledSmall.fetch_add(localCulledSmallMeshes, std::memory_order_relaxed);
+#endif
             };
 
         const auto& staticEntities = transformPool->GetStorage().GetStaticEntities();
@@ -275,14 +312,14 @@ namespace Syn
         std::optional<tf::Task> staticTask;
         auto chunkGroup = &drawData->Chunks;
 
-        if (settings->culling.spotLightShadowSpatialAcceleration == SpatialAccelerationType::StaticBvh && chunkGroup->chunkCounter.load(std::memory_order_relaxed) > 0)
+        if (settings->culling.geometrySpatialAcceleration == SpatialAccelerationType::StaticBvh && chunkGroup->chunkCounter.load(std::memory_order_relaxed) > 0)
         {
             chunkGroup->visibleChunkCount.store(0, std::memory_order_relaxed);
 
             uint32_t activeChunks = chunkGroup->chunkCounter.load(std::memory_order_relaxed);
 
             staticTask = this->ForEachIndex(uint32_t(0), activeChunks, uint32_t(1), subflow, "Update Static Chunks",
-                [settings, chunkGroup, staticEntities, cullFunc, &cameraComp](uint32_t chunkIdx) {
+                [settings, drawData, chunkGroup, staticEntities, cullFunc, &cameraComp](uint32_t chunkIdx) {
                     const auto& chunk = chunkGroup->chunks[chunkIdx];
 
                     IntersectionType visibility = IntersectionType::Intersect;
@@ -290,9 +327,17 @@ namespace Syn
                     if (settings->culling.enableFrustumCulling && settings->culling.enableChunkFrustumCulling)
                     {
                         visibility = CollisionTester::TestAabbFrustumIntersectionType(chunk.minBounds, chunk.maxBounds, cameraComp.frustum);
-                        if (visibility == IntersectionType::Outside) return;
+                        if (visibility == IntersectionType::Outside) {
+#ifndef SYN_DIST
+                            drawData->CpuCullingStats.scene.chunksCulledFrustum.fetch_add(1, std::memory_order_relaxed);
+#endif
+                            return;
+                        }
                     }
 
+#ifndef SYN_DIST
+                    drawData->CpuCullingStats.scene.visibleChunks.fetch_add(1, std::memory_order_relaxed);
+#endif
                     uint32_t slot = chunkGroup->visibleChunkCount.fetch_add(1, std::memory_order_relaxed);
                     uint32_t packedId = chunkIdx;
                     if (visibility == IntersectionType::Inside) packedId |= (1u << 31);
@@ -343,7 +388,7 @@ namespace Syn
                     drawData->Models.instanceBuffer.Write(frameIndex, drawData->Models.instances.Data(), instanceSize, 0);
                 }
 
-                if (settings->culling.spotLightShadowSpatialAcceleration == SpatialAccelerationType::StaticBvh)
+                if (settings->culling.geometrySpatialAcceleration == SpatialAccelerationType::StaticBvh)
                 {
                     uint32_t visibleCount = drawData->Chunks.visibleChunkCount.load(std::memory_order_relaxed);
                     VkDrawIndirectCommand cmd = drawData->Chunks.wireframeCmdTemplate;

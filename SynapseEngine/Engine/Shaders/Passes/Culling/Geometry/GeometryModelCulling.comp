@@ -26,6 +26,7 @@
 
 #include "../../../Includes/Core.glsl"
 #include "../../../Includes/Common/FrameGlobalContext.glsl"
+#include "../../../Includes/Common/GpuFrameStats.glsl"
 #include "../../../Includes/Common/Camera.glsl"
 #include "../../../Includes/Common/Transform.glsl"
 #include "../../../Includes/Common/Tag.glsl"
@@ -117,7 +118,10 @@ void main()
     if(ctx.enableModelFrustumCulling == 1)
     {
         visibility = TestFrustum(worldCollider, camera);
-        if (visibility == INTERSECTION_OUTSIDE) return;
+        if (visibility == INTERSECTION_OUTSIDE) {
+            SYN_STAT_ADD_SUBGROUP(ctx, scene, modelsCulledFrustum, 1u);
+            return;
+        }
     }
 
     // 6. Occlusion Culling Test
@@ -126,8 +130,11 @@ void main()
     bool enableDepthOcclusion = (ctx.enableModelOcclusionCulling == 1);
 
     if (IsSphereOccludedPerspective(worldCollider.center, worldCollider.radius, camera.view, camera.projVulkan, camera.params.x, camera.params.y, depthPyramid, screenRes, enableDepthOcclusion, screenSizePixels)) {
+        SYN_STAT_ADD_SUBGROUP(ctx, scene, modelsCulledHiz, 1u);
         return;
     }
+
+    SYN_STAT_ADD_VISIBLE_MODEL_SUBGROUP(ctx, scene);
 
     // 7. Fast-path: Process simple/small models directly
     uint safeMeshCount = mAlloc.meshAllocationCount / 4;
@@ -135,6 +142,7 @@ void main()
     {
         // Calculate LOD
         uint lod = CalculateLodFromScreenSize(screenSizePixels, ctx.enableGeometryDynamicLod);
+        uint emittedMeshes = 0u;
         
         for(uint m = 0; m < safeMeshCount; ++m) {
             uint matIdx = GET_MATERIAL_INDEX(ctx.materialLookupBufferAddr, modelComp.materialOffset + m);
@@ -161,8 +169,10 @@ void main()
                 // Write Instance ID (and encode full visibility flag in the MSB)
                 uint payload = SET_BIT_TO(entityId, 31, visibility == INTERSECTION_INSIDE);
                 GET_INSTANCE(ctx.globalInstanceIndexBufferAddr, meshAlloc.instanceOffsets[pipeIdx][matType] + slotIndex) = payload;
+                emittedMeshes++;
             }
         }
+        SYN_STAT_ADD_VISIBLE_MESHES_SUBGROUP(ctx, scene, emittedMeshes);
         return;
     }
     #ifdef ENABLE_WORK_GRAPH

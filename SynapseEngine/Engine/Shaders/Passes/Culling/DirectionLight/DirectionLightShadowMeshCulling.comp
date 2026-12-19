@@ -16,9 +16,13 @@
 
 #version 460
 #extension GL_GOOGLE_include_directive : require
+#extension GL_KHR_shader_subgroup_basic : require
+#extension GL_KHR_shader_subgroup_arithmetic : require
+#extension GL_KHR_shader_subgroup_ballot : require
 
 #include "../../../Includes/Core.glsl"
 #include "../../../Includes/Common/FrameGlobalContext.glsl"
+#include "../../../Includes/Common/GpuFrameStats.glsl"
 #include "../../../Includes/Common/Camera.glsl"
 #include "../../../Includes/Common/Transform.glsl"
 #include "../../../Includes/Common/Model.glsl"
@@ -136,12 +140,18 @@ void main() {
     uint visibility = parentFullyInside ? INTERSECTION_INSIDE : INTERSECTION_INTERSECT;
     if (!parentFullyInside && ctx.enableMeshFrustumCulling == 1) {
         visibility = TestFrustum(worldCollider.center, worldCollider.radius, worldCollider.aabbMin, worldCollider.aabbMax, cascade);
-        if (visibility == INTERSECTION_OUTSIDE) return;
+        if (visibility == INTERSECTION_OUTSIDE) {
+            SYN_STAT_ADD_SUBGROUP(ctx, dirShadow, meshesCulledFrustum, 1u);
+            return;
+        }
     }
 
     // 10. Calculate LOD based on Main Camera screen size
     float mainCamScreenSize = CalculateSphereScreenSizePerspective(worldCollider.center, worldCollider.radius, camera.view, camera.proj, cameraNear, screenRes);
-    if (mainCamScreenSize < 1.0) return;
+    if (mainCamScreenSize < 1.0) {
+        SYN_STAT_ADD_SUBGROUP(ctx, dirShadow, meshesCulledSmall, 1u);
+        return;
+    }
 
     // 11. Precise Occlusion Culling using Directional Light HZB
     if (ctx.enableMeshOcclusionCulling == 1 && pc.isStaticPhase == 0) {
@@ -150,6 +160,7 @@ void main() {
         
         float shadowScreenSizePixels = 0.0;
         if (IsSphereOccludedAtlasOrtho(worldCollider.center, worldCollider.radius, shadowViewProj, shadowAtlasRect, shadowDepthPyramid, float(ctx.directionLightShadowAtlasSize), ctx.directionLightShadowHizMipLevels, shadowScreenSizePixels)) {
+            SYN_STAT_ADD_SUBGROUP(ctx, dirShadow, meshesCulledHiz, 1u);
             return;
         }
     }
@@ -179,5 +190,6 @@ void main() {
         // Write the encoded payload to the instance buffer
         uint bufferIndex = (meshAlloc.instanceOffsets[pipeIdx][matType] * ctx.directionLightShadowMultiplier) + slotIndex;
         GET_INSTANCE(ctx.directionLightShadowInstanceBufferAddr, bufferIndex) = finalPayload;
+        SYN_STAT_ADD_VISIBLE_MESHES_SUBGROUP(ctx, dirShadow, 1u);
     }
 }

@@ -54,8 +54,8 @@ namespace Syn {
                 _state.selectedEntity = arg.entity;
             }
             else if constexpr (std::is_same_v<T, HierarchyToggleExpandIntent>) {
-                if (arg.expand) _expandedNodes.insert(arg.entity);
-                else _expandedNodes.erase(arg.entity);
+                if (arg.expand) _collapsedNodes.erase(arg.entity);
+                else _collapsedNodes.insert(arg.entity);
                 _isDirty = true;
             }
             else if constexpr (std::is_same_v<T, HierarchyToggleVisibilityIntent>) {
@@ -68,7 +68,7 @@ namespace Syn {
             else if constexpr (std::is_same_v<T, HierarchyCreateEntityIntent>) {
                 EntityID newEnt = _hierarchyApi->CreateEntity(arg.type, arg.parent);
                 if (arg.parent != NULL_ENTITY) {
-                    _expandedNodes.insert(arg.parent);
+                    _collapsedNodes.erase(arg.parent);
                 }
                 _selectionApi->SetSelectedEntity(newEnt);
             }
@@ -102,23 +102,23 @@ namespace Syn {
                 }
             }
             else if constexpr (std::is_same_v<T, HierarchyExpandAllIntent>) {
-                for (EntityID root : _hierarchyApi->GetRootEntities()) {
-                    ExpandAllNodes(root);
-                }
+                _collapsedNodes.clear();
                 _isDirty = true;
             }
             else if constexpr (std::is_same_v<T, HierarchyCollapseAllIntent>) {
-                _expandedNodes.clear();
+                for (EntityID root : _hierarchyApi->GetRootEntities()) {
+                    CollapseAllNodes(root);
+                }
                 _isDirty = true;
             }
             }, intent);
     }
 
-    void HierarchyViewModel::ExpandAllNodes(EntityID entity) {
+    void HierarchyViewModel::CollapseAllNodes(EntityID entity) {
         if (_hierarchyApi->HasChildren(entity)) {
-            _expandedNodes.insert(entity);
+            _collapsedNodes.insert(entity);
             for (EntityID child : _hierarchyApi->GetChildren(entity)) {
-                ExpandAllNodes(child);
+                CollapseAllNodes(child);
             }
         }
     }
@@ -143,7 +143,7 @@ namespace Syn {
                 [](char c1, char c2) { return std::tolower(static_cast<unsigned char>(c1)) == std::tolower(static_cast<unsigned char>(c2)); }) != name.end();
 
         bool hasChildren = _hierarchyApi->HasChildren(entity);
-        bool isExpanded = _expandedNodes.contains(entity) || !_state.searchQuery.empty();
+        bool isExpanded = !_collapsedNodes.contains(entity) || !_state.searchQuery.empty();
 
         size_t nodeIndex = _state.flatNodes.size();
 

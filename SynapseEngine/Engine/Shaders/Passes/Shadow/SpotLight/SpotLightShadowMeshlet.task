@@ -20,6 +20,7 @@
 
 #include "../../../Includes/Core.glsl"
 #include "../../../Includes/Common/FrameGlobalContext.glsl"
+#include "../../../Includes/Common/GpuFrameStats.glsl"
 #include "../../../Includes/Common/Mesh.glsl"
 #include "../../../Includes/Common/Animation.glsl"
 #include "../../../Includes/Common/Model.glsl"
@@ -35,6 +36,11 @@ layout(local_size_x = 32, local_size_y = 1, local_size_z = 1) in;
 taskPayloadSharedEXT ShadowTaskPayload payload;
 
 shared uint survivingMeshletCount;
+#ifdef SYN_ENABLE_GPU_STATS
+shared uint culledConeCount;
+shared uint culledFrustumCount;
+shared uint culledHizCount;
+#endif
 shared mat4 sMeshletToWorld;
 shared mat4 sMeshletToWorldIT;
 
@@ -94,6 +100,11 @@ void main() {
     if (threadIdx == 0) {
 
         survivingMeshletCount = 0;
+#ifdef SYN_ENABLE_GPU_STATS
+        culledConeCount = 0u;
+        culledFrustumCount = 0u;
+        culledHizCount = 0u;
+#endif
         payload.drawId = gl_DrawID;
         payload.entityId = entityId;
         payload.transformDenseIdx = transformDenseIndex;
@@ -149,6 +160,9 @@ void main() {
         if (pc.disableConeCulling == 0 && ctx.enableMeshletConeCulling == 1) {
             if (TestConeCullingLight(worldCollider, spotCollider.worldPos)) {
                 isVisible = false;
+#ifdef SYN_ENABLE_GPU_STATS
+                atomicAdd(culledConeCount, 1u);
+#endif
             }
         }
 
@@ -156,6 +170,9 @@ void main() {
         if (isVisible && !isParentFullyInside && ctx.enableMeshletFrustumCulling == 1) {
             if (!TestConeSphere(spotCollider.worldPos, spotCollider.worldDir, spotCollider.range, spotCollider.outerAngleCos, spotCollider.outerAngleSin, worldCollider.center, worldCollider.radius)) {
                 isVisible = false;
+#ifdef SYN_ENABLE_GPU_STATS
+                atomicAdd(culledFrustumCount, 1u);
+#endif
             }
         }
 
@@ -166,6 +183,9 @@ void main() {
             float shadowScreenSizePixels = 0.0;
             if (false && IsSphereOccludedAtlasPerspective(worldCollider.center, worldCollider.radius, shadowComp.view, shadowComp.proj, shadowComp.planes.x, shadowComp.planes.y, shadowComp.atlasRect, shadowDepthPyramid, float(ctx.spotLightShadowAtlasSize), ctx.spotLightShadowHizMipLevels, shadowScreenSizePixels)) {
                 isVisible = false;
+#ifdef SYN_ENABLE_GPU_STATS
+                atomicAdd(culledHizCount, 1u);
+#endif
             }
         }
 
@@ -179,6 +199,12 @@ void main() {
     barrier();
 
     if (threadIdx == 0) {
+#ifdef SYN_ENABLE_GPU_STATS
+        uint testedInGroup = (isValidInstance && meshletGroupOffset < submeshData.meshletCount)
+            ? min(32u, submeshData.meshletCount - meshletGroupOffset)
+            : 0u;
+        SYN_STAT_RECORD_MESHLETS(ctx, spotShadow, testedInGroup, survivingMeshletCount, culledConeCount, culledFrustumCount, culledHizCount);
+#endif
         EmitMeshTasksEXT(survivingMeshletCount, 1, 1);
     }
 }

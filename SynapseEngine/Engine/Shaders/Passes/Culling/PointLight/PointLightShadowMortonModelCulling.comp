@@ -22,6 +22,7 @@
 
 #include "../../../Includes/Core.glsl"
 #include "../../../Includes/Common/FrameGlobalContext.glsl"
+#include "../../../Includes/Common/GpuFrameStats.glsl"
 #include "../../../Includes/Common/Camera.glsl"
 #include "../../../Includes/Common/Transform.glsl"
 #include "../../../Includes/Common/Tag.glsl"
@@ -127,12 +128,20 @@ void main() {
         uint visibility = chunkFullyInside ? INTERSECTION_INSIDE : INTERSECTION_INTERSECT;
         if (!chunkFullyInside && ctx.enableModelFrustumCulling == 1) { 
             visibility = TestSphere(worldCollider, lightCollider.center, lightCollider.radius);
-            if (visibility == INTERSECTION_OUTSIDE) continue;
+            if (visibility == INTERSECTION_OUTSIDE) {
+                SYN_STAT_ADD_SUBGROUP(ctx, pointShadow, modelsCulledFrustum, 1u);
+                continue;
+            }
         }
 
         // 6. Calculate LOD based on Main Camera screen size
         float mainCamScreenSize = CalculateSphereScreenSizePerspective(worldCollider.center, worldCollider.radius, camera.view, camera.proj, cameraNear, screenRes);
-        if (mainCamScreenSize < 1.0) continue;
+        if (mainCamScreenSize < 1.0) {
+            SYN_STAT_ADD_SUBGROUP(ctx, pointShadow, modelsCulledSmall, 1u);
+            continue;
+        }
+
+        SYN_STAT_ADD_VISIBLE_MODEL_SUBGROUP(ctx, pointShadow);
 
         // 7. Encode Payload for sort/draw phase
         uint entityData = (entityId & 0x7FFFFFFF);

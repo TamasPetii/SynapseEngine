@@ -37,14 +37,14 @@ namespace Syn {
     private:
         void RebuildFlatList();
         bool TraverseAndFlatten(EntityID entity, int depth);
-        void ExpandAllNodes(EntityID entity);
+        void CollapseAllNodes(EntityID entity);
     private:
         IHierarchyApi* _hierarchyApi = nullptr;
         ISelectionApi* _selectionApi = nullptr;
 		ITagApi* _tagApi = nullptr;
 
         HierarchyState _state;
-        std::unordered_set<EntityID> _expandedNodes;
+        std::unordered_set<EntityID> _collapsedNodes;
 
 		bool _isDirty = true;
         uint64_t _lastEngineVersion = 0;

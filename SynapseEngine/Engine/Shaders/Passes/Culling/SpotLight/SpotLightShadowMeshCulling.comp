@@ -16,9 +16,13 @@
 
 #version 460
 #extension GL_GOOGLE_include_directive : require
+#extension GL_KHR_shader_subgroup_basic : require
+#extension GL_KHR_shader_subgroup_arithmetic : require
+#extension GL_KHR_shader_subgroup_ballot : require
 
 #include "../../../Includes/Core.glsl"
 #include "../../../Includes/Common/FrameGlobalContext.glsl"
+#include "../../../Includes/Common/GpuFrameStats.glsl"
 #include "../../../Includes/Common/Camera.glsl"
 #include "../../../Includes/Common/Transform.glsl"
 #include "../../../Includes/Common/Model.glsl"
@@ -134,12 +138,18 @@ void main() {
     uint visibility = parentFullyInside ? INTERSECTION_INSIDE : INTERSECTION_INTERSECT;
     if (!parentFullyInside && ctx.enableMeshFrustumCulling == 1) {
         visibility = TestConeSphereState(lightCollider.worldPos, lightCollider.worldDir, lightCollider.range, lightCollider.outerAngleCos, lightCollider.outerAngleSin, worldCollider.center, worldCollider.radius);
-        if (visibility == INTERSECTION_OUTSIDE) return;
+        if (visibility == INTERSECTION_OUTSIDE) {
+            SYN_STAT_ADD_SUBGROUP(ctx, spotShadow, meshesCulledFrustum, 1u);
+            return;
+        }
     }
 
     // 9. Zero Triangle Culling (LOD check via Main Camera)
     float mainCamScreenSize = CalculateSphereScreenSizePerspective(worldCollider.center, worldCollider.radius, camera.view, camera.proj, cameraNear, screenRes);
-    if (mainCamScreenSize < 1.0) return;
+    if (mainCamScreenSize < 1.0) {
+        SYN_STAT_ADD_SUBGROUP(ctx, spotShadow, meshesCulledSmall, 1u);
+        return;
+    }
 
     uint lod = CalculateLodFromScreenSize(mainCamScreenSize, ctx.enableSpotLightShadowDynamicLod, ctx.spotLightShadowLodBias);
 

@@ -24,12 +24,27 @@ namespace Syn {
         std::string query;
     };
 
-    struct StatisticsSwitchTabIntent {
-        StatCategory tab;
+    struct StatisticsSetCategoryIntent {
+        StatCategory category;
+    };
+
+    struct StatisticsSetSortModeIntent {
+        StatSortMode mode;
+    };
+
+    struct StatisticsTogglePauseIntent {
+        bool paused;
+    };
+
+    struct StatisticsSetRefreshIntervalIntent {
+        float intervalSec;
     };
 
     using StatisticsIntent = std::variant<
         StatisticsSetSearchQueryIntent,
-        StatisticsSwitchTabIntent
+        StatisticsSetCategoryIntent,
+        StatisticsSetSortModeIntent,
+        StatisticsTogglePauseIntent,
+        StatisticsSetRefreshIntervalIntent
     >;
 }

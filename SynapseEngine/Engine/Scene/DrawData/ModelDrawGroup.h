@@ -57,6 +57,13 @@ namespace Syn
         uint32_t maxMeshCullingBatches = 0;
         size_t requiredMaterialBufferSize = 0;
 
+        // Exact unpadded scene geometry totals (recomputed only when scene render buffers rebuild)
+        uint32_t uniqueModelCount = 0;
+        uint32_t uniqueMeshCount = 0;
+        uint32_t totalModelInstances = 0;
+        uint32_t totalMeshInstances = 0;
+        uint32_t totalMeshletInstances = 0;
+
         uint64_t maxPossibleVertices = 0;
         uint64_t maxPossibleIndices = 0;
         uint64_t maxPossibleTriangles = 0;
