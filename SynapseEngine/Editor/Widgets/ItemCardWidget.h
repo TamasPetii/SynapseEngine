@@ -23,6 +23,8 @@ namespace Syn::UI {
         std::function<void()> onClick;
         std::function<void()> onDoubleClick;
         std::function<void()> onDragDropSource;
+        std::function<void()> onContextMenu;
+        std::function<void()> onTooltip;
     };
 
     struct ItemCardDesc {
@@ -33,6 +35,12 @@ namespace Syn::UI {
         ImVec2 uv0 = ImVec2(0.0f, 0.0f);
         ImVec2 uv1 = ImVec2(1.0f, 1.0f);
         ImVec4 imageTint = ImVec4(1.0f, 1.0f, 1.0f, 1.0f);
+
+        // Optional vector icon studio card styling (used when texture == 0)
+        const char* glyph = nullptr;
+        ImVec4 glyphColor = ImVec4(0.0f, 0.0f, 0.0f, 0.0f);
+        const char* badge = nullptr;
+        ImVec4 accentColor = ImVec4(0.0f, 0.0f, 0.0f, 0.0f);
 
         bool selected = false;
         ItemCardEvents events;

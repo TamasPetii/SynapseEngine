@@ -27,6 +27,10 @@ namespace Syn
         virtual ~IFileSystemApi() = default;
 
         virtual std::vector<FileEntry> GetEntries(const std::string& directoryPath) const = 0;
+        virtual std::vector<FileEntry> GetSubDirectories(const std::string& directoryPath) const = 0;
+        virtual bool HasSubDirectories(const std::string& directoryPath, bool includeHidden = false) const = 0;
+        virtual std::vector<FileEntry> SearchEntriesRecursive(const std::string& directoryPath, const std::string& query, bool includeHidden = false) const = 0;
+        virtual bool CreateDirectory(const std::string& parentPath, const std::string& folderName) const = 0;
         virtual std::string GetParentPath(const std::string& path) const = 0;
         virtual bool IsValidPath(const std::string& path) const = 0;
     };

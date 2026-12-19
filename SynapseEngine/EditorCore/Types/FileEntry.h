@@ -15,6 +15,7 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
+#include <cstdint>
 #include <string>
 
 namespace Syn {
@@ -22,6 +23,8 @@ namespace Syn {
         std::string name;
         std::string path;
         std::string extension;
+        uint64_t sizeBytes = 0;
         bool isDirectory = false;
+        bool isHidden = false;
     };
 }

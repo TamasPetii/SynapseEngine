@@ -132,7 +132,7 @@ void Synapse::OnInit() {
     _guiManager->SetWindow(&GetWindow());
     _guiManager->SetLogoTexture(_iconManager->GetIconDescriptor(Syn::EditorIconType::Logo));
 
-    std::string absoluteAssetsPath = std::filesystem::absolute(ASSET_PATH).generic_string();
+    std::string absoluteAssetsPath = Syn::PathUtils::GetAbsolutePath(ASSET_PATH).generic_string();
 
     using MainMenuWin = Syn::EditorWindow<Syn::MainMenuView, Syn::MainMenuViewModel>;
     _guiManager->SetMainMenuWindow<MainMenuWin>(
