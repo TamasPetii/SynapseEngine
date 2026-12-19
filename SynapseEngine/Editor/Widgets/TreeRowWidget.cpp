@@ -85,7 +85,7 @@ namespace Syn::UI {
 
         // 2. Subtle vertical hierarchy guide lines for ancestor depths
         if (desc.depth > 0) {
-            const ImU32 guideCol = IM_COL32(90, 98, 118, 55);
+            const ImU32 guideCol = WithAlphaU32(p.textMuted, 0.28f);
             for (int d = 0; d < desc.depth; ++d) {
                 const float gx = std::floor(min.x + kLeftPad + d * kIndentStep + kChevronSlotW * 0.5f) + 0.5f;
                 dl->AddLine(ImVec2(gx, min.y), ImVec2(gx, max.y), guideCol, 1.0f);
@@ -197,7 +197,7 @@ namespace Syn::UI {
                 const ImVec2 textSize = ImGui::CalcTextSize(desc.label);
                 const ImVec4 textCol = !desc.isVisible
                     ? p.textMuted
-                    : (desc.isSelected ? p.textPrimary : (rowHovered ? p.textPrimary : ImVec4(0.84f, 0.86f, 0.90f, 1.0f)));
+                    : (desc.isSelected ? p.textPrimary : (rowHovered ? p.textPrimary : ImVec4(0.865f, 0.850f, 0.830f, 1.0f)));
                 dl->AddText(
                     ImGui::GetFont(),
                     ImGui::GetFontSize(),

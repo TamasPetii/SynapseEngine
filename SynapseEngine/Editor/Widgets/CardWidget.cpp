@@ -23,7 +23,26 @@
 
 namespace Syn::UI {
 
+    namespace {
+        CardExpandCommand s_activeExpandCommand = CardExpandCommand::None;
+    }
+
+    ScopedCardExpandCommand::ScopedCardExpandCommand(CardExpandCommand cmd)
+        : _previous(s_activeExpandCommand) {
+        s_activeExpandCommand = cmd;
+    }
+
+    ScopedCardExpandCommand::~ScopedCardExpandCommand() {
+        s_activeExpandCommand = _previous;
+    }
+
     bool BeginCard(const char* label, const char* icon, bool& isOpen) {
+        if (s_activeExpandCommand == CardExpandCommand::ExpandAll) {
+            isOpen = true;
+        } else if (s_activeExpandCommand == CardExpandCommand::CollapseAll) {
+            isOpen = false;
+        }
+
         const auto& theme = GetTheme();
         const auto& p = theme.palette;
         const auto& m = theme.metrics;

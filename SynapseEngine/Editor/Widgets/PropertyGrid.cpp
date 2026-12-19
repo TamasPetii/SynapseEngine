@@ -16,11 +16,11 @@
 
 #include "PropertyGrid.h"
 #include "Controls.h"
-#include "Editor/Manager/EditorIcons.h"
 #include "Editor/Style/EditorTheme.h"
 #include "Editor/Style/DrawPrimitives.h"
 #include <imgui_internal.h>
 #include <algorithm>
+#include <cmath>
 
 namespace Syn::UI {
 
@@ -35,7 +35,7 @@ namespace Syn::UI {
             ImGuiTableFlags_NoSavedSettings;
 
         ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(8.0f, 4.0f));
-        ImGui::PushStyleColor(ImGuiCol_TableBorderLight, ImVec4(0.160f, 0.175f, 0.210f, 0.35f));
+        ImGui::PushStyleColor(ImGuiCol_TableBorderLight, ImVec4(0.220f, 0.204f, 0.186f, 0.35f));
 
         const float availW = std::max(1.0f, ImGui::GetContentRegionAvail().x);
 
@@ -92,23 +92,38 @@ namespace Syn::UI {
 
         ImGui::TableNextRow();
         ImGui::TableSetColumnIndex(0);
-        ImGui::AlignTextToFramePadding();
 
         if (indentLevel > 0) {
-            float indentSize = indentLevel * 14.0f;
-            ImGui::Indent(indentSize);
+            constexpr float kStep = 14.0f;
+            constexpr float kBranchW = 7.0f;
+            constexpr float kTextGap = 6.0f;
+            const float totalIndent = (indentLevel - 1) * kStep + 6.0f + kBranchW + kTextGap;
 
-            ImGui::TextColored(p.textMuted, SYN_ICON_LEVEL_DOWN_ALT);
-            ImGui::SameLine(0, 5.0f);
+            const ImVec2 cellStart = ImGui::GetCursorScreenPos();
+            const float frameH = ImGui::GetFrameHeight();
+            const float cy = std::floor(cellStart.y + frameH * 0.5f) + 0.5f;
+            const float rowTop = std::floor(cellStart.y + 2.0f) + 0.5f;
+            const float rowBot = std::floor(cellStart.y + frameH - 2.0f) + 0.5f;
+            const ImU32 guideCol = WithAlphaU32(p.textMuted, 0.45f);
+            ImDrawList* dl = ImGui::GetWindowDrawList();
+
+            for (int d = 0; d < indentLevel - 1; ++d) {
+                const float gx = std::floor(cellStart.x + 5.0f + d * kStep) + 0.5f;
+                dl->AddLine(ImVec2(gx, rowTop), ImVec2(gx, rowBot), guideCol, 1.0f);
+            }
+
+            const float bx = std::floor(cellStart.x + 5.0f + (indentLevel - 1) * kStep) + 0.5f;
+            dl->AddLine(ImVec2(bx, rowTop), ImVec2(bx, cy), guideCol, 1.0f);
+            dl->AddLine(ImVec2(bx, cy), ImVec2(bx + kBranchW, cy), guideCol, 1.0f);
+
+            ImGui::Dummy(ImVec2(totalIndent, 0.0f));
+            ImGui::SameLine(0.0f, 0.0f);
         }
 
+        ImGui::AlignTextToFramePadding();
         ImGui::PushStyleColor(ImGuiCol_Text, p.textSecondary);
         ImGui::TextUnformatted(label, ImGui::FindRenderedTextEnd(label));
         ImGui::PopStyleColor();
-
-        if (indentLevel > 0) {
-            ImGui::Unindent(indentLevel * 14.0f);
-        }
 
         ImGui::TableSetColumnIndex(1);
         ImGui::SetNextItemWidth(-FLT_MIN);

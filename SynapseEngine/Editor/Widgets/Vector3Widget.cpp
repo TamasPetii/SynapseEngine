@@ -91,8 +91,8 @@ namespace Syn::UI {
             ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, rounding);
             ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.0f);
             ImGui::PushStyleColor(ImGuiCol_FrameBg, p.bgInset);
-            ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, ImVec4(0.075f, 0.082f, 0.100f, 1.0f));
-            ImGui::PushStyleColor(ImGuiCol_FrameBgActive, ImVec4(0.098f, 0.110f, 0.135f, 1.0f));
+            ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, p.bgInsetHover);
+            ImGui::PushStyleColor(ImGuiCol_FrameBgActive, p.bgInsetActive);
 
             if (ImGui::DragFloat(dragId, &value, 0.1f, 0.0f, 0.0f, "%.3f")) {
                 changed = true;
@@ -113,8 +113,8 @@ namespace Syn::UI {
             dl->AddRectFilled(
                 ImVec2(dragMin.x, dragMin.y),
                 ImVec2(dragMin.x + rounding, dragMax.y),
-                ToU32(dragActive ? ImVec4(0.098f, 0.110f, 0.135f, 1.0f)
-                                 : (dragHovered ? ImVec4(0.075f, 0.082f, 0.100f, 1.0f) : p.bgInset))
+                ToU32(dragActive ? p.bgInsetActive
+                                 : (dragHovered ? p.bgInsetHover : p.bgInset))
             );
             // Re-stamp right edge of cap cleanly over the seam
             dl->AddLine(

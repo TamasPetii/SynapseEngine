@@ -18,6 +18,22 @@
 #include <imgui.h>
 
 namespace Syn::UI {
+    enum class CardExpandCommand {
+        None,
+        ExpandAll,
+        CollapseAll
+    };
+
+    class ScopedCardExpandCommand {
+    public:
+        explicit ScopedCardExpandCommand(CardExpandCommand cmd);
+        ~ScopedCardExpandCommand();
+        ScopedCardExpandCommand(const ScopedCardExpandCommand&) = delete;
+        ScopedCardExpandCommand& operator=(const ScopedCardExpandCommand&) = delete;
+    private:
+        CardExpandCommand _previous = CardExpandCommand::None;
+    };
+
     bool BeginCard(const char* label, const char* icon, bool& isOpen);
     void EndCard();
 }

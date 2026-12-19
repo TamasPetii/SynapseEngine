@@ -18,6 +18,7 @@
 #include "Editor/Manager/EditorIcons.h"
 #include "Engine/Render/ComputeGroupSize.h"
 #include "Editor/Widgets/CardWidget.h"
+#include "Editor/Widgets/Controls.h"
 #include "Editor/Widgets/PropertyGrid.h"
 #include "Editor/Widgets/Vector3Widget.h"
 #include "Editor/Style/EditorTheme.h"
@@ -34,28 +35,29 @@ namespace Syn {
         SceneSettings settings = state.sceneSettings;
         bool changed = false;
 
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(12, 12));
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8, 8));
+        const ImGuiWindowFlags windowFlags = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse;
 
-        if (ImGui::Begin(SYN_ICON_SLIDERS_H " Graphics & Environment")) {
+        if (ImGui::Begin(SYN_ICON_SLIDERS_H " Graphics & Environment", nullptr, windowFlags)) {
+
+            Syn::UI::CardExpandCommand expandCmd = Syn::UI::CardExpandCommand::None;
+            RenderTopBar(expandCmd);
+
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(4.0f, 4.0f));
+            if (ImGui::BeginChild("##SettingsCardsScroll", ImVec2(0.0f, 0.0f), ImGuiChildFlags_AlwaysUseWindowPadding)) {
+                Syn::UI::ScopedCardExpandCommand expandScope(expandCmd);
 
             auto getCardState = [this](const std::string& name) -> bool& {
                 if (_cardStates.find(name) == _cardStates.end()) _cardStates[name] = true;
                 return _cardStates[name];
                 };
 
-            auto drawSectionHeader = [](const char* title) {
-                const auto& theme = Syn::UI::GetTheme();
-                ImGui::TableNextRow();
-                ImGui::TableSetColumnIndex(0);
-                ImGui::Spacing();
-                Syn::UI::ScopedFont semiBold(theme.fonts.semiBold);
-                ImGui::TextColored(theme.palette.textPrimary, "%s", title);
-                };
-
             constexpr const char* CardGlobalPipelineTitle = "Global Pipeline";
             if (Syn::UI::BeginCard(CardGlobalPipelineTitle, SYN_ICON_GLOBE, getCardState(CardGlobalPipelineTitle))) {
 
                 if (Syn::UI::BeginPropertyGrid("GlobalPipelineGrid")) {
+                    Syn::UI::PropertySectionHeader("Output & Pipeline");
+
                     const char* resolutionNames[] = {
                         "Viewport",
                         "FullHD (1920x1080)",
@@ -109,6 +111,10 @@ namespace Syn {
                             settings.lighting.msaaSamples = msaaValues[currentMsaaIndex];
                             changed = true;
                         }
+
+                        Syn::UI::PropertySeparator();
+                        Syn::UI::PropertySectionHeader("Forward+ Clustering");
+
                         const char* techniqueNames[] = {
                             "DHBAC (Synapse)",
                             "DHAC (Synapse)",
@@ -120,12 +126,12 @@ namespace Syn {
 
                         int currentTechnique = (int)settings.lighting.forwardPlusTechnique;
 
-                        Syn::UI::BeginProperty("Technique");
+                        Syn::UI::BeginProperty("Technique", 1);
 
                         const float buttonSize = ImGui::GetFrameHeight();
                         const float spacing = ImGui::GetStyle().ItemInnerSpacing.x;
 
-                        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.35f, 0.35f, 1.0f));
+                        ImGui::PushStyleColor(ImGuiCol_Text, Syn::UI::GetTheme().palette.error);
                         if (ImGui::Button("?##TechHelp", ImVec2(buttonSize, buttonSize))) {
                             ImGui::OpenPopup("ForwardPlusHelpPopup");
                         }
@@ -216,7 +222,7 @@ namespace Syn {
                         };
                         int currentAlgo = (int)settings.lighting.clusterLightCullingAlgorithm;
 
-                        Syn::UI::BeginProperty("Light Culling Path");
+                        Syn::UI::BeginProperty("Light Culling Path", 1);
                         if (ImGui::Combo("##FwPlusLightCullingAlgo", &currentAlgo, cullingAlgoNames, IM_ARRAYSIZE(cullingAlgoNames))) {
                             settings.lighting.clusterLightCullingAlgorithm = (ClusterLightCullingAlgorithm)currentAlgo;
                             changed = true;
@@ -228,7 +234,7 @@ namespace Syn {
                         };
                         int currentCullingShape = (int)settings.lighting.clusterLightCullingShape;
 
-                        Syn::UI::BeginProperty("Cluster Culling Shape");
+                        Syn::UI::BeginProperty("Cluster Culling Shape", 1);
                         if (ImGui::Combo("##FwPlusCullingShape", &currentCullingShape, cullingShapeNames, IM_ARRAYSIZE(cullingShapeNames))) {
                             settings.lighting.clusterLightCullingShape = (ClusterLightCullingShape)currentCullingShape;
                             changed = true;
@@ -240,7 +246,7 @@ namespace Syn {
                         };
                         int currentDispatchMode = (int)settings.lighting.clusterLightDispatchMode;
 
-                        Syn::UI::BeginProperty("Light Dispatch Mode");
+                        Syn::UI::BeginProperty("Light Dispatch Mode", 1);
                         if (ImGui::Combo("##FwPlusLightDispatchMode", &currentDispatchMode, dispatchModeNames, IM_ARRAYSIZE(dispatchModeNames))) {
                             settings.lighting.clusterLightDispatchMode = (ClusterLightDispatchMode)currentDispatchMode;
                             changed = true;
@@ -252,7 +258,7 @@ namespace Syn {
                         };
                         int currentCollabThreads = (int)settings.lighting.clusterCollaborativeThreadCount;
 
-                        Syn::UI::BeginProperty("Collab Thread Count");
+                        Syn::UI::BeginProperty("Collab Thread Count", 1);
                         if (ImGui::Combo("##FwPlusCollabThreads", &currentCollabThreads, collabThreadNames, IM_ARRAYSIZE(collabThreadNames))) {
                             settings.lighting.clusterCollaborativeThreadCount = (ClusterCollaborativeThreadCount)currentCollabThreads;
                             changed = true;
@@ -264,7 +270,7 @@ namespace Syn {
                         };
                         int currentSlicingMode = (int)settings.lighting.clusterSlicingMode;
 
-                        Syn::UI::BeginProperty("Cluster Slicing Mode");
+                        Syn::UI::BeginProperty("Cluster Slicing Mode", 1);
                         if (ImGui::Combo("##FwPlusSlicingMode", &currentSlicingMode, slicingModeNames, IM_ARRAYSIZE(slicingModeNames))) {
                             settings.lighting.clusterSlicingMode = (ClusterSlicingMode)currentSlicingMode;
                             changed = true;
@@ -289,7 +295,7 @@ namespace Syn {
                             }
                         }
 
-                        Syn::UI::BeginProperty("Compute Tile Size");
+                        Syn::UI::BeginProperty("Compute Tile Size", 1);
                         if (ImGui::Combo("##TileSize", &currentTileSizeIndex, sliderNames, IM_ARRAYSIZE(sliderNames))) {
                             settings.lighting.tileSize = sizes[currentTileSizeIndex];
                             changed = true;
@@ -305,7 +311,7 @@ namespace Syn {
                             }
                         }
 
-                        Syn::UI::BeginProperty("Max Slices / Tile");
+                        Syn::UI::BeginProperty("Max Slices / Tile", 1);
                         if (ImGui::Combo("##FwPlusMaxSlices", &currentMaxSlicesIndex, maxSliceNames, IM_ARRAYSIZE(maxSliceNames))) {
                             settings.lighting.maxSlicesPerTile = maxSliceValues[currentMaxSlicesIndex];
                             changed = true;
@@ -338,20 +344,33 @@ namespace Syn {
                                 changed = true;
                             }
 
-                            Syn::UI::BeginProperty("DHBAC Hi-Z Sample Mip");
+                            Syn::UI::BeginProperty("DHBAC Hi-Z Sample Mip", 1);
                             if (ImGui::Combo("##FwPlusDhbacHizSampleMip", &currentSampleMip, hizSampleMipNames, maxAllowedMip + 1)) {
                                 settings.lighting.dhbacHizSampleMip = static_cast<uint32_t>(currentSampleMip);
                                 changed = true;
                             }
                         }
 
-                        changed |= Syn::UI::PropertyCheckbox("Opaque Light Culling", settings.lighting.enableForwardPlusOpaqueClustering);
-                        changed |= Syn::UI::PropertyCheckbox("Transparent Light Culling", settings.lighting.enableForwardPlusTransparentClustering);
+                        changed |= Syn::UI::PropertyCheckbox("Opaque Light Culling", settings.lighting.enableForwardPlusOpaqueClustering, 1);
+                        changed |= Syn::UI::PropertyCheckbox("Transparent Light Culling", settings.lighting.enableForwardPlusTransparentClustering, 1);
+                    }
+                    else
+                    {
+                        Syn::UI::PropertySeparator();
+                        Syn::UI::PropertySectionHeader("Deferred Shading");
+                        Syn::UI::BeginProperty("Mode", 1);
+                        ImGui::TextColored(Syn::UI::GetTheme().palette.textMuted, "G-Buffer Pass Active");
                     }
 
                     Syn::UI::PropertySeparator();
+                    Syn::UI::PropertySectionHeader("Lighting & Shading");
+
                     changed |= Syn::UI::PropertySliderFloat("Ambient Strength", settings.lighting.ambientStrength, 0.0f, 1.0f);
                     changed |= Syn::UI::PropertySliderFloat("Emissive Strength", settings.lighting.emissiveStrength, 0.0f, 10.0f);
+                    changed |= Syn::UI::PropertyCheckbox("Emissive AO", settings.lighting.enableEmissiveAo);
+                    changed |= Syn::UI::PropertyCheckbox("Directional Lights", settings.lighting.enableDirectionalLights);
+                    changed |= Syn::UI::PropertyCheckbox("Point Lights", settings.lighting.enablePointLights);
+                    changed |= Syn::UI::PropertyCheckbox("Spot Lights", settings.lighting.enableSpotLights);
 
                     Syn::UI::EndPropertyGrid();
                 }
@@ -364,7 +383,7 @@ namespace Syn {
 
                 if (Syn::UI::BeginPropertyGrid("CullingGrid")) {
 
-                    drawSectionHeader("Hardware Culling Devices");
+                    Syn::UI::PropertySectionHeader("Hardware Culling Devices");
 
                     const char* deviceNames[] = { SYN_ICON_MICROCHIP " CPU", SYN_ICON_DESKTOP " GPU" };
 
@@ -387,7 +406,7 @@ namespace Syn {
 
                     Syn::UI::PropertySeparator();
 
-                    drawSectionHeader("Spatial Acceleration Structures");
+                    Syn::UI::PropertySectionHeader("Spatial Acceleration Structures");
 
                     const char* spatialAccNames[] = { "None", "Static BVH", "Morton BVH" };
                     auto DrawSpatialAccProperty = [&](const char* label, SpatialAccelerationType& type) {
@@ -436,7 +455,7 @@ namespace Syn {
 
                     Syn::UI::PropertySeparator();
 
-                    drawSectionHeader("Dynamic LOD");
+                    Syn::UI::PropertySectionHeader("Dynamic LOD");
                     changed |= Syn::UI::PropertyCheckbox("Main Geometry##DynamicLod", settings.culling.enableGeometryDynamicLod);
                     changed |= Syn::UI::PropertyCheckbox("DirLight Shadow##DynamicLod", settings.culling.enableDirectionLightShadowDynamicLod);
                     changed |= Syn::UI::PropertyCheckbox("PointLight Shadow##DynamicLod", settings.culling.enablePointLightShadowDynamicLod);
@@ -474,20 +493,6 @@ namespace Syn {
                         Syn::UI::BeginProperty("Sample Count", 1);
                         changed |= ImGui::DragInt("##SampleCount", &settings.postProcess.sampleCount, 1.0f, 1, 100);
                     }
-
-                    Syn::UI::EndPropertyGrid();
-                }
-            }
-            Syn::UI::EndCard();
-
-            constexpr const char* CardLightingTitle = "Lighting Features";
-            if (Syn::UI::BeginCard(CardLightingTitle, SYN_ICON_LIGHTBULB, getCardState(CardLightingTitle))) {
-
-                if (Syn::UI::BeginPropertyGrid("LightingFeaturesGrid")) {
-                    changed |= Syn::UI::PropertyCheckbox("Emissive AO", settings.lighting.enableEmissiveAo);
-                    changed |= Syn::UI::PropertyCheckbox("Directional Lights", settings.lighting.enableDirectionalLights);
-                    changed |= Syn::UI::PropertyCheckbox("Point Lights", settings.lighting.enablePointLights);
-                    changed |= Syn::UI::PropertyCheckbox("Spot Lights", settings.lighting.enableSpotLights);
 
                     Syn::UI::EndPropertyGrid();
                 }
@@ -579,7 +584,7 @@ namespace Syn {
 
                     Syn::UI::PropertySeparator();
 
-                    drawSectionHeader("Billboards");
+                    Syn::UI::PropertySectionHeader("Billboards");
                     changed |= Syn::UI::PropertyCheckbox("Cameras", settings.debug.enableBillboardCameras);
                     changed |= Syn::UI::PropertyCheckbox("Directional Lights", settings.debug.enableBillboardDirectionalLights);
                     changed |= Syn::UI::PropertyCheckbox("Point Lights", settings.debug.enableBillboardPointLights);
@@ -587,7 +592,7 @@ namespace Syn {
 
                     Syn::UI::PropertySeparator();
 
-                    drawSectionHeader("Light Wireframes");
+                    Syn::UI::PropertySectionHeader("Light Wireframes");
                     changed |= Syn::UI::PropertyCheckbox("Point Light Sphere", settings.debug.enablePointLightSphereWireframe);
                     changed |= Syn::UI::PropertyCheckbox("Point Light AABB", settings.debug.enablePointLightAabbWireframe);
                     changed |= Syn::UI::PropertyCheckbox("Spot Light Sphere", settings.debug.enableSpotLightSphereWireframe);
@@ -597,7 +602,7 @@ namespace Syn {
 
                     Syn::UI::PropertySeparator();
 
-                    drawSectionHeader("Geometry Wireframes");
+                    Syn::UI::PropertySectionHeader("Geometry Wireframes");
                     changed |= Syn::UI::PropertyCheckbox("Mesh AABB", settings.debug.enableWireframeMeshAabb);
                     changed |= Syn::UI::PropertyCheckbox("Mesh Sphere", settings.debug.enableWireframeMeshSphere);
                     changed |= Syn::UI::PropertyCheckbox("Meshlet AABB", settings.debug.enableWireframeMeshletAabb);
@@ -608,18 +613,18 @@ namespace Syn {
 
                     Syn::UI::PropertySeparator();
 
-                    drawSectionHeader("Forward+ Clusters");
+                    Syn::UI::PropertySectionHeader("Forward+ Clusters");
                     changed |= Syn::UI::PropertyCheckbox("Opaque Clusters", settings.debug.enableForwardPlusOpaqueClusterWireframe);
                     changed |= Syn::UI::PropertyCheckbox("Transparent Clusters", settings.debug.enableForwardPlusTransparentClusterWireframe);
 
                     Syn::UI::PropertySeparator();
 
-                    drawSectionHeader("Physics Colliders");
+                    Syn::UI::PropertySectionHeader("Physics Colliders");
                     changed |= Syn::UI::PropertyCheckbox("Physics Debug", settings.debug.enablePhysicsWireframe);
 
                     Syn::UI::PropertySeparator();
 
-                    drawSectionHeader("Editor Selection Outlines");
+                    Syn::UI::PropertySectionHeader("Editor Selection Outlines");
                     changed |= Syn::UI::PropertyCheckbox("Selected Entity Outline", settings.debug.enableSelectedOutline);
                     changed |= Syn::UI::PropertyCheckbox("Hierarchy Outline", settings.debug.enableSelectedHierarchyOutline);
 
@@ -635,56 +640,39 @@ namespace Syn {
 
                     changed |= Syn::UI::PropertyDragFloat("Thickness", settings.debug.outlineThickness, 0.1f, 1.0f, 10.0f, "%.1f", 1);
 
-                    Syn::UI::EndPropertyGrid();
-                }
-            }
-            Syn::UI::EndCard();
+                    Syn::UI::PropertySeparator();
 
-            constexpr const char* CardGridTitle = "Infinite Grid & Axes";
-            if (Syn::UI::BeginCard(CardGridTitle, SYN_ICON_TH, getCardState(CardGridTitle))) {
-
-                if (Syn::UI::BeginPropertyGrid("InfiniteGridGrid")) {
-
+                    Syn::UI::PropertySectionHeader("Infinite Grid & Axes");
                     changed |= Syn::UI::PropertyCheckbox("Enable Infinite Grid", settings.debug.enableInfiniteGrid);
 
                     if (settings.debug.enableInfiniteGrid) {
                         changed |= Syn::UI::PropertyDragFloat("Grid Scale", settings.debug.gridScale, 0.1f, 0.1f, 100.0f, "%.1f", 1);
                         changed |= Syn::UI::PropertyDragFloat("Fade Distance", settings.debug.fadeDistance, 1.0f, 10.0f, 1000.0f, "%.1f", 1);
-
-                        // Új vastagság beállítások
                         changed |= Syn::UI::PropertyDragFloat("Grid Line Thickness", settings.debug.gridThickness, 0.05f, 0.1f, 10.0f, "%.2f", 1);
                         changed |= Syn::UI::PropertyDragFloat("Axis Line Thickness", settings.debug.axisThickness, 0.05f, 0.1f, 10.0f, "%.2f", 1);
 
-                        Syn::UI::PropertySeparator();
-
-                        drawSectionHeader("Grid Planes & Main Color");
-
-                        Syn::UI::BeginProperty("Grid Color");
+                        Syn::UI::BeginProperty("Grid Color", 1);
                         if (ImGui::ColorEdit4("##GridColorPicker", glm::value_ptr(settings.debug.gridColor), ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaPreview)) {
                             changed = true;
                         }
 
-                        changed |= Syn::UI::PropertyCheckbox("Show XZ Plane (Floor)", settings.debug.gridShowXZ);
-                        changed |= Syn::UI::PropertyCheckbox("Show XY Plane (Wall)", settings.debug.gridShowXY);
-                        changed |= Syn::UI::PropertyCheckbox("Show YZ Plane (Wall)", settings.debug.gridShowYZ);
+                        changed |= Syn::UI::PropertyCheckbox("Show XZ Plane (Floor)", settings.debug.gridShowXZ, 1);
+                        changed |= Syn::UI::PropertyCheckbox("Show XY Plane (Wall)", settings.debug.gridShowXY, 1);
+                        changed |= Syn::UI::PropertyCheckbox("Show YZ Plane (Wall)", settings.debug.gridShowYZ, 1);
 
-                        Syn::UI::PropertySeparator();
-
-                        drawSectionHeader("World Axes & Custom Colors");
-
-                        changed |= Syn::UI::PropertyCheckbox("Show X Axis", settings.debug.gridShowAxisX);
+                        changed |= Syn::UI::PropertyCheckbox("Show X Axis", settings.debug.gridShowAxisX, 1);
                         ImGui::SameLine();
                         if (ImGui::ColorEdit4("##AxisXColorPicker", glm::value_ptr(settings.debug.axisXColor), ImGuiColorEditFlags_NoInputs)) {
                             changed = true;
                         }
 
-                        changed |= Syn::UI::PropertyCheckbox("Show Y Axis", settings.debug.gridShowAxisY);
+                        changed |= Syn::UI::PropertyCheckbox("Show Y Axis", settings.debug.gridShowAxisY, 1);
                         ImGui::SameLine();
                         if (ImGui::ColorEdit4("##AxisYColorPicker", glm::value_ptr(settings.debug.axisYColor), ImGuiColorEditFlags_NoInputs)) {
                             changed = true;
                         }
 
-                        changed |= Syn::UI::PropertyCheckbox("Show Z Axis", settings.debug.gridShowAxisZ);
+                        changed |= Syn::UI::PropertyCheckbox("Show Z Axis", settings.debug.gridShowAxisZ, 1);
                         ImGui::SameLine();
                         if (ImGui::ColorEdit4("##AxisZColorPicker", glm::value_ptr(settings.debug.axisZColor), ImGuiColorEditFlags_NoInputs)) {
                             changed = true;
@@ -696,11 +684,35 @@ namespace Syn {
             }
             Syn::UI::EndCard();
 
+            }
+            ImGui::EndChild();
+            ImGui::PopStyleVar();
+
             if (changed) {
                 vm.Dispatch(UpdateSceneSettingsIntent{ settings });
             }
         }
         ImGui::End();
         ImGui::PopStyleVar();
+    }
+
+    void SettingsView::RenderTopBar(UI::CardExpandCommand& outExpandCmd) {
+        const float barHeight = ImGui::GetFrameHeight();
+        ImGui::BeginChild("SettingsTopBar", ImVec2(0.0f, barHeight), false, ImGuiWindowFlags_NoScrollbar);
+
+        if (Syn::UI::IconButton("##ExpandAllSettings", SYN_ICON_EXPAND_ALL, "Expand All")) {
+            outExpandCmd = Syn::UI::CardExpandCommand::ExpandAll;
+        }
+
+        ImGui::SameLine(0.0f, 3.0f);
+        if (Syn::UI::IconButton("##CollapseAllSettings", SYN_ICON_COLLAPSE_ALL, "Collapse All")) {
+            outExpandCmd = Syn::UI::CardExpandCommand::CollapseAll;
+        }
+
+        ImGui::SameLine();
+        Syn::UI::SearchInput("##SearchSettings", "Search...", _searchBuffer, IM_ARRAYSIZE(_searchBuffer));
+
+        ImGui::EndChild();
+        ImGui::Spacing();
     }
 }
