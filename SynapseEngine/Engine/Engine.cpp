@@ -275,9 +275,15 @@ namespace Syn
 
 			gpuProfiler->ResolveFrame(frameIndex);
 			renderStatCollector->ResolveFrame(frameIndex);
-			frameStatManager->ResolveFrame(cmd, scene, frameIndex, renderStatCollector->GetStats(frameIndex));
+			frameStatManager->ResolveFrame(scene, frameIndex, renderStatCollector->GetStats(frameIndex));
+			frameStatManager->BeginFrame(cmd, frameIndex);
 			gpuProfiler->BeginFrame(cmd, frameIndex);
 			renderStatCollector->BeginFrame(cmd, frameIndex);
+			});
+
+		_renderManager->SetPostRenderCallback([](VkCommandBuffer cmd, uint32_t frameIndex, Scene* scene) {
+			auto frameStatManager = ServiceLocator::Get<FrameStatisticsManager>();
+			frameStatManager->EndFrame(cmd, scene, frameIndex);
 			});
 	}
 

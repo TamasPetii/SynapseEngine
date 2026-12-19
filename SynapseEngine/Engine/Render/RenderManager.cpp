@@ -79,10 +79,6 @@ namespace Syn {
             _preRenderCallback(cmd->Handle(), frameIndex, scene);
         }
 
-        if (_preRenderCallback) {
-            _preRenderCallback(cmd->Handle(), frameIndex, scene);
-        }
-
         RenderContext context = {
             .cmd = cmd->Handle(),
             .frameIndex = frameIndex,
@@ -94,6 +90,10 @@ namespace Syn {
         };
 
         _activePipeline->Execute(context);
+
+        if (_postRenderCallback) {
+            _postRenderCallback(cmd->Handle(), frameIndex, scene);
+        }
 
         _renderer->EndFrame(frameIndex);
     }

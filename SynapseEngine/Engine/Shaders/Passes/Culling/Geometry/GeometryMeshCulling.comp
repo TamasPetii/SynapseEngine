@@ -16,6 +16,9 @@
 
 #version 460
 #extension GL_GOOGLE_include_directive : require
+#extension GL_KHR_shader_subgroup_basic : require
+#extension GL_KHR_shader_subgroup_arithmetic : require
+#extension GL_KHR_shader_subgroup_ballot : require
 
 #ifdef ENABLE_WORK_GRAPH
     #extension GL_AMDX_shader_enqueue : require
@@ -23,6 +26,7 @@
 
 #include "../../../Includes/Core.glsl"
 #include "../../../Includes/Common/FrameGlobalContext.glsl"
+#include "../../../Includes/Common/GpuFrameStats.glsl"
 #include "../../../Includes/Common/Camera.glsl"
 #include "../../../Includes/Common/Transform.glsl"
 #include "../../../Includes/Common/Model.glsl"
@@ -139,12 +143,16 @@ void main() {
     uint visibility = parentFullyInside ? INTERSECTION_INSIDE : INTERSECTION_INTERSECT;
     if (!parentFullyInside && ctx.enableMeshFrustumCulling == 1) {
         visibility = TestFrustum(worldCollider, camera);
-        if (visibility == INTERSECTION_OUTSIDE) return;
+        if (visibility == INTERSECTION_OUTSIDE) {
+            SYN_STAT_ADD_SUBGROUP(ctx, scene, meshesCulledFrustum, 1u);
+            return;
+        }
     }
 
     // 8. Occlusion Culling using Main Camera HZB
     float screenSizePixels = 0.0;
     if (IsSphereOccludedPerspective(worldCollider.center, worldCollider.radius, camera.view, camera.projVulkan, camera.params.x, camera.params.y, depthPyramid, screenRes, enableDepthOcclusion, screenSizePixels)) {
+        SYN_STAT_ADD_SUBGROUP(ctx, scene, meshesCulledHiz, 1u);
         return;
     }
 
@@ -176,5 +184,6 @@ void main() {
         // Repack payload with precise mesh-level visibility flag and write instance data
         uint payload = SET_BIT_TO(pureEntityId, 31, visibility == INTERSECTION_INSIDE);
         GET_INSTANCE(ctx.globalInstanceIndexBufferAddr, meshAlloc.instanceOffsets[pipeIdx][matType] + slotIndex) = payload;
+        SYN_STAT_ADD_VISIBLE_MESHES_SUBGROUP(ctx, scene, 1u);
     }
 }

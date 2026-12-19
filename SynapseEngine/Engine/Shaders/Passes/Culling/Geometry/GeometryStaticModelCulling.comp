@@ -26,6 +26,7 @@
 
 #include "../../../Includes/Core.glsl"
 #include "../../../Includes/Common/FrameGlobalContext.glsl"
+#include "../../../Includes/Common/GpuFrameStats.glsl"
 #include "../../../Includes/Common/Camera.glsl"
 #include "../../../Includes/Common/Transform.glsl"
 #include "../../../Includes/Common/Tag.glsl"
@@ -132,13 +133,19 @@ void main() {
         uint visibility = chunkFullyInside ? INTERSECTION_INSIDE : INTERSECTION_INTERSECT;
         if (!chunkFullyInside && ctx.enableModelFrustumCulling == 1) { 
             visibility = TestFrustum(worldCollider, camera);
-            if (visibility == INTERSECTION_OUTSIDE) continue;
+            if (visibility == INTERSECTION_OUTSIDE) {
+                SYN_STAT_ADD_SUBGROUP(ctx, scene, modelsCulledFrustum, 1u);
+                continue;
+            }
         }
 
         // 5. Occlusion Culling Test
         if (IsSphereOccludedPerspective(worldCollider.center, worldCollider.radius, camera.view, camera.projVulkan, camera.params.x, camera.params.y, depthPyramid, screenRes, enableDepthOcclusion, screenSizePixels)) {
+            SYN_STAT_ADD_SUBGROUP(ctx, scene, modelsCulledHiz, 1u);
             continue;
         }
+
+        SYN_STAT_ADD_VISIBLE_MODEL_SUBGROUP(ctx, scene);
 
         // 6. Fast-path: Process simple/small models directly
         uint safeMeshCount = mAlloc.meshAllocationCount / 4;
@@ -146,6 +153,7 @@ void main() {
         {
             // Calculate LOD
             uint lod = CalculateLodFromScreenSize(screenSizePixels, ctx.enableGeometryDynamicLod);
+            uint emittedMeshes = 0u;
             
             for(uint m = 0; m < safeMeshCount; ++m) {
                 uint matIdx = GET_MATERIAL_INDEX(ctx.materialLookupBufferAddr, modelComp.materialOffset + m);
@@ -172,8 +180,10 @@ void main() {
                     // Write Instance ID (and encode full visibility flag in the MSB)
                     uint payload = SET_BIT_TO(entityId, 31, visibility == INTERSECTION_INSIDE);
                     GET_INSTANCE(ctx.globalInstanceIndexBufferAddr, meshAlloc.instanceOffsets[pipeIdx][matType] + slotIndex) = payload;
+                    emittedMeshes++;
                 }
             }
+            SYN_STAT_ADD_VISIBLE_MESHES_SUBGROUP(ctx, scene, emittedMeshes);
                     
             continue;
         }

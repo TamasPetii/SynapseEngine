@@ -26,7 +26,7 @@
   },
 
   "sponza": {
-    "enabled": true,
+    "enabled": false,
     "path": "../External/glTF-Sample-Assets/Models/Sponza/glTF/Sponza.gltf",
     "_path": "C:/Users/User/Desktop/Models/EmeraldSquare_v4_1/EmeraldSquare_Day.fbx",
     "count": 1,
@@ -54,7 +54,7 @@
   },
 
   "bistro_exterior": {
-    "enabled": false,
+    "enabled": true,
     "path": "C:\\Users\\User\\Desktop\\Models\\Bistro\\BistroExterior.fbx",
     "count": 1,
     "scale": 5,
@@ -66,7 +66,7 @@
   },
 
   "bistro_interior": {
-    "enabled": false,
+    "enabled": true,
     "path": "C:\\Users\\User\\Desktop\\Models\\Bistro\\BistroInterior.fbx",
     "count": 1,
     "scale": 5,
@@ -90,9 +90,9 @@
   },
 
   "damaged_helmet": {
-    "enabled": false,
+    "enabled": true,
     "path": "../External/glTF-Sample-Assets/Models/DamagedHelmet/glTF/DamagedHelmet.gltf",
-    "count": 5,
+    "count": 100,
     "scale": 5,
     "first_at_origin": true,
     "spread": 400,
@@ -102,9 +102,9 @@
   },
 
   "dragon": {
-    "enabled": false,
+    "enabled": true,
     "path": "C:\\Users\\User\\Desktop\\Models\\Dragon\\dragon.obj",
-    "count": 1,
+    "count": 100,
     "scale": 10,
     "first_at_origin": true,
     "spread": 400,
@@ -126,7 +126,7 @@
   },
 
   "characters": {
-    "enabled": false,
+    "enabled": true,
     "path": "../External/glTF-Sample-Assets/Models/BrainStem/glTF/BrainStem.gltf",
     "count": 1000,
     "scale": 5,
@@ -163,13 +163,13 @@
   },
 
   "static_geometry": {
-    "count": 0,
+    "count": 500000,
     "spread": 800,
     "min_height": 5,
     "max_height": 805,
     "random_rotation": true,
     "pipeline": 1,
-    "random_pipeline": false
+    "random_pipeline": true
   },
 
   "physics": {
@@ -192,14 +192,14 @@
       "rotation": [ 92, 320, 215 ]
     },
     "point": {
-      "count": 4096,
+      "count": 512,
       "shadow_count": 0,
       "strength": 3,
       "min_radius": 5,
       "max_radius": 40
     },
     "spot": {
-      "count": 4096,
+      "count": 512,
       "shadow_count": 0,
       "strength": 3,
       "min_range": 10,

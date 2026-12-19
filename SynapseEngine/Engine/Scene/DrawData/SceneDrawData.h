@@ -33,6 +33,35 @@
 
 namespace Syn
 {
+    struct SYN_API CpuDomainCullingCounters {
+        std::atomic<uint64_t> visibleChunks{ 0 };
+        std::atomic<uint64_t> chunksCulledFrustum{ 0 };
+
+        std::atomic<uint64_t> visibleModels{ 0 };
+        std::atomic<uint64_t> modelsCulledFrustum{ 0 };
+
+        std::atomic<uint64_t> visibleMeshes{ 0 };
+        std::atomic<uint64_t> meshesCulledFrustum{ 0 };
+        std::atomic<uint64_t> meshesCulledSmall{ 0 };
+
+        void Reset() {
+            visibleChunks.store(0, std::memory_order_relaxed);
+            chunksCulledFrustum.store(0, std::memory_order_relaxed);
+            visibleModels.store(0, std::memory_order_relaxed);
+            modelsCulledFrustum.store(0, std::memory_order_relaxed);
+            visibleMeshes.store(0, std::memory_order_relaxed);
+            meshesCulledFrustum.store(0, std::memory_order_relaxed);
+            meshesCulledSmall.store(0, std::memory_order_relaxed);
+        }
+    };
+
+    struct SYN_API CpuCullingStatsGroup {
+        CpuDomainCullingCounters scene;
+        CpuDomainCullingCounters dirShadow;
+        CpuDomainCullingCounters spotShadow;
+        CpuDomainCullingCounters pointShadow;
+    };
+
     class SYN_API SceneDrawData : public IDrawGroup
     {
     public:
@@ -53,6 +82,7 @@ namespace Syn
         SpotLightDrawGroup SpotLights;
         SpotLightShadowDrawGroup SpotLightShadow;
         PointLightShadowDrawGroup PointLightShadow;
+        CpuCullingStatsGroup CpuCullingStats;
 
         std::atomic<uint32_t> syncFramesRemaining{ 0 };
     };

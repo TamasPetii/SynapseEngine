@@ -105,6 +105,9 @@ namespace Syn
                 shadowGroup.meshletCmds[i].groupCountX = 0;
                 shadowGroup.paddedMeshletCounts[i * 16] = 0;
             }
+#ifndef SYN_DIST
+            drawData->CpuCullingStats.dirShadow.Reset();
+#endif
             });
 
         if (settings->culling.directionLightShadowCullingDevice == CullingDeviceType::GPU) {
@@ -224,6 +227,11 @@ namespace Syn
         //Mesh-level culling and indirect command dispatch
         auto cullMeshes = [settings, drawData, matTypeSnapshot, cameraComp, screenRes]
         (const EntityCullData& data, uint32_t lightIndex, uint32_t cascadeIdx, const FrustumCollider& frustum, bool parentFullyInside) {
+#ifndef SYN_DIST
+            uint32_t localVisibleMeshes = 0;
+            uint32_t localCulledFrustumMeshes = 0;
+            uint32_t localCulledSmallMeshes = 0;
+#endif
             for (uint32_t m = 0; m < data.meshCount; ++m)
             {
                 uint32_t matIdx = data.modelResource->cpuData.meshMaterialIndices[m];
@@ -267,15 +275,25 @@ namespace Syn
                     worldCollider = data.globalWorldCollider;
                 }
 
-                if (isVisible)
+                if (!isVisible) {
+#ifndef SYN_DIST
+                    localCulledFrustumMeshes++;
+#endif
+                    continue;
+                }
+
                 {
                     // LOD computed from main camera view to save vertex processing in shadows
                     float screenSizePixels = CollisionTester::CalculateSphereScreenSize(
                         worldCollider.center, worldCollider.radius,
                         cameraComp.view, cameraComp.proj, cameraComp.nearPlane, screenRes);
 
-                    if (screenSizePixels < 1.0f)
+                    if (screenSizePixels < 1.0f) {
+#ifndef SYN_DIST
+                        localCulledSmallMeshes++;
+#endif
                         continue;
+                    }
 
                     uint32_t lod = CollisionTester::CalculateLodFromScreenSize(screenSizePixels, settings->culling.enableDirectionLightShadowDynamicLod, SHADOW_LOD_BIAS);
 
@@ -321,9 +339,17 @@ namespace Syn
                                     static_cast<uint32_t>(data.entity), lightIndex, cascadeIdx, lod, screenSizePixels, bufferIndex);
                             }
                         }
+#ifndef SYN_DIST
+                        localVisibleMeshes++;
+#endif
                     }
                 }
             }
+#ifndef SYN_DIST
+            if (localVisibleMeshes > 0) drawData->CpuCullingStats.dirShadow.visibleMeshes.fetch_add(localVisibleMeshes, std::memory_order_relaxed);
+            if (localCulledFrustumMeshes > 0) drawData->CpuCullingStats.dirShadow.meshesCulledFrustum.fetch_add(localCulledFrustumMeshes, std::memory_order_relaxed);
+            if (localCulledSmallMeshes > 0) drawData->CpuCullingStats.dirShadow.meshesCulledSmall.fetch_add(localCulledSmallMeshes, std::memory_order_relaxed);
+#endif
             };
 
 
@@ -333,6 +359,10 @@ namespace Syn
             EntityID lightEntity = drawData->DirectionLightShadow.visibleLights[lightIndex];
             const auto& shadowComp = shadowPool->Get(lightEntity);
 
+#ifndef SYN_DIST
+            uint32_t localVisibleModels = 0;
+            uint32_t localCulledFrustumModels = 0;
+#endif
             for (uint32_t cascadeIdx = 0; cascadeIdx < 4; ++cascadeIdx)
             {
                 IntersectionType visibility = chunkVisibilities[cascadeIdx];
@@ -340,17 +370,28 @@ namespace Syn
                 if (visibility == IntersectionType::Intersect && settings->culling.enableFrustumCulling && settings->culling.enableModelFrustumCulling) {
                     visibility = CollisionTester::IsInFrustumIntersectionType(data.globalWorldCollider, shadowComp.cascadeFrustums[cascadeIdx]);
 
-                    if (visibility == IntersectionType::Outside)
+                    if (visibility == IntersectionType::Outside) {
+#ifndef SYN_DIST
+                        localCulledFrustumModels++;
+#endif
                         continue;
+                    }
                 }
                 else if (visibility == IntersectionType::Outside) {
                     continue;
                 }
 
+#ifndef SYN_DIST
+                localVisibleModels++;
+#endif
                 bool parentFullyInside = (visibility == IntersectionType::Inside);
 
                 cullMeshes(data, lightIndex, cascadeIdx, shadowComp.cascadeFrustums[cascadeIdx], parentFullyInside);
             }
+#ifndef SYN_DIST
+            if (localVisibleModels > 0) drawData->CpuCullingStats.dirShadow.visibleModels.fetch_add(localVisibleModels, std::memory_order_relaxed);
+            if (localCulledFrustumModels > 0) drawData->CpuCullingStats.dirShadow.modelsCulledFrustum.fetch_add(localCulledFrustumModels, std::memory_order_relaxed);
+#endif
             };
 
 
@@ -401,6 +442,10 @@ namespace Syn
                     // Allocate light visibilities purely for the hot path of this specific chunk
                     std::array<LightVis, MAX_DIR_LIGHTS> lightVisibilities;
                     bool isVisibleInAnyLight = false;
+#ifndef SYN_DIST
+                    uint32_t localVisibleChunkViews = 0;
+                    uint32_t localCulledChunkViews = 0;
+#endif
 
                     for (uint32_t lightIdx = 0; lightIdx < activeShadowLightCount; ++lightIdx)
                     {
@@ -423,9 +468,21 @@ namespace Syn
                             if (visibility != IntersectionType::Outside) {
                                 lightVisibilities[lightIdx].isVisible = true;
                                 isVisibleInAnyLight = true;
+#ifndef SYN_DIST
+                                localVisibleChunkViews++;
+#endif
+                            } else {
+#ifndef SYN_DIST
+                                localCulledChunkViews++;
+#endif
                             }
                         }
                     }
+
+#ifndef SYN_DIST
+                    if (localVisibleChunkViews > 0) drawData->CpuCullingStats.dirShadow.visibleChunks.fetch_add(localVisibleChunkViews, std::memory_order_relaxed);
+                    if (localCulledChunkViews > 0) drawData->CpuCullingStats.dirShadow.chunksCulledFrustum.fetch_add(localCulledChunkViews, std::memory_order_relaxed);
+#endif
 
                     // Prune chunk entirely if no directional light cascade intersects it
                     if (!isVisibleInAnyLight)

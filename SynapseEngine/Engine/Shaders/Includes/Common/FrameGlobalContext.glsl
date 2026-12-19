@@ -172,6 +172,7 @@ struct FrameGlobalContext {
 
     uint64_t hierarchySparseMapBufferAddr;
     uint64_t selectionOutlineBufferAddr;
+    uint64_t gpuStatsBufferAddr;
 
     float screenWidth;
     float screenHeight;

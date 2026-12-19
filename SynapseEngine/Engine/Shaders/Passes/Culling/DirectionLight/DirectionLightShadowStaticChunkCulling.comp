@@ -22,6 +22,7 @@
 
 #include "../../../Includes/Core.glsl"
 #include "../../../Includes/Common/FrameGlobalContext.glsl"
+#include "../../../Includes/Common/GpuFrameStats.glsl"
 #include "../../../Includes/Common/Camera.glsl"
 #include "../../../Includes/Common/Culling.glsl"
 #include "../../../Includes/Common/DirectionLight.glsl"
@@ -69,7 +70,10 @@ void main() {
     uint visibility = INTERSECTION_INTERSECT;
     if (ctx.enableChunkFrustumCulling == 1) {
          visibility = TestFrustum(sphereCenter, sphereRadius, aabbMin, aabbMax, cascade);
-         if (visibility == INTERSECTION_OUTSIDE) return;
+         if (visibility == INTERSECTION_OUTSIDE) {
+             SYN_STAT_ADD_SUBGROUP(ctx, dirShadow, chunksCulledFrustum, 1u);
+             return;
+         }
     }
 
     // 5. Occlusion Culling using Directional Light HZB
@@ -79,6 +83,7 @@ void main() {
         
         float shadowScreenSizePixels = 0.0;
         if (IsSphereOccludedAtlasOrtho(sphereCenter, sphereRadius, shadowViewProj, shadowAtlasRect, shadowDepthPyramid, float(ctx.directionLightShadowAtlasSize), ctx.directionLightShadowHizMipLevels, shadowScreenSizePixels)) {
+            SYN_STAT_ADD_SUBGROUP(ctx, dirShadow, chunksCulledHiz, 1u);
             return;
         }
     }

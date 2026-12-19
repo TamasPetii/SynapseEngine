@@ -22,6 +22,7 @@
 
 #include "../../../Includes/Core.glsl"
 #include "../../../Includes/Common/FrameGlobalContext.glsl"
+#include "../../../Includes/Common/GpuFrameStats.glsl"
 #include "../../../Includes/Common/Camera.glsl"
 #include "../../../Includes/Common/Transform.glsl"
 #include "../../../Includes/Common/Tag.glsl"
@@ -110,7 +111,10 @@ void main()
     uint visibility = INTERSECTION_INTERSECT;
     if(ctx.enableModelFrustumCulling == 1) {
         visibility = TestSphere(worldCollider, lightCollider.center, lightCollider.radius);
-        if (visibility == INTERSECTION_OUTSIDE) return;
+        if (visibility == INTERSECTION_OUTSIDE) {
+            SYN_STAT_ADD_SUBGROUP(ctx, pointShadow, modelsCulledFrustum, 1u);
+            return;
+        }
     }
 
     // 6. Calculate LOD (Screen size based on Main Camera)
@@ -118,7 +122,12 @@ void main()
     vec2 screenRes = vec2(ctx.screenWidth, ctx.screenHeight);  
     float mainCamScreenSize = CalculateSphereScreenSizePerspective(worldCollider.center, worldCollider.radius, camera.view, camera.proj, cameraNear, screenRes);
 
-    if (mainCamScreenSize < 1.0) return;
+    if (mainCamScreenSize < 1.0) {
+        SYN_STAT_ADD_SUBGROUP(ctx, pointShadow, modelsCulledSmall, 1u);
+        return;
+    }
+
+    SYN_STAT_ADD_VISIBLE_MODEL_SUBGROUP(ctx, pointShadow);
 
     uint entityData = (entityId & 0x7FFFFFFF);
     entityData = SET_BIT_TO(entityData, 31, visibility == INTERSECTION_INSIDE);

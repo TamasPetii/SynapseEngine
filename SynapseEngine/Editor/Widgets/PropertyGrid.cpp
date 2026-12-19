@@ -107,20 +107,23 @@ namespace Syn::UI {
         ImGui::TableSetColumnIndex(0);
 
         if (indentLevel > 0) {
-            constexpr float kStep = 18.0f;
-            constexpr float kBranchW = 9.0f;
-            constexpr float kTextGap = 6.0f;
-            const float totalIndent = (indentLevel - 1) * kStep + 8.0f + kBranchW + kTextGap;
+            // Match TreeRowWidget (Entities) & BenchmarkView (Profiler) tree-guide geometry
+            constexpr float kBaseX   = 10.0f;
+            constexpr float kStep    = 18.0f;
+            constexpr float kBranchW = 16.0f;
+            constexpr float kTextGap = 8.0f;
+            const float bxOffset = kBaseX + static_cast<float>(indentLevel - 1) * kStep;
+            const float totalIndent = bxOffset + kBranchW + kTextGap;
 
             const ImVec2 cellStart = ImGui::GetCursorScreenPos();
             const float frameH = ImGui::GetFrameHeight();
             const float cellPadY = ImGui::GetStyle().CellPadding.y;
             const float cy = cellStart.y + frameH * 0.5f;
             const float botY = cellStart.y + frameH + cellPadY;
-            const ImU32 guideCol = WithAlphaU32(p.textMuted, 0.38f);
+            const ImU32 guideCol = WithAlphaU32(p.textMuted, 0.42f);
             ImDrawList* dl = ImGui::GetWindowDrawList();
 
-            const float bx = cellStart.x + 8.0f + (indentLevel - 1) * kStep;
+            const float bx = cellStart.x + bxOffset;
             const ImGuiTable* curTable = ImGui::GetCurrentTable();
             const ImGuiID curTableId = curTable ? curTable->ID : 0;
 
@@ -129,9 +132,7 @@ namespace Syn::UI {
                 s_indentTrack.indentLevel == indentLevel &&
                 cy > s_indentTrack.prevMidY);
 
-            // First indented child starts neatly inside its own row (no floating stem above);
-            // subsequent siblings connect continuously from the previous sibling's elbow.
-            const float topY = continuesPrev ? (s_indentTrack.prevMidY - 3.0f) : (cellStart.y + 4.0f);
+            const float topY = continuesPrev ? (s_indentTrack.prevMidY - 3.0f) : (cellStart.y - cellPadY + 2.0f);
 
             DrawTreeBranchLine(dl, bx, topY, botY, cy, kBranchW, guideCol, false, 3.0f);
             s_indentTrack = { curTableId, indentLevel, bx, cy };
