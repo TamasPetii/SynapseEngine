@@ -23,7 +23,8 @@ namespace Syn::UI {
     bool BeginInsetPanel(const char* strId,
                          const ImVec2& size = ImVec2(0, 0),
                          const ImVec2& padding = ImVec2(0.0f, 0.0f),
-                         ImGuiWindowFlags windowFlags = ImGuiWindowFlags_NoScrollbar);
+                         ImGuiWindowFlags windowFlags = ImGuiWindowFlags_NoScrollbar,
+                         bool autoResizeY = false);
     void EndInsetPanel();
 
     // Floating dark translucent pill toolbar with top rim highlight and soft drop shadow (for Viewports).

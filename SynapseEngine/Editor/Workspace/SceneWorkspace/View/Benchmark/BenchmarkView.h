@@ -17,21 +17,57 @@
 #pragma once
 #include "Editor/Workspace/IView.h"
 #include "EditorCore/ViewModels/SceneWorkspace/Benchmark/BenchmarkViewModel.h"
-#include <unordered_map>
+#include <imgui.h>
 #include <string>
+#include <unordered_map>
+#include <vector>
 
 namespace Syn {
     class BenchmarkView : public IView<BenchmarkViewModel> {
     public:
         void Draw(BenchmarkViewModel& vm) override;
+
     private:
-        void RenderTopBar(const BenchmarkState& state);
-        void RenderFilterBar(BenchmarkViewModel& vm, const BenchmarkState& state);
-        void RenderProfilerTable(BenchmarkViewModel& vm, const std::vector<UiProfilerGroup>& timings, float totalTime, const BenchmarkState& state, float mainContentBottomY);
-        void RenderGroupRow(const UiProfilerGroup& group, float globalTotalTime, const BenchmarkState& state);
-        void RenderProgressBar(float timeMs, float referenceTimeMs, const BenchmarkState& state);
-        void ImGuiColorBasedOnTime(float timeMs, const BenchmarkState& state);
+        enum class TreeExpandCommand {
+            None,
+            ExpandAll,
+            CollapseAll
+        };
+
+        void RenderOverviewCard(BenchmarkViewModel& vm, const BenchmarkState& state);
+        void RenderSettingsPopup(BenchmarkViewModel& vm, const BenchmarkState& state);
+        void RenderFilterToolbar(BenchmarkViewModel& vm, const BenchmarkState& state, TreeExpandCommand& outExpandCmd);
+        void RenderProfilerTable(
+            BenchmarkViewModel& vm,
+            const std::vector<UiProfilerGroup>& timings,
+            float totalTime,
+            const BenchmarkState& state,
+            TreeExpandCommand expandCmd
+        );
+        void RenderGroupRow(
+            const UiProfilerGroup& group,
+            float globalTotalTime,
+            uint32_t windowCap,
+            bool isCaptured,
+            TreeExpandCommand expandCmd
+        );
+
+        bool DrawHierarchyTreeCell(
+            const char* id,
+            const char* label,
+            int depth,
+            bool hasChildren,
+            bool& isExpanded,
+            bool isLastSibling,
+            bool parentContinues,
+            bool isBold
+        );
+
     private:
         std::unordered_map<std::string, bool> _cardStates;
+        std::unordered_map<std::string, bool> _expandedNodes;
+        double _copiedFeedbackUntil = 0.0;
+        int _pendingWindowSize = 1000;
+        bool _editingWindowSlider = false;
     };
 }

@@ -24,7 +24,8 @@ namespace Syn::UI {
     bool BeginInsetPanel(const char* strId,
                          const ImVec2& size,
                          const ImVec2& padding,
-                         ImGuiWindowFlags windowFlags)
+                         ImGuiWindowFlags windowFlags,
+                         bool autoResizeY)
     {
         const auto& theme = GetTheme();
         const auto& p = theme.palette;
@@ -38,6 +39,9 @@ namespace Syn::UI {
         ImGuiChildFlags childFlags = ImGuiChildFlags_Borders;
         if (padding.x > 0.0f || padding.y > 0.0f) {
             childFlags |= ImGuiChildFlags_AlwaysUseWindowPadding;
+        }
+        if (autoResizeY) {
+            childFlags |= ImGuiChildFlags_AutoResizeY;
         }
 
         const bool open = ImGui::BeginChild(strId, size, childFlags, windowFlags);

@@ -26,6 +26,8 @@ namespace Syn::UI {
         const char* label = "";
         const char* icon = nullptr;
         int depth = 0;
+        bool isLastSibling = true;
+        uint32_t ancestorContinueMask = 0;
         bool hasChildren = false;
         bool isExpanded = false;
         bool isSelected = false;

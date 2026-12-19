@@ -62,7 +62,7 @@ namespace Syn {
 
                         while (clipper.Step()) {
                             for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; ++row) {
-                                RenderEntityRow(vm, state.flatNodes[row]);
+                                RenderEntityRow(vm, state.flatNodes, row);
                             }
                         }
 
@@ -136,14 +136,46 @@ namespace Syn {
         ImGui::Spacing();
     }
 
-    void HierarchyView::RenderEntityRow(HierarchyViewModel& vm, const HierarchyNode& node) {
+    void HierarchyView::RenderEntityRow(HierarchyViewModel& vm, const std::vector<HierarchyNode>& nodes, int rowIndex) {
+        const HierarchyNode& node = nodes[rowIndex];
         const bool isLocked = _lockedEntities.contains(node.id);
+
+        bool isLastSibling = true;
+        uint32_t ancestorContinueMask = 0;
+        if (node.depth > 0) {
+            for (int i = rowIndex + 1; i < static_cast<int>(nodes.size()); ++i) {
+                const int d = nodes[i].depth;
+                if (d < node.depth) {
+                    if (d > 0 && d < 32) {
+                        ancestorContinueMask |= (1u << (d - 1));
+                    }
+                    if (d == 0) break;
+                } else if (d == node.depth) {
+                    isLastSibling = false;
+                    break;
+                }
+            }
+            // Check deeper ancestor continuation if we broke early on a sibling
+            if (!isLastSibling && node.depth > 1) {
+                for (int targetDepth = 1; targetDepth < node.depth && targetDepth < 32; ++targetDepth) {
+                    for (int i = rowIndex + 1; i < static_cast<int>(nodes.size()); ++i) {
+                        if (nodes[i].depth < targetDepth) break;
+                        if (nodes[i].depth == targetDepth) {
+                            ancestorContinueMask |= (1u << (targetDepth - 1));
+                            break;
+                        }
+                    }
+                }
+            }
+        }
 
         Syn::UI::TreeRowDesc desc;
         desc.id = static_cast<uint64_t>(node.id);
         desc.label = node.name.c_str();
         desc.icon = node.icon.c_str();
         desc.depth = node.depth;
+        desc.isLastSibling = isLastSibling;
+        desc.ancestorContinueMask = ancestorContinueMask;
         desc.hasChildren = node.hasChildren;
         desc.isExpanded = node.isExpanded;
         desc.isSelected = (vm.GetState().selectedEntity == node.id);

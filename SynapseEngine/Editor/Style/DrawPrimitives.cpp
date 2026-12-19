@@ -68,12 +68,13 @@ namespace Syn::UI {
 
         for (int i = vtxStart; i < vtxEnd; ++i) {
             ImDrawVert& v = dl->VtxBuffer[i];
+            const float vtxAlpha = static_cast<float>((v.col >> IM_COL32_A_SHIFT) & 0xFF) / 255.0f;
             const float t = std::clamp((v.pos.y - min.y) / height, 0.0f, 1.0f);
             const ImVec4 col(
                 cTop.x + (cBot.x - cTop.x) * t,
                 cTop.y + (cBot.y - cTop.y) * t,
                 cTop.z + (cBot.z - cTop.z) * t,
-                cTop.w + (cBot.w - cTop.w) * t
+                (cTop.w + (cBot.w - cTop.w) * t) * vtxAlpha
             );
             v.col = ImGui::ColorConvertFloat4ToU32(col);
         }
@@ -160,6 +161,43 @@ namespace Syn::UI {
         const auto& p = GetTheme().palette;
         dl->AddLine(ImVec2(minX, y), ImVec2(maxX, y), ToU32(p.separatorDark), 1.0f);
         dl->AddLine(ImVec2(minX, y + 1.0f), ImVec2(maxX, y + 1.0f), ToU32(p.separatorLight), 1.0f);
+    }
+
+    void DrawTreeBranchLine(ImDrawList* dl,
+                            float x,
+                            float topY,
+                            float botY,
+                            float cy,
+                            float branchW,
+                            ImU32 col,
+                            bool connectDown,
+                            float rounding)
+    {
+        if (!dl || cy <= topY || branchW <= 0.0f) return;
+
+        const float sx = std::floor(x) + 0.5f;
+        const float sy = std::floor(cy) + 0.5f;
+        const float st = std::floor(topY) + 0.5f;
+        const float sb = std::floor(botY) + 0.5f;
+        const float r = std::clamp(rounding, 0.0f, std::min((sy - st) * 0.5f, branchW * 0.5f));
+
+        if (connectDown && sb > st) {
+            dl->AddLine(ImVec2(sx, st), ImVec2(sx, sb), col, 1.0f);
+        }
+
+        dl->PathClear();
+        if (!connectDown) {
+            dl->PathLineTo(ImVec2(sx, st));
+        }
+        if (r > 0.5f) {
+            dl->PathLineTo(ImVec2(sx, sy - r));
+            dl->PathArcTo(ImVec2(sx + r, sy - r), r, 3.14159265f, 1.57079632f, 4);
+            dl->PathLineTo(ImVec2(sx + branchW, sy));
+        } else {
+            dl->PathLineTo(ImVec2(sx, sy));
+            dl->PathLineTo(ImVec2(sx + branchW, sy));
+        }
+        dl->PathStroke(col, ImDrawFlags_None, 1.0f);
     }
 
 }

@@ -24,6 +24,16 @@
 
 namespace Syn::UI {
 
+    namespace {
+        struct PropertyIndentTrack {
+            ImGuiID tableId = 0;
+            int indentLevel = 0;
+            float branchX = 0.0f;
+            float prevMidY = 0.0f;
+        };
+        PropertyIndentTrack s_indentTrack;
+    }
+
     bool BeginPropertyGrid(const char* id, float /*labelColumnRatio*/) {
         // SizingFixedFit + WidthFixed(0) auto-fits Column 0 to the widest label automatically
         // on every frame (even when expanding conditional sub-properties), while Column 1 uses
@@ -53,12 +63,14 @@ namespace Syn::UI {
     }
 
     void EndPropertyGrid() {
+        s_indentTrack = {};
         ImGui::EndTable();
         ImGui::PopStyleColor();
         ImGui::PopStyleVar();
     }
 
     void PropertySeparator() {
+        s_indentTrack = {};
         ImGui::TableNextRow();
         ImGui::TableSetColumnIndex(0);
         {
@@ -77,6 +89,7 @@ namespace Syn::UI {
     }
 
     void PropertySectionHeader(const char* title) {
+        s_indentTrack = {};
         const auto& theme = GetTheme();
         ImGui::TableNextRow();
         ImGui::TableSetColumnIndex(0);
@@ -94,30 +107,39 @@ namespace Syn::UI {
         ImGui::TableSetColumnIndex(0);
 
         if (indentLevel > 0) {
-            constexpr float kStep = 14.0f;
-            constexpr float kBranchW = 7.0f;
+            constexpr float kStep = 18.0f;
+            constexpr float kBranchW = 9.0f;
             constexpr float kTextGap = 6.0f;
-            const float totalIndent = (indentLevel - 1) * kStep + 6.0f + kBranchW + kTextGap;
+            const float totalIndent = (indentLevel - 1) * kStep + 8.0f + kBranchW + kTextGap;
 
             const ImVec2 cellStart = ImGui::GetCursorScreenPos();
             const float frameH = ImGui::GetFrameHeight();
-            const float cy = std::floor(cellStart.y + frameH * 0.5f) + 0.5f;
-            const float rowTop = std::floor(cellStart.y + 2.0f) + 0.5f;
-            const float rowBot = std::floor(cellStart.y + frameH - 2.0f) + 0.5f;
-            const ImU32 guideCol = WithAlphaU32(p.textMuted, 0.45f);
+            const float cellPadY = ImGui::GetStyle().CellPadding.y;
+            const float cy = cellStart.y + frameH * 0.5f;
+            const float botY = cellStart.y + frameH + cellPadY;
+            const ImU32 guideCol = WithAlphaU32(p.textMuted, 0.38f);
             ImDrawList* dl = ImGui::GetWindowDrawList();
 
-            for (int d = 0; d < indentLevel - 1; ++d) {
-                const float gx = std::floor(cellStart.x + 5.0f + d * kStep) + 0.5f;
-                dl->AddLine(ImVec2(gx, rowTop), ImVec2(gx, rowBot), guideCol, 1.0f);
-            }
+            const float bx = cellStart.x + 8.0f + (indentLevel - 1) * kStep;
+            const ImGuiTable* curTable = ImGui::GetCurrentTable();
+            const ImGuiID curTableId = curTable ? curTable->ID : 0;
 
-            const float bx = std::floor(cellStart.x + 5.0f + (indentLevel - 1) * kStep) + 0.5f;
-            dl->AddLine(ImVec2(bx, rowTop), ImVec2(bx, cy), guideCol, 1.0f);
-            dl->AddLine(ImVec2(bx, cy), ImVec2(bx + kBranchW, cy), guideCol, 1.0f);
+            const bool continuesPrev = (curTableId != 0 &&
+                s_indentTrack.tableId == curTableId &&
+                s_indentTrack.indentLevel == indentLevel &&
+                cy > s_indentTrack.prevMidY);
+
+            // First indented child starts neatly inside its own row (no floating stem above);
+            // subsequent siblings connect continuously from the previous sibling's elbow.
+            const float topY = continuesPrev ? (s_indentTrack.prevMidY - 3.0f) : (cellStart.y + 4.0f);
+
+            DrawTreeBranchLine(dl, bx, topY, botY, cy, kBranchW, guideCol, false, 3.0f);
+            s_indentTrack = { curTableId, indentLevel, bx, cy };
 
             ImGui::Dummy(ImVec2(totalIndent, 0.0f));
             ImGui::SameLine(0.0f, 0.0f);
+        } else {
+            s_indentTrack = {};
         }
 
         ImGui::AlignTextToFramePadding();

@@ -127,7 +127,7 @@ namespace Syn {
                 ImGui::TextDisabled("No logs match the current filters.");
             }
             else {
-                ImGuiTableFlags flags = ImGuiTableFlags_Resizable | ImGuiTableFlags_ScrollY | ImGuiTableFlags_ScrollX | ImGuiTableFlags_PadOuterX | ImGuiTableFlags_RowBg;
+                ImGuiTableFlags flags = ImGuiTableFlags_Resizable | ImGuiTableFlags_ScrollY | ImGuiTableFlags_ScrollX | ImGuiTableFlags_PadOuterX;
 
                 if (ImGui::BeginTable("LogTable", 4, flags)) {
                     ImGui::TableSetupScrollFreeze(0, 1);

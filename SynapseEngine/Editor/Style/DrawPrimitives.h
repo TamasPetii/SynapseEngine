@@ -66,4 +66,16 @@ namespace Syn::UI {
     // Draws a subtle 2px Qt etched horizontal separator (1px dark groove + 1px soft bottom catch-light).
     void DrawEtchedSeparator(ImDrawList* dl, float minX, float maxX, float y);
 
+    // Draws a clean continuous 1px tree-hierarchy branch line with a smooth rounded bottom-left elbow.
+    // When connectDown is true, extends the vertical spine all the way to botY for unbroken sibling lines.
+    void DrawTreeBranchLine(ImDrawList* dl,
+                            float x,
+                            float topY,
+                            float botY,
+                            float cy,
+                            float branchW,
+                            ImU32 col,
+                            bool connectDown = false,
+                            float rounding = 3.0f);
+
 }

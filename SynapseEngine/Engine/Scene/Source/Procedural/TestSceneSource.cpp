@@ -1182,8 +1182,8 @@ namespace Syn
                 light.strength = strength;
                 light.useShadow = i < shadowCount;
 
-                registry.GetPool<TransformComponent>()->SetCategory(e, StorageCategory::Stream);
-                registry.GetPool<PointLightComponent>()->SetCategory(e, StorageCategory::Stream);
+                registry.GetPool<TransformComponent>()->SetCategory(e, StorageCategory::Static);
+                registry.GetPool<PointLightComponent>()->SetCategory(e, StorageCategory::Static);
                 registry.GetPool<TagComponent>()->SetCategory(e, StorageCategory::Static);
                 registry.GetPool<PointLightComponent>()->SetBit<SHADOW_TOGGLE_BIT>(e);
                 registry.GetPool<TransformComponent>()->SetBit<TRANSFORM_POS_CHANGED, TRANSFORM_ROT_CHANGED, TRANSFORM_SCALE_CHANGED>(e);
@@ -1221,8 +1221,8 @@ namespace Syn
                 light.strength = strength;
                 light.useShadow = i < shadowCount;
 
-                registry.GetPool<TransformComponent>()->SetCategory(e, StorageCategory::Stream);
-                registry.GetPool<SpotLightComponent>()->SetCategory(e, StorageCategory::Stream);
+                registry.GetPool<TransformComponent>()->SetCategory(e, StorageCategory::Static);
+                registry.GetPool<SpotLightComponent>()->SetCategory(e, StorageCategory::Static);
                 registry.GetPool<TagComponent>()->SetCategory(e, StorageCategory::Static);
                 registry.GetPool<SpotLightComponent>()->SetBit<SHADOW_TOGGLE_BIT>(e);
                 registry.GetPool<TransformComponent>()->SetBit<TRANSFORM_POS_CHANGED, TRANSFORM_ROT_CHANGED, TRANSFORM_SCALE_CHANGED>(e);

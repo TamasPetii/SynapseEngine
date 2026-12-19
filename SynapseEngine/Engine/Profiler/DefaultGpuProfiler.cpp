@@ -64,13 +64,26 @@ namespace Syn {
             auto& timings = _resolvedTimings[frameIndex];
             timings.clear();
 
+            uint64_t frameStartTick = results[measurements.front().startQueryId];
+            for (const auto& m : measurements) {
+                if (results[m.startQueryId] < frameStartTick) {
+                    frameStartTick = results[m.startQueryId];
+                }
+            }
+
             GroupTiming* currentGroup = nullptr;
+            const double tickToMs = static_cast<double>(_timestampPeriod) / 1000000.0;
 
             for (const auto& m : measurements) {
-                uint64_t startTick = results[m.startQueryId];
-                uint64_t endTick = results[m.endQueryId];
+                const uint64_t startTick = results[m.startQueryId];
+                const uint64_t endTick = results[m.endQueryId];
 
-                float ms = static_cast<float>(endTick - startTick) * _timestampPeriod / 1000000.0f;
+                const double ms = (endTick >= startTick)
+                    ? static_cast<double>(endTick - startTick) * tickToMs
+                    : 0.0;
+                const float offsetMs = (startTick >= frameStartTick)
+                    ? static_cast<float>(static_cast<double>(startTick - frameStartTick) * tickToMs)
+                    : 0.0f;
 
                 if (currentGroup == nullptr || currentGroup->name != m.groupName) {
                     auto it = std::find_if(timings.begin(), timings.end(),
@@ -89,14 +102,16 @@ namespace Syn {
                     [&](const ProfilerEntry& e) { return e.name == m.entryName; });
 
                 if (entryIt != currentGroup->entries.end()) {
-                    entryIt->timeMs += ms;
+                    entryIt->timeMs += static_cast<float>(ms);
                 }
                 else {
-                    currentGroup->entries.push_back({ m.entryName, ms });
+                    currentGroup->entries.push_back({ m.entryName, static_cast<float>(ms), offsetMs });
                 }
 
-                currentGroup->totalTimeMs += ms;
+                currentGroup->totalTimeMs += static_cast<float>(ms);
             }
+
+            _history.RecordFrame(timings);
         }
     }
 
