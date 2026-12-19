@@ -97,6 +97,17 @@ namespace Syn::Vk {
         return _attachments.find(name) != _attachments.end();
     }
 
+    std::vector<std::string> RenderTargetGroup::GetAttachmentNames() const {
+        std::vector<std::string> names;
+        names.reserve(_attachments.size());
+        for (const auto& [name, entry] : _attachments) {
+            if (entry.enabled && entry.image) {
+                names.push_back(name);
+            }
+        }
+        return names;
+    }
+
     Image* RenderTargetGroup::GetImage(const std::string& name) const {
         auto it = _attachments.find(name);
         if (it != _attachments.end()) {

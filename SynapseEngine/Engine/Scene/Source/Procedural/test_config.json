@@ -90,7 +90,7 @@
   },
 
   "damaged_helmet": {
-    "enabled": true,
+    "enabled": false,
     "path": "../External/glTF-Sample-Assets/Models/DamagedHelmet/glTF/DamagedHelmet.gltf",
     "count": 100,
     "scale": 5,
@@ -102,7 +102,7 @@
   },
 
   "dragon": {
-    "enabled": true,
+    "enabled": false,
     "path": "C:\\Users\\User\\Desktop\\Models\\Dragon\\dragon.obj",
     "count": 100,
     "scale": 10,
@@ -126,7 +126,7 @@
   },
 
   "characters": {
-    "enabled": true,
+    "enabled": false,
     "path": "../External/glTF-Sample-Assets/Models/BrainStem/glTF/BrainStem.gltf",
     "count": 1000,
     "scale": 5,
@@ -163,7 +163,7 @@
   },
 
   "static_geometry": {
-    "count": 500000,
+    "count": 1000000,
     "spread": 800,
     "min_height": 5,
     "max_height": 805,

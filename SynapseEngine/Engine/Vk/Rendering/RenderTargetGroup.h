@@ -19,6 +19,7 @@
 #include "Engine/Vk/Image/Image.h"
 #include <string>
 #include <unordered_map>
+#include <vector>
 #include <memory>
 
 namespace Syn::Vk {
@@ -38,6 +39,7 @@ namespace Syn::Vk {
 
         Image* GetImage(const std::string& name) const;
         bool HasAttachment(const std::string& name) const;
+        std::vector<std::string> GetAttachmentNames() const;
 
         uint32_t GetWidth() const { return _width; }
         uint32_t GetHeight() const { return _height; }

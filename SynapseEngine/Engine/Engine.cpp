@@ -55,6 +55,12 @@
 
 #include "Engine/Profiler/DefaultGpuProfiler.h"
 #include "Engine/Profiler/DefaultCpuProfiler.h"
+#include "Engine/Memory/DefaultMemoryProfiler.h"
+#include "Engine/Memory/Collectors/SystemMemoryCollector.h"
+#include "Engine/Memory/Collectors/VulkanMemoryCollector.h"
+#include "Engine/Memory/Collectors/EcsMemoryCollector.h"
+#include "Engine/Memory/Collectors/ResourceMemoryCollector.h"
+#include "Engine/Memory/Collectors/SceneMemoryCollector.h"
 #include "Engine/Statistics/DefaultRenderStatCollector.h"
 #include "Engine/Statistics/FrameStatisticsManager.h"
 
@@ -261,6 +267,15 @@ namespace Syn
 
 		_frameStatisticsManager = std::make_unique<FrameStatisticsManager>(_frameContext.framesInFlight);
 		ServiceLocator::Provide<FrameStatisticsManager>(_frameStatisticsManager.get());
+
+		auto memoryProfiler = std::make_unique<DefaultMemoryProfiler>();
+		memoryProfiler->AddCollector(std::make_unique<SystemMemoryCollector>());
+		memoryProfiler->AddCollector(std::make_unique<VulkanMemoryCollector>());
+		memoryProfiler->AddCollector(std::make_unique<EcsMemoryCollector>());
+		memoryProfiler->AddCollector(std::make_unique<ResourceMemoryCollector>());
+		memoryProfiler->AddCollector(std::make_unique<SceneMemoryCollector>(_renderManager->GetRenderTargetManager()));
+		_memoryProfiler = std::move(memoryProfiler);
+		ServiceLocator::Provide<IMemoryProfiler>(_memoryProfiler.get());
 	}
 
 	void Engine::InitRenderManager(const EngineInitParams& params)
@@ -298,6 +313,9 @@ namespace Syn
 	void Engine::Shutdown() 
 	{
 		_vkContext->GetDevice()->WaitIdle();
+
+		_memoryProfiler.reset();
+		ServiceLocator::Provide<IMemoryProfiler>(nullptr);
 
 		_sceneManager.reset();
 		_renderManager.reset();

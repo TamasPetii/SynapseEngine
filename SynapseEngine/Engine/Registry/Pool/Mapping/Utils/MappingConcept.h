@@ -15,11 +15,18 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
+#include <concepts>
 #include <type_traits>
 #include "MappingCRTP.h"
 
 namespace Syn
 {
     template<typename T>
-    concept MappingConstraint = std::is_base_of_v<MappingCRTP<T>, T>;
+    concept MappingConstraint =
+        std::is_base_of_v<MappingCRTP<T>, T> &&
+        requires(const T& mapping)
+        {
+            { mapping.Capacity() } -> std::convertible_to<size_t>;
+        } &&
+        !std::is_same_v<decltype(&T::Capacity), size_t(MappingCRTP<T>::*)() const>;
 }

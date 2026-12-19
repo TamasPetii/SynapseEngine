@@ -229,7 +229,7 @@ namespace Syn::Vk {
         allocatorInfo.physicalDevice = physicalDevice.Handle();
         allocatorInfo.device = _handle;
         allocatorInfo.instance = instance;
-        allocatorInfo.flags = VMA_ALLOCATOR_CREATE_BUFFER_DEVICE_ADDRESS_BIT;
+        allocatorInfo.flags = VMA_ALLOCATOR_CREATE_BUFFER_DEVICE_ADDRESS_BIT | VMA_ALLOCATOR_CREATE_EXT_MEMORY_BUDGET_BIT;
         allocatorInfo.pVulkanFunctions = &vulkanFunctions;
         allocatorInfo.vulkanApiVersion = VK_API_VERSION_1_4;
 

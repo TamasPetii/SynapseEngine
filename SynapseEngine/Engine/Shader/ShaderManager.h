@@ -43,6 +43,7 @@ namespace Syn {
 
         void Clear();
         bool IsCompiling() const;
+        std::vector<std::shared_ptr<Shader>> GetCachedShaders() const;
     protected:
         void StartGpuUpload(EntryType& entry) override;
         void FinalizeResource(EntryType& entry) override;
@@ -50,7 +51,7 @@ namespace Syn {
         std::shared_ptr<Vk::ShaderProgram> CreateProgramFromFiles(const std::vector<std::string>& shaderFiles, const Vk::ShaderProgramConfig& config);
         std::shared_ptr<Shader> LoadShaderCPU(const std::string& filepath, VkShaderStageFlagBits stage, std::span<const std::string> defines = {});
     private:
-        std::mutex _shaderCacheMutex;
+        mutable std::mutex _shaderCacheMutex;
         std::shared_ptr<ShaderBuilder> _builder;
         std::unordered_map<std::string, std::shared_ptr<Shader>> _cpuShaders;
     };

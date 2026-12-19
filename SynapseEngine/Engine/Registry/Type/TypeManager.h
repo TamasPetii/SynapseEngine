@@ -18,6 +18,7 @@
 #include "Engine/SynApi.h"
 #include <string>
 #include <unordered_map>
+#include <vector>
 #include <mutex>
 
 namespace Syn
@@ -31,10 +32,12 @@ namespace Syn
 
         static TypeManager& Get();
         TypeID GetOrRegisterID(const std::string& typeName);
+        std::string GetTypeName(TypeID id) const;
     private:
         TypeManager() = default;
         TypeID _counter = 0;
-        std::mutex _mtx;
+        mutable std::mutex _mtx;
         std::unordered_map<std::string, TypeID> _registry;
+        std::vector<std::string> _idToName;
     };
 }

@@ -31,6 +31,8 @@ namespace Syn
     public:
         using ValueType = T;
         using Base::Size;
+        using Base::Capacity;
+        using Base::ElementSize;
 
         template<typename U = T>
             requires (!std::is_void_v<U>)

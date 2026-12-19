@@ -54,9 +54,11 @@ namespace Syn::Vk {
         allocCreateInfo.usage = image->_config.memoryUsage;
         allocCreateInfo.flags = image->_config.allocationFlags;
 
-        SYN_VK_ASSERT_MSG(vmaCreateImage(allocator, &imageInfo, &allocCreateInfo, &image->_handle, &image->_allocation, nullptr), "Failed to create VMA Image");
+        VmaAllocationInfo allocResultInfo{};
+        SYN_VK_ASSERT_MSG(vmaCreateImage(allocator, &imageInfo, &allocCreateInfo, &image->_handle, &image->_allocation, &allocResultInfo), "Failed to create VMA Image");
 
         image->_allocator = allocator;
+        image->_allocatedSize = allocResultInfo.size;
 
         CreateViews(image);
     }

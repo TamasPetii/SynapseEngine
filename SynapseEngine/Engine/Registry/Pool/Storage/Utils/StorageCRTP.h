@@ -64,7 +64,23 @@ namespace Syn
 
         SYN_INLINE size_t Size() const
         {
+            static_assert(!std::is_same_v<decltype(&Derived::Size), size_t(StorageCRTP::*)() const>,
+                "Derived storage must implement Size()");
             return static_cast<const Derived*>(this)->Size();
+        }
+
+        SYN_INLINE size_t Capacity() const
+        {
+            static_assert(!std::is_same_v<decltype(&Derived::Capacity), size_t(StorageCRTP::*)() const>,
+                "Derived storage must implement Capacity()");
+            return static_cast<const Derived*>(this)->Capacity();
+        }
+
+        SYN_INLINE size_t ElementSize() const
+        {
+            static_assert(!std::is_same_v<decltype(&Derived::ElementSize), size_t(StorageCRTP::*)() const>,
+                "Derived storage must implement ElementSize()");
+            return static_cast<const Derived*>(this)->ElementSize();
         }
     };
 }

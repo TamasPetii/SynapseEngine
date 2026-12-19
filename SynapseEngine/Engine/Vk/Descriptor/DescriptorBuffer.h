@@ -36,6 +36,7 @@ namespace Syn::Vk {
         DescriptorBuffer& operator=(const DescriptorBuffer&) = delete;
 
         Buffer* GetBuffer() const { return _gpu.get(); }
+        Buffer* GetMappedBuffer() const { return _mapped.get(); }
 
         void FillSampledImages(uint32_t binding, uint32_t count, VkImageView view, VkImageLayout layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
         void WriteCombinedImageSampler(uint32_t binding, uint32_t arrayElement, VkImageView view, VkSampler sampler, VkImageLayout layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
