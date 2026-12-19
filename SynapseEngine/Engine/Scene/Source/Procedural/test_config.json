@@ -192,14 +192,14 @@
       "rotation": [ 92, 320, 215 ]
     },
     "point": {
-      "count": 4096,
+      "count": 1024,
       "shadow_count": 0,
       "strength": 3,
       "min_radius": 5,
       "max_radius": 40
     },
     "spot": {
-      "count": 4096,
+      "count": 1024,
       "shadow_count": 0,
       "strength": 3,
       "min_range": 10,

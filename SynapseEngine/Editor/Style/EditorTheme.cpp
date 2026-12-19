@@ -189,24 +189,24 @@ namespace Syn::UI {
         colors[ImGuiCol_PopupBg]                    = p.bgPopup;
         colors[ImGuiCol_MenuBarBg]                  = p.bgDeepest;
 
-        // Borders (crisp subtle rim for popups, dropdowns, combos, and dock menus)
-        colors[ImGuiCol_Border]                     = ImVec4(0.185f, 0.200f, 0.240f, 0.72f);
+        // Borders (crisp warm stone rim for popups, dropdowns, combos, and dock menus)
+        colors[ImGuiCol_Border]                     = ImVec4(0.245f, 0.228f, 0.208f, 0.68f);
         colors[ImGuiCol_BorderShadow]               = ImVec4(0.0f, 0.0f, 0.0f, 0.0f);
 
         // Recessed Inputs & Frames
         colors[ImGuiCol_FrameBg]                    = p.bgInset;
-        colors[ImGuiCol_FrameBgHovered]             = ImVec4(0.075f, 0.082f, 0.100f, 1.00f);
-        colors[ImGuiCol_FrameBgActive]              = ImVec4(0.098f, 0.110f, 0.135f, 1.00f);
+        colors[ImGuiCol_FrameBgHovered]             = p.bgInsetHover;
+        colors[ImGuiCol_FrameBgActive]              = p.bgInsetActive;
 
         // Title Bars
         colors[ImGuiCol_TitleBg]                    = p.bgDeepest;
         colors[ImGuiCol_TitleBgActive]              = p.bgDeepest;
         colors[ImGuiCol_TitleBgCollapsed]           = p.bgDeepest;
 
-        // Scrollbars (sleek obsidian track)
-        colors[ImGuiCol_ScrollbarBg]                = ImVec4(0.035f, 0.038f, 0.046f, 0.65f);
-        colors[ImGuiCol_ScrollbarGrab]              = ImVec4(0.200f, 0.218f, 0.258f, 0.85f);
-        colors[ImGuiCol_ScrollbarGrabHovered]       = ImVec4(0.275f, 0.300f, 0.350f, 0.95f);
+        // Scrollbars (warm dark charcoal track)
+        colors[ImGuiCol_ScrollbarBg]                = ImVec4(0.042f, 0.039f, 0.036f, 0.65f);
+        colors[ImGuiCol_ScrollbarGrab]              = ImVec4(0.250f, 0.232f, 0.212f, 0.85f);
+        colors[ImGuiCol_ScrollbarGrabHovered]       = ImVec4(0.335f, 0.312f, 0.286f, 0.95f);
         colors[ImGuiCol_ScrollbarGrabActive]        = p.accent;
 
         // Interactive Controls
@@ -218,30 +218,30 @@ namespace Syn::UI {
         colors[ImGuiCol_ButtonHovered]              = p.bgControlHover;
         colors[ImGuiCol_ButtonActive]               = p.bgControlActive;
 
-        // Headers / Selectables / TreeNodes
+        // Headers / Selectables / TreeNodes (warm neutral hover, restrained accent selection)
         colors[ImGuiCol_Header]                     = p.accentSoft;
-        colors[ImGuiCol_HeaderHovered]              = WithAlpha(p.accent, 0.30f);
-        colors[ImGuiCol_HeaderActive]               = WithAlpha(p.accent, 0.44f);
+        colors[ImGuiCol_HeaderHovered]              = p.bgControlHover;
+        colors[ImGuiCol_HeaderActive]               = WithAlpha(p.accent, 0.36f);
 
         // Separators & Tree Lines
         colors[ImGuiCol_Separator]                  = p.borderDark;
         colors[ImGuiCol_SeparatorHovered]           = p.accent;
         colors[ImGuiCol_SeparatorActive]            = p.accentHover;
-        colors[ImGuiCol_TreeLines]                  = ImVec4(0.235f, 0.258f, 0.305f, 0.55f);
+        colors[ImGuiCol_TreeLines]                  = ImVec4(0.300f, 0.278f, 0.254f, 0.50f);
 
         // Resize Grips
         colors[ImGuiCol_ResizeGrip]                 = WithAlpha(p.textMuted, 0.22f);
         colors[ImGuiCol_ResizeGripHovered]          = WithAlpha(p.accent, 0.70f);
         colors[ImGuiCol_ResizeGripActive]           = p.accentHover;
 
-        // Tabs (deep dark tab strip, active tab blends cleanly into window background)
-        colors[ImGuiCol_Tab]                        = ImVec4(0.045f, 0.049f, 0.060f, 1.00f);
-        colors[ImGuiCol_TabHovered]                 = ImVec4(0.115f, 0.125f, 0.152f, 1.00f);
+        // Tabs (warm dark tab strip, active tab blends cleanly into window background)
+        colors[ImGuiCol_Tab]                        = ImVec4(0.056f, 0.052f, 0.048f, 1.00f);
+        colors[ImGuiCol_TabHovered]                 = p.bgControlHover;
         colors[ImGuiCol_TabSelected]                = p.bgWindow;
         colors[ImGuiCol_TabSelectedOverline]        = p.accent;
-        colors[ImGuiCol_TabDimmed]                  = ImVec4(0.040f, 0.044f, 0.054f, 1.00f);
+        colors[ImGuiCol_TabDimmed]                  = ImVec4(0.048f, 0.045f, 0.041f, 1.00f);
         colors[ImGuiCol_TabDimmedSelected]          = p.bgWindow;
-        colors[ImGuiCol_TabDimmedSelectedOverline]  = ImVec4(0.215f, 0.235f, 0.280f, 0.65f);
+        colors[ImGuiCol_TabDimmedSelectedOverline]  = ImVec4(0.285f, 0.264f, 0.242f, 0.65f);
 
         // Docking
         colors[ImGuiCol_DockingPreview]             = WithAlpha(p.accent, 0.50f);
@@ -250,7 +250,7 @@ namespace Syn::UI {
         // Tables
         colors[ImGuiCol_TableHeaderBg]              = p.bgHeaderBot;
         colors[ImGuiCol_TableBorderStrong]          = p.borderDark;
-        colors[ImGuiCol_TableBorderLight]           = ImVec4(0.155f, 0.170f, 0.200f, 0.42f);
+        colors[ImGuiCol_TableBorderLight]           = ImVec4(0.220f, 0.204f, 0.186f, 0.42f);
         colors[ImGuiCol_TableRowBg]                 = ImVec4(0.0f, 0.0f, 0.0f, 0.0f);
         colors[ImGuiCol_TableRowBgAlt]              = p.bgTableRowAlt;
 
@@ -263,8 +263,8 @@ namespace Syn::UI {
         // Navigation & Modals
         colors[ImGuiCol_NavHighlight]               = p.accent;
         colors[ImGuiCol_NavWindowingHighlight]      = WithAlpha(p.accentHover, 0.70f);
-        colors[ImGuiCol_NavWindowingDimBg]          = ImVec4(0.02f, 0.022f, 0.028f, 0.55f);
-        colors[ImGuiCol_ModalWindowDimBg]           = ImVec4(0.02f, 0.022f, 0.028f, 0.65f);
+        colors[ImGuiCol_NavWindowingDimBg]          = ImVec4(0.025f, 0.023f, 0.021f, 0.55f);
+        colors[ImGuiCol_ModalWindowDimBg]           = ImVec4(0.025f, 0.023f, 0.021f, 0.65f);
         colors[ImGuiCol_DragDropTarget]             = p.accentHover;
     }
 

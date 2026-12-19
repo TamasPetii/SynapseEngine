@@ -42,7 +42,7 @@ namespace Syn::UI {
 
             ImDrawList* dl = ImGui::GetWindowDrawList();
 
-            const ImU32 trackBg = hovered ? ToU32(ImVec4(0.068f, 0.075f, 0.092f, 1.0f)) : ToU32(p.bgInset);
+            const ImU32 trackBg = hovered ? ToU32(p.bgInsetHover) : ToU32(p.bgInset);
             const ImU32 trackBorder = active ? ToU32(p.accentBorder) : (hovered ? ToU32(p.borderControl) : ToU32(p.borderDark));
             DrawInsetWell(dl, min, max, trackBg, trackBorder, rounding);
 
@@ -132,7 +132,7 @@ namespace Syn::UI {
             };
             dl->AddPolyline(pts, 3, IM_COL32(248, 250, 255, 255), ImDrawFlags_None, 2.1f);
         } else {
-            const ImU32 bgCol = hovered ? ToU32(ImVec4(0.075f, 0.082f, 0.102f, 1.0f)) : ToU32(p.bgInset);
+            const ImU32 bgCol = hovered ? ToU32(p.bgInsetHover) : ToU32(p.bgInset);
             const ImU32 borderCol = hovered ? ToU32(p.borderControl) : ToU32(p.borderDark);
             DrawInsetWell(dl, boxMin, boxMax, bgCol, borderCol, rounding);
         }
@@ -193,7 +193,7 @@ namespace Syn::UI {
                 dl,
                 trackMin,
                 trackMax,
-                ToU32(hovered ? ImVec4(0.075f, 0.082f, 0.102f, 1.0f) : p.bgInset),
+                ToU32(hovered ? p.bgInsetHover : p.bgInset),
                 ToU32(hovered ? p.borderControl : p.borderDark),
                 radius
             );

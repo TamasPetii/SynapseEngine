@@ -146,42 +146,44 @@ namespace Syn {
                         ImGui::PopStyleColor();
                     }
 
-                    Syn::UI::ScopedFont monoFont(theme.fonts.mono);
+                    {
+                        Syn::UI::ScopedFont monoFont(theme.fonts.mono);
 
-                    ImGuiListClipper clipper;
-                    clipper.Begin(static_cast<int>(state.filteredLogs.size()));
+                        ImGuiListClipper clipper;
+                        clipper.Begin(static_cast<int>(state.filteredLogs.size()));
 
-                    while (clipper.Step()) {
-                        for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; row++) {
-                            const auto& log = state.filteredLogs[row];
+                        while (clipper.Step()) {
+                            for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; row++) {
+                                const auto& log = state.filteredLogs[row];
 
-                            ImGui::TableNextRow();
-                            ImGui::PushStyleColor(ImGuiCol_Text, GetColorForLevel(log.level));
+                                ImGui::TableNextRow();
+                                ImGui::PushStyleColor(ImGuiCol_Text, GetColorForLevel(log.level));
 
-                            ImGui::TableNextColumn();
-                            ImGui::TextUnformatted(LogUtils::FormatTime(log.time).c_str());
+                                ImGui::TableNextColumn();
+                                ImGui::TextUnformatted(LogUtils::FormatTime(log.time).c_str());
 
-                            ImGui::TableNextColumn();
-                            ImGui::TextUnformatted(LogUtils::LevelToString(log.level).data());
+                                ImGui::TableNextColumn();
+                                ImGui::TextUnformatted(LogUtils::LevelToString(log.level).data());
 
-                            ImGui::TableNextColumn();
-                            std::string filenameStr = std::filesystem::path(std::string(log.file)).filename().string();
-                            ImGui::Text("%s:%d", filenameStr.c_str(), log.line);
+                                ImGui::TableNextColumn();
+                                std::string filenameStr = std::filesystem::path(std::string(log.file)).filename().string();
+                                ImGui::Text("%s:%d", filenameStr.c_str(), log.line);
 
-                            ImGui::TableNextColumn();
+                                ImGui::TableNextColumn();
 
-                            std::string singleLineMsg = std::string(log.message.data(), log.message.length());
-                            std::replace(singleLineMsg.begin(), singleLineMsg.end(), '\n', ' ');
+                                std::string singleLineMsg = std::string(log.message.data(), log.message.length());
+                                std::replace(singleLineMsg.begin(), singleLineMsg.end(), '\n', ' ');
 
-                            ImGui::TextUnformatted(singleLineMsg.c_str());
+                                ImGui::TextUnformatted(singleLineMsg.c_str());
 
-                            if (ImGui::IsItemHovered() && log.message.find('\n') != std::string::npos) {
-                                ImGui::BeginTooltip();
-                                ImGui::TextUnformatted(log.message.data());
-                                ImGui::EndTooltip();
+                                if (ImGui::IsItemHovered() && log.message.find('\n') != std::string::npos) {
+                                    ImGui::BeginTooltip();
+                                    ImGui::TextUnformatted(log.message.data());
+                                    ImGui::EndTooltip();
+                                }
+
+                                ImGui::PopStyleColor();
                             }
-
-                            ImGui::PopStyleColor();
                         }
                     }
 

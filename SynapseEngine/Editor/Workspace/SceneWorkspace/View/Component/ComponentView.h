@@ -16,6 +16,7 @@
 
 #pragma once
 #include "Editor/Workspace/IView.h"
+#include "Editor/Widgets/CardWidget.h"
 #include "EditorCore/ViewModels/SceneWorkspace/Component/ComponentViewModel.h"
 #include <unordered_map>
 #include <string>
@@ -46,6 +47,10 @@ namespace Syn {
     public:
         void Draw(ComponentViewModel& vm) override;
     private:
+        void RenderTopBar(ComponentViewModel& vm, bool hasSelection, UI::CardExpandCommand& outExpandCmd);
+
+        char _searchBuffer[256] = {};
+
         TagView _tagView;
         CameraView _cameraView;
 		TransformView _transformView;  

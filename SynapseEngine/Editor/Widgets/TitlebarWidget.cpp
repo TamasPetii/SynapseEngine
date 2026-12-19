@@ -300,12 +300,12 @@ namespace Syn::UI {
             const ImVec2 winMin = ImGui::GetWindowPos();
             const ImVec2 winMax(winMin.x + width, winMin.y + height);
 
-            // Rich deep obsidian titlebar gradient + crisp etched bottom divider
+            // Warm dark charcoal titlebar gradient + crisp etched bottom divider
             DrawVerticalGradientRounded(
                 dl,
                 winMin,
                 winMax,
-                ToU32(ImVec4(0.067f, 0.075f, 0.094f, 1.0f)),
+                ToU32(p.bgWindow),
                 ToU32(p.bgDeepest),
                 0.0f
             );

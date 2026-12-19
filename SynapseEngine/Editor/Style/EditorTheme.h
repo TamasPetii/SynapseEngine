@@ -21,44 +21,46 @@
 namespace Syn::UI {
 
     struct ThemePalette {
-        // Deep obsidian / dark graphite elevation ramp (Qt Dark Fusion inspired)
-        ImVec4 bgDeepest        = ImVec4(0.031f, 0.035f, 0.043f, 1.00f); // #08090B - Dockspace gutter, menu bar, titlebar
-        ImVec4 bgInset          = ImVec4(0.041f, 0.045f, 0.056f, 1.00f); // #0A0B0E - Recessed inputs, tables, trees, logs
-        ImVec4 bgWindow         = ImVec4(0.051f, 0.055f, 0.068f, 1.00f); // #0D0E11 - Docked window background
-        ImVec4 bgSurface        = ImVec4(0.069f, 0.075f, 0.092f, 1.00f); // #121317 - Uniform elevated card surface
-        ImVec4 bgSurfaceHover   = ImVec4(0.098f, 0.108f, 0.133f, 1.00f); // #191B22 - Hovered card / item
-        ImVec4 bgHeaderTop      = ImVec4(0.114f, 0.125f, 0.153f, 1.00f); // #1D2027 - Beveled header / button top
-        ImVec4 bgHeaderBot      = ImVec4(0.086f, 0.094f, 0.116f, 1.00f); // #16181E - Beveled header / button bottom
-        ImVec4 bgHeaderHoverTop = ImVec4(0.149f, 0.165f, 0.200f, 1.00f); // #262A33 - Hovered header top
-        ImVec4 bgHeaderHoverBot = ImVec4(0.118f, 0.129f, 0.157f, 1.00f); // #1E2128 - Hovered header bottom
-        ImVec4 bgControl        = ImVec4(0.114f, 0.125f, 0.153f, 1.00f); // #1D2027 - Buttons, combos
-        ImVec4 bgControlHover   = ImVec4(0.153f, 0.169f, 0.204f, 1.00f); // #272B34 - Hovered buttons, combos
-        ImVec4 bgControlActive  = ImVec4(0.086f, 0.094f, 0.118f, 1.00f); // #16181E - Pressed buttons
-        ImVec4 bgPopup          = ImVec4(0.078f, 0.086f, 0.106f, 0.98f); // #14161B - Popups & menus
-        ImVec4 bgFloating       = ImVec4(0.059f, 0.067f, 0.082f, 0.92f); // #0F1115 - Viewport floating toolbars
-        ImVec4 bgTableRowAlt    = ImVec4(1.000f, 1.000f, 1.000f, 0.018f);
+        // Warm charcoal / dark umber-graphite elevation ramp (zero cold blue cast)
+        ImVec4 bgDeepest        = ImVec4(0.036f, 0.035f, 0.033f, 1.00f); // #090908 - Dockspace gutter, titlebar bottom
+        ImVec4 bgInset          = ImVec4(0.051f, 0.048f, 0.044f, 1.00f); // #0D0C0B - Recessed inputs, tables, trees, logs
+        ImVec4 bgInsetHover     = ImVec4(0.086f, 0.080f, 0.073f, 1.00f); // #161412 - Hovered recessed inputs / tracks
+        ImVec4 bgInsetActive    = ImVec4(0.114f, 0.105f, 0.095f, 1.00f); // #1D1A18 - Active recessed inputs
+        ImVec4 bgWindow         = ImVec4(0.067f, 0.063f, 0.057f, 1.00f); // #11100E - Docked window background
+        ImVec4 bgSurface        = ImVec4(0.090f, 0.084f, 0.076f, 1.00f); // #171513 - Uniform elevated card surface
+        ImVec4 bgSurfaceHover   = ImVec4(0.125f, 0.116f, 0.106f, 1.00f); // #201E1B - Hovered card / item
+        ImVec4 bgHeaderTop      = ImVec4(0.138f, 0.127f, 0.115f, 1.00f); // #23201D - Beveled header / button top
+        ImVec4 bgHeaderBot      = ImVec4(0.106f, 0.098f, 0.089f, 1.00f); // #1B1916 - Beveled header / button bottom
+        ImVec4 bgHeaderHoverTop = ImVec4(0.176f, 0.162f, 0.146f, 1.00f); // #2D2925 - Hovered header top
+        ImVec4 bgHeaderHoverBot = ImVec4(0.138f, 0.127f, 0.115f, 1.00f); // #23201D - Hovered header bottom
+        ImVec4 bgControl        = ImVec4(0.134f, 0.123f, 0.111f, 1.00f); // #221F1C - Buttons, combos
+        ImVec4 bgControlHover   = ImVec4(0.180f, 0.166f, 0.150f, 1.00f); // #2E2A26 - Hovered buttons, combos
+        ImVec4 bgControlActive  = ImVec4(0.098f, 0.090f, 0.082f, 1.00f); // #191715 - Pressed buttons
+        ImVec4 bgPopup          = ImVec4(0.086f, 0.080f, 0.073f, 0.98f); // #161412 - Popups & menus
+        ImVec4 bgFloating       = ImVec4(0.075f, 0.069f, 0.063f, 0.93f); // #131110 - Viewport floating toolbars
+        ImVec4 bgTableRowAlt    = ImVec4(1.000f, 0.975f, 0.945f, 0.018f);
 
         // Depth, lighting, and borders
-        ImVec4 borderDark       = ImVec4(0.016f, 0.018f, 0.024f, 0.95f); // Deep crisp outer Qt shadow border
-        ImVec4 borderControl    = ImVec4(0.240f, 0.260f, 0.310f, 0.58f); // Control frame hover / active outline
-        ImVec4 borderSubtle     = ImVec4(1.000f, 1.000f, 1.000f, 0.075f); // Rim highlight on dark surfaces
-        ImVec4 highlightTop     = ImVec4(1.000f, 1.000f, 1.000f, 0.080f); // 1px Qt top bevel specular
+        ImVec4 borderDark       = ImVec4(0.020f, 0.018f, 0.016f, 0.95f); // Deep crisp outer shadow border
+        ImVec4 borderControl    = ImVec4(0.320f, 0.298f, 0.275f, 0.56f); // Warm stone control hover / active outline
+        ImVec4 borderSubtle     = ImVec4(1.000f, 0.965f, 0.925f, 0.075f); // Subtle warm rim highlight on dark surfaces
+        ImVec4 highlightTop     = ImVec4(1.000f, 0.970f, 0.930f, 0.075f); // 1px top bevel specular
         ImVec4 innerShadowTop   = ImVec4(0.000f, 0.000f, 0.000f, 0.450f); // Recessed well top shadow
-        ImVec4 separatorDark    = ImVec4(0.016f, 0.018f, 0.024f, 0.95f); // Etched separator top
-        ImVec4 separatorLight   = ImVec4(1.000f, 1.000f, 1.000f, 0.045f); // Etched separator bottom
+        ImVec4 separatorDark    = ImVec4(0.020f, 0.018f, 0.016f, 0.95f); // Etched separator top
+        ImVec4 separatorLight   = ImVec4(1.000f, 0.965f, 0.925f, 0.045f); // Etched separator bottom
 
-        // Typography
-        ImVec4 textPrimary      = ImVec4(0.905f, 0.918f, 0.940f, 1.00f);
-        ImVec4 textSecondary    = ImVec4(0.640f, 0.670f, 0.725f, 1.00f);
-        ImVec4 textMuted        = ImVec4(0.435f, 0.465f, 0.520f, 1.00f);
+        // Typography (warm off-white / warm ash greys)
+        ImVec4 textPrimary      = ImVec4(0.925f, 0.916f, 0.902f, 1.00f);
+        ImVec4 textSecondary    = ImVec4(0.680f, 0.662f, 0.638f, 1.00f);
+        ImVec4 textMuted        = ImVec4(0.465f, 0.448f, 0.428f, 1.00f);
 
-        // Accent (refined studio steel-blue)
-        ImVec4 accent           = ImVec4(0.275f, 0.505f, 0.825f, 1.00f);
-        ImVec4 accentHover      = ImVec4(0.340f, 0.575f, 0.895f, 1.00f);
-        ImVec4 accentActive     = ImVec4(0.215f, 0.430f, 0.735f, 1.00f);
-        ImVec4 accentSoft       = ImVec4(0.275f, 0.505f, 0.825f, 0.22f);
-        ImVec4 accentBorder     = ImVec4(0.365f, 0.595f, 0.905f, 0.85f);
-        ImVec4 accentText       = ImVec4(0.550f, 0.725f, 0.950f, 1.00f);
+        // Accent (crisp restrained studio blue, used strictly on active highlights)
+        ImVec4 accent           = ImVec4(0.310f, 0.520f, 0.855f, 1.00f);
+        ImVec4 accentHover      = ImVec4(0.385f, 0.585f, 0.910f, 1.00f);
+        ImVec4 accentActive     = ImVec4(0.245f, 0.445f, 0.765f, 1.00f);
+        ImVec4 accentSoft       = ImVec4(0.310f, 0.520f, 0.855f, 0.19f);
+        ImVec4 accentBorder     = ImVec4(0.395f, 0.600f, 0.915f, 0.82f);
+        ImVec4 accentText       = ImVec4(0.580f, 0.740f, 0.955f, 1.00f);
 
         // Muted studio axis tones (X / Y / Z)
         ImVec4 axisX            = ImVec4(0.745f, 0.270f, 0.295f, 1.00f);
