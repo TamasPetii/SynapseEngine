@@ -159,11 +159,11 @@
   "materials": {
     "use_unique_materials": false,
     "shared_material_count": 1000,
-    "random_transparency": false
+    "random_transparency": true
   },
 
   "static_geometry": {
-    "count": 1000000,
+    "count": 50000,
     "spread": 800,
     "min_height": 5,
     "max_height": 805,

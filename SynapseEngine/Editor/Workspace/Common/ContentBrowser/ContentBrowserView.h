@@ -18,6 +18,7 @@
 #include "Editor/Workspace/IView.h"
 #include "EditorCore/ViewModels/Common/ContentBrowser/ContentBrowserViewModel.h"
 #include "Editor/Manager/IIconManager.h"
+#include <imgui.h>
 #include <unordered_map>
 #include <string>
 #include <vector>
@@ -29,23 +30,48 @@ namespace Syn {
         ~ContentBrowserView() override = default;
 
         void Draw(ContentBrowserViewModel& vm) override;
+
     private:
+        struct AssetVisualStyle {
+            const char* glyph = nullptr;
+            ImVec4 color = ImVec4(0.65f, 0.63f, 0.60f, 1.0f);
+            std::string badge;
+        };
+
+        struct BreadcrumbSegment {
+            std::string label;
+            std::string fullPath;
+        };
+
         void RenderTopBar(ContentBrowserViewModel& vm, const ContentBrowserState& state);
-        void RenderBreadCrumbs(ContentBrowserViewModel& vm, const std::string& currentPath);
+        void RenderBreadCrumbs(ContentBrowserViewModel& vm, const ContentBrowserState& state, float maxWidth);
+        void RenderFilterPopup(ContentBrowserViewModel& vm, const ContentBrowserState& state);
+        void RenderSettingsPopup(ContentBrowserViewModel& vm, const ContentBrowserState& state);
+        void RenderNewFolderPopup(ContentBrowserViewModel& vm);
 
-        void RenderFolderTree(ContentBrowserViewModel& vm, const ContentBrowserState& state);
-        void RenderContentArea(ContentBrowserViewModel& vm, const ContentBrowserState& state);
+        void RenderFolderTreePanel(ContentBrowserViewModel& vm, const ContentBrowserState& state, float panelBottomY);
+        void RenderContentGrid(ContentBrowserViewModel& vm, const ContentBrowserState& state);
+        void RenderContentList(ContentBrowserViewModel& vm, const ContentBrowserState& state);
 
-        ImTextureID GetIconForEntry(const FileEntry& entry) const;
-        std::string GetPayloadType(const std::string& extension) const;
-        std::string GetParentDirectory(const std::string& path) const;
-        std::vector<std::string> SplitPath(const std::string& str, char delimiter) const;
+        void DrawEntryTooltip(const FileEntry& entry, const std::string& rootPath) const;
+        void DrawEntryContextMenu(ContentBrowserViewModel& vm, const FileEntry& entry, const std::string& rootPath);
+        void DrawEmptyContextMenu(ContentBrowserViewModel& vm, const ContentBrowserState& state);
+
+        static AssetVisualStyle GetVisualStyleForEntry(const FileEntry& entry);
+        static std::string GetPayloadType(const std::string& extension);
+        static std::string GetDisplayTitle(const FileEntry& entry, bool showExtension);
+        static std::string GetRelativeDisplayPath(const std::string& path, const std::string& rootPath);
+        static std::string FormatFileSize(uint64_t bytes);
+        static std::vector<BreadcrumbSegment> BuildBreadcrumbSegments(const ContentBrowserState& state);
 
     private:
         IIconManager* _iconManager = nullptr;
 
         std::unordered_map<std::string, bool> _cardStates;
-        float _leftPanelWidth = 250.0f;
+        float _leftPanelWidth = 235.0f;
         std::string _windowTitle;
+
+        bool _openNewFolderPopup = false;
+        char _newFolderBuffer[128] = {};
     };
 }

@@ -18,6 +18,7 @@
 #include "Editor/Manager/EditorIcons.h"
 #include "Editor/Style/EditorTheme.h"
 #include "Editor/Style/DrawPrimitives.h"
+#include <imgui_internal.h>
 #include <algorithm>
 #include <cmath>
 
@@ -188,18 +189,39 @@ namespace Syn::UI {
             dl->PushClipRect(ImVec2(contentX, min.y), ImVec2(textClipMaxX, max.y), true);
 
             if (desc.icon && desc.icon[0] != '\0') {
+                constexpr float kIconSlotW = 18.0f;
                 const ImVec2 iconSize = ImGui::CalcTextSize(desc.icon);
                 const ImVec4 iconCol = !desc.isVisible
                     ? WithAlpha(p.textMuted, 0.55f)
                     : (desc.isSelected ? p.accentText : p.textSecondary);
+
+                ImVec2 iconPos(
+                    contentX + (kIconSlotW - iconSize.x) * 0.5f,
+                    min.y + (h - iconSize.y) * 0.5f
+                );
+
+                // Center icon by its exact visible ink bounds so it aligns dead-center with the label
+                unsigned int codepoint = 0;
+                const int bytes = ImTextCharFromUtf8(&codepoint, desc.icon, nullptr);
+                if (bytes > 0 && desc.icon[bytes] == '\0' && codepoint != 0) {
+                    if (ImFontBaked* baked = ImGui::GetFontBaked()) {
+                        if (const ImFontGlyph* glyph = baked->FindGlyphNoFallback(static_cast<ImWchar>(codepoint))) {
+                            const float gx = (glyph->X0 + glyph->X1) * 0.5f;
+                            const float gy = (glyph->Y0 + glyph->Y1) * 0.5f;
+                            iconPos.x = std::floor(contentX + kIconSlotW * 0.5f - gx);
+                            iconPos.y = std::floor(min.y + h * 0.5f - gy);
+                        }
+                    }
+                }
+
                 dl->AddText(
                     ImGui::GetFont(),
                     ImGui::GetFontSize(),
-                    ImVec2(contentX, min.y + (h - iconSize.y) * 0.5f),
+                    iconPos,
                     ToU32(iconCol),
                     desc.icon
                 );
-                contentX += iconSize.x + 8.0f;
+                contentX += kIconSlotW + 6.0f;
             }
 
             {

@@ -21,6 +21,10 @@ namespace Syn {
     class FileSystemApiImpl : public IFileSystemApi {
     public:
         std::vector<FileEntry> GetEntries(const std::string& directoryPath) const override;
+        std::vector<FileEntry> GetSubDirectories(const std::string& directoryPath) const override;
+        bool HasSubDirectories(const std::string& directoryPath, bool includeHidden = false) const override;
+        std::vector<FileEntry> SearchEntriesRecursive(const std::string& directoryPath, const std::string& query, bool includeHidden = false) const override;
+        bool CreateDirectory(const std::string& parentPath, const std::string& folderName) const override;
         std::string GetParentPath(const std::string& path) const override;
         bool IsValidPath(const std::string& path) const override;
     };
