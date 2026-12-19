@@ -30,4 +30,16 @@ namespace Syn
     SparseSet& RegistryInsider::GetActiveEntities(Registry& reg, Passkey<RegistryInsider>) {
         return reg._activeEntities;
     }
+
+    const std::vector<EntityID>& RegistryInsider::GetFreeEntities(const Registry& reg, Passkey<RegistryInsider>) {
+        return reg._freeEntities;
+    }
+
+    const SparseSet& RegistryInsider::GetActiveEntities(const Registry& reg, Passkey<RegistryInsider>) {
+        return reg._activeEntities;
+    }
+
+    const DataPool<IPool*>& RegistryInsider::GetPools(const Registry& reg, Passkey<RegistryInsider>) {
+        return reg._pools;
+    }
 }

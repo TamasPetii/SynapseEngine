@@ -41,6 +41,9 @@
 #include "View/Statistics/StatisticsView.h"
 #include "EditorCore/ViewModels/SceneWorkspace/Statistics/StatisticsViewModel.h"
 
+#include "View/Memory/MemoryView.h"
+#include "EditorCore/ViewModels/SceneWorkspace/Memory/MemoryViewModel.h"
+
 #include "Engine/Scene/SceneNames.h"
 
 namespace Syn {
@@ -127,6 +130,12 @@ namespace Syn {
         AddWindow<StatisticsWin>(
             StatisticsView{},
             StatisticsViewModel{}
+        );
+
+        using MemoryWin = EditorWindow<MemoryView, MemoryViewModel>;
+        AddWindow<MemoryWin>(
+            MemoryView{},
+            MemoryViewModel{}
         );
 
         using LoggerWin = EditorWindow<LoggerView, LoggerViewModel>;

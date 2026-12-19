@@ -233,4 +233,143 @@ namespace Syn::UI {
         dl->PopClipRect();
     }
 
+    void DrawMemoryUsageGraph(
+        const float* historyMB,
+        int historySize,
+        int historyOffset,
+        int validCount,
+        float budgetMB,
+        const char* overlayText,
+        float height)
+    {
+        const auto& theme = GetTheme();
+        const auto& p = theme.palette;
+        const float width = std::max(60.0f, ImGui::GetContentRegionAvail().x);
+        const ImVec2 min = ImGui::GetCursorScreenPos();
+        const ImVec2 max(min.x + width, min.y + height);
+
+        ImGui::InvisibleButton("##MemoryUsageGraphArea", ImVec2(width, height));
+        const bool hovered = ImGui::IsItemHovered();
+
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        DrawInsetWell(dl, min, max, ToU32(p.bgInset), ToU32(hovered ? p.borderControl : p.borderDark), theme.metrics.insetRounding);
+
+        dl->PushClipRect(ImVec2(min.x + 2.0f, min.y + 2.0f), ImVec2(max.x - 2.0f, max.y - 2.0f), true);
+
+        const float headerSpace = (overlayText && overlayText[0] != '\0') ? (ImGui::GetTextLineHeight() + 10.0f) : 6.0f;
+        const float padX = 6.0f;
+        const float padBot = 5.0f;
+        const float plotTop = min.y + headerSpace;
+        const float baseY = max.y - padBot;
+        const float plotW = std::max(1.0f, width - padX * 2.0f);
+        const float plotH = std::max(1.0f, baseY - plotTop);
+
+        for (int g = 0; g < 3; ++g) {
+            const float gy = std::floor(plotTop + plotH * (static_cast<float>(g) / 2.0f)) + 0.5f;
+            dl->AddLine(ImVec2(min.x + padX, gy), ImVec2(max.x - padX, gy), WithAlphaU32(p.textMuted, 0.14f), 1.0f);
+        }
+
+        if (historyMB && historySize > 1 && validCount > 0) {
+            const int count = std::min(validCount, historySize);
+            const int startIdx = (historyOffset - count + historySize * 2) % historySize;
+
+            float minVal = historyMB[startIdx];
+            float maxVal = historyMB[startIdx];
+            for (int i = 1; i < count; ++i) {
+                const float v = historyMB[(startIdx + i) % historySize];
+                minVal = std::min(minVal, v);
+                maxVal = std::max(maxVal, v);
+            }
+
+            // Show clear headroom above usage while keeping fluctuations readable
+            const float span = std::max({ maxVal - minVal, maxVal * 0.15f, 16.0f });
+            const float minScale = std::max(0.0f, minVal - span * 0.50f);
+            float maxScale = maxVal + span * 0.45f;
+            if (budgetMB > 0.0f && maxScale > budgetMB * 1.15f) {
+                maxScale = std::max(maxVal * 1.05f, budgetMB);
+            }
+            const float scaleSpan = std::max(1.0f, maxScale - minScale);
+
+            auto valueToY = [&](float mb) -> float {
+                const float t = std::clamp((mb - minScale) / scaleSpan, 0.0f, 1.0f);
+                return baseY - t * plotH;
+            };
+
+            const float stepX = plotW / static_cast<float>(std::max(1, historySize - 1));
+            const float startX = (max.x - padX) - stepX * static_cast<float>(count - 1);
+
+            const ImU32 fillCol = WithAlphaU32(p.accent, 0.16f);
+            const ImU32 lineCol = ToU32(p.accentHover);
+
+            if (count == 1) {
+                const float y = valueToY(historyMB[startIdx]);
+                dl->AddRectFilled(ImVec2(min.x + padX, y), ImVec2(max.x - padX, baseY), fillCol);
+                dl->AddLine(ImVec2(min.x + padX, y), ImVec2(max.x - padX, y), lineCol, 1.6f);
+            } else {
+                ImVec2 prevPt(startX, valueToY(historyMB[startIdx]));
+                for (int i = 1; i < count; ++i) {
+                    const float val = historyMB[(startIdx + i) % historySize];
+                    const ImVec2 curPt(startX + stepX * static_cast<float>(i), valueToY(val));
+
+                    dl->AddQuadFilled(
+                        prevPt,
+                        curPt,
+                        ImVec2(curPt.x, baseY),
+                        ImVec2(prevPt.x, baseY),
+                        fillCol
+                    );
+                    dl->AddLine(prevPt, curPt, lineCol, 1.6f);
+                    prevPt = curPt;
+                }
+            }
+
+            if (hovered && count > 1) {
+                const float mouseX = ImGui::GetMousePos().x;
+                const int hoverIdx = std::clamp(
+                    static_cast<int>(std::round((mouseX - startX) / stepX)),
+                    0,
+                    count - 1
+                );
+                const float hoverMB = historyMB[(startIdx + hoverIdx) % historySize];
+                const float hx = startX + stepX * static_cast<float>(hoverIdx);
+                const float hy = valueToY(hoverMB);
+
+                dl->AddLine(ImVec2(hx, plotTop), ImVec2(hx, baseY), WithAlphaU32(p.textPrimary, 0.30f), 1.0f);
+                dl->AddCircleFilled(ImVec2(hx, hy), 3.2f, ToU32(p.accentHover), 12);
+
+                ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f, 6.0f));
+                ImGui::PushStyleVar(ImGuiStyleVar_PopupRounding, 6.0f);
+                ImGui::PushStyleColor(ImGuiCol_PopupBg, p.bgPopup);
+                ImGui::PushStyleColor(ImGuiCol_Border, p.borderControl);
+                if (ImGui::BeginTooltip()) {
+                    {
+                        ScopedFont mono(theme.fonts.mono);
+                        if (hoverMB >= 1024.0f) {
+                            ImGui::TextColored(p.textPrimary, "%.2f GB (%.1f MB)", hoverMB / 1024.0f, hoverMB);
+                        } else {
+                            ImGui::TextColored(p.textPrimary, "%.1f MB", hoverMB);
+                        }
+                    }
+                    ImGui::EndTooltip();
+                }
+                ImGui::PopStyleColor(2);
+                ImGui::PopStyleVar(2);
+            }
+        }
+
+        if (overlayText && overlayText[0] != '\0') {
+            ScopedFont labelFont(theme.fonts.semiBold);
+            const ImVec2 ts = ImGui::CalcTextSize(overlayText);
+            dl->AddText(
+                ImGui::GetFont(),
+                ImGui::GetFontSize(),
+                ImVec2(min.x + (width - ts.x) * 0.5f, min.y + 5.0f),
+                ToU32(p.textPrimary),
+                overlayText
+            );
+        }
+
+        dl->PopClipRect();
+    }
+
 }

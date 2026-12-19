@@ -38,4 +38,14 @@ namespace Syn::UI {
         float height = 52.0f
     );
 
+    void DrawMemoryUsageGraph(
+        const float* historyMB,
+        int historySize,
+        int historyOffset,
+        int validCount,
+        float budgetMB,
+        const char* overlayText,
+        float height = 92.0f
+    );
+
 }

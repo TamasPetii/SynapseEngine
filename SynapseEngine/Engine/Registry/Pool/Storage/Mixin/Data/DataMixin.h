@@ -41,6 +41,7 @@ namespace Syn
 
         SYN_INLINE std::span<T> GetRawData();
         SYN_INLINE std::span<const T> GetRawData() const;
+        SYN_INLINE static constexpr size_t ElementSize() { return sizeof(T); }
     protected:
         std::vector<T> _data;
     private:
@@ -55,6 +56,7 @@ namespace Syn
         SYN_INLINE void PopData() {}
         SYN_INLINE void SwapData(DenseIndex, DenseIndex) {}
         SYN_INLINE void ClearData() {}
+        SYN_INLINE static constexpr size_t ElementSize() { return 0; }
     };
 }
 

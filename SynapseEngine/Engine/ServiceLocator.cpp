@@ -39,6 +39,7 @@ namespace Syn
     IAudioEngine* ServiceLocator::_audioEngine = nullptr;
     IGpuProfiler* ServiceLocator::_gpuProfiler = nullptr;
     ICpuProfiler* ServiceLocator::_cpuProfiler = nullptr;
+    IMemoryProfiler* ServiceLocator::_memoryProfiler = nullptr;
     Serializer* ServiceLocator::_serializer = nullptr;
     PhysicsFactory ServiceLocator::_physicsFactory = nullptr;
     IRenderStatCollector* ServiceLocator::_renderStatCollector = nullptr;
@@ -69,6 +70,7 @@ namespace Syn
     template <> void ServiceLocator::Provide<IAudioEngine>(IAudioEngine* s) { _audioEngine = s; }
     template <> void ServiceLocator::Provide<IGpuProfiler>(IGpuProfiler* s) { _gpuProfiler = s; }
     template <> void ServiceLocator::Provide<ICpuProfiler>(ICpuProfiler* s) { _cpuProfiler = s; }
+    template <> void ServiceLocator::Provide<IMemoryProfiler>(IMemoryProfiler* s) { _memoryProfiler = s; }
     template <> void ServiceLocator::Provide<Serializer>(Serializer* s) { _serializer = s; }
     template <> void ServiceLocator::Provide<IRenderStatCollector>(IRenderStatCollector* s) { _renderStatCollector = s; }
     template <> void ServiceLocator::Provide<FrameStatisticsManager>(FrameStatisticsManager* s) { _frameStatisticsManager = s; }
@@ -100,6 +102,7 @@ namespace Syn
     template <> IAudioEngine* ServiceLocator::Get<IAudioEngine>() { return _audioEngine; }
     template <> IGpuProfiler* ServiceLocator::Get<IGpuProfiler>() { return _gpuProfiler; }
     template <> ICpuProfiler* ServiceLocator::Get<ICpuProfiler>() { return _cpuProfiler; }
+    template <> IMemoryProfiler* ServiceLocator::Get<IMemoryProfiler>() { return _memoryProfiler; }
     template <> Serializer* ServiceLocator::Get<Serializer>() { return _serializer; }
     template <> IRenderStatCollector* ServiceLocator::Get<IRenderStatCollector>() { return _renderStatCollector; }
     template <> FrameStatisticsManager* ServiceLocator::Get<FrameStatisticsManager>() { return _frameStatisticsManager; }

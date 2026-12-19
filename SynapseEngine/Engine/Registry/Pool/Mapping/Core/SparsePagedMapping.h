@@ -47,6 +47,11 @@ namespace Syn
         SYN_INLINE bool Contains(EntityID entity) const;
         SYN_INLINE void Clear();
         SYN_INLINE void EnsureEntityMapping(EntityID entity);
+        SYN_INLINE size_t Capacity() const {
+            size_t count = 0;
+            for (const auto& p : _pages) if (p) count += PAGE_SIZE;
+            return count;
+        }
     private:
         SYN_INLINE uint32_t CalculatePageIndex(EntityID entity) const;
         SYN_INLINE uint32_t CalculatePageOffset(EntityID entity) const;

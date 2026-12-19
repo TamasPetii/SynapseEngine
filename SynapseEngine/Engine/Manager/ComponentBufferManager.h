@@ -45,6 +45,8 @@ namespace Syn
 
         ComponentBufferView GetComponentBuffer(const std::string& name, uint32_t frameIndex);
         uint64_t GetBufferAddr(const std::string& name, uint32_t frameIndex);
+        std::vector<std::string> GetBufferNames() const;
+        uint32_t GetFrameCount() const { return _frameCount; }
     private:
         struct FrameData
         {

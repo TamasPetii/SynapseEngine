@@ -55,6 +55,15 @@ namespace Syn {
         return nullptr;
     }
 
+    std::vector<std::string> RenderTargetManager::GetGroupNames() const {
+        std::vector<std::string> names;
+        names.reserve(_groups.size());
+        for (const auto& [name, frames] : _groups) {
+            names.push_back(name);
+        }
+        return names;
+    }
+
     void RenderTargetManager::Resize(uint32_t frameIndex, uint32_t width, uint32_t height) {
         for (auto& [name, groupVector] : _groups) {
             groupVector[frameIndex]->Resize(width, height);

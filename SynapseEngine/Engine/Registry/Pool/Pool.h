@@ -65,6 +65,9 @@ namespace Syn
         SYN_INLINE U* TryGet(EntityID entity);
 
         SYN_INLINE size_t Size() const;
+        SYN_INLINE size_t Capacity() const;
+        SYN_INLINE size_t ElementSize() const;
+        SYN_INLINE size_t MappingCapacity() const;
 
         SYN_INLINE std::span<const EntityID> GetDenseEntities() const;
 
@@ -233,6 +236,27 @@ namespace Syn
     SYN_INLINE size_t Pool<T, StoragePolicy, MappingPolicy>::Size() const
     {
         return _storage.Size();
+    }
+
+    template<typename T, typename StoragePolicy, typename MappingPolicy>
+        requires StorageConstraint<StoragePolicy>&& MappingConstraint<MappingPolicy>
+    SYN_INLINE size_t Pool<T, StoragePolicy, MappingPolicy>::Capacity() const
+    {
+        return _storage.Capacity();
+    }
+
+    template<typename T, typename StoragePolicy, typename MappingPolicy>
+        requires StorageConstraint<StoragePolicy>&& MappingConstraint<MappingPolicy>
+    SYN_INLINE size_t Pool<T, StoragePolicy, MappingPolicy>::ElementSize() const
+    {
+        return _storage.ElementSize();
+    }
+
+    template<typename T, typename StoragePolicy, typename MappingPolicy>
+        requires StorageConstraint<StoragePolicy>&& MappingConstraint<MappingPolicy>
+    SYN_INLINE size_t Pool<T, StoragePolicy, MappingPolicy>::MappingCapacity() const
+    {
+        return _mapping.Capacity();
     }
 
     template<typename T, typename StoragePolicy, typename MappingPolicy>

@@ -46,6 +46,7 @@ namespace Syn::Vk {
         VkBuffer Handle() const { return _handle; }
         VkDeviceAddress GetDeviceAddress() const { return _deviceAddress; }
         VkDeviceSize GetSize() const { return _config.size; }
+        VkDeviceSize GetAllocatedSize() const { return _size > 0 ? _size : _config.size; }
         const BufferConfig& GetConfig() const { return _config; }
 
         bool IsCoherent() const { return _isCoherent; }

@@ -48,6 +48,7 @@ namespace Syn
         SYN_INLINE void SwapBackend(DenseIndex a, DenseIndex b, const SwapCallback& onSwap);
         SYN_INLINE void ClearBackend();
         SYN_INLINE size_t Size() const;
+        SYN_INLINE size_t Capacity() const;
         SYN_INLINE std::span<const EntityID> GetDenseEntities() const;
     protected:
         std::vector<EntityID> _entities;
@@ -123,6 +124,13 @@ namespace Syn
     SYN_INLINE size_t StorageBackend<T, FlagMixinPolicy>::Size() const
     {
         return _entities.size();
+    }
+
+    template<typename T, typename FlagMixinPolicy>
+        requires FlagMixinConstraint<FlagMixinPolicy>
+    SYN_INLINE size_t StorageBackend<T, FlagMixinPolicy>::Capacity() const
+    {
+        return _entities.capacity();
     }
 
     template<typename T, typename FlagMixinPolicy>

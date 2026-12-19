@@ -71,6 +71,8 @@ namespace Syn
         uint64_t GetElementCount(uint32_t frameIndex) const;
         uint32_t GetElementSize() const;
         uint64_t GetSizeInBytes(uint32_t frameIndex) const;
+        uint32_t GetFrameCount() const { return _config.frames; }
+        BufferStrategy GetStrategy() const { return _config.strategy; }
 
         VkBuffer GetHandle(uint32_t frameIndex) const;
         VkDeviceAddress GetAddress(uint32_t frameIndex) const;

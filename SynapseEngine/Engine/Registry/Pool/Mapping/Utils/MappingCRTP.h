@@ -18,6 +18,7 @@
 #include "Engine/SynApi.h"
 #include "Engine/SynMacro.h"
 #include "Engine/Registry/Entity.h"
+#include <type_traits>
 
 namespace Syn
 {
@@ -52,6 +53,13 @@ namespace Syn
         SYN_INLINE void EnsureEntityMapping(EntityID entity)
         {
             static_cast<Derived*>(this)->EnsureEntityMapping(entity);
+        }
+
+        SYN_INLINE size_t Capacity() const
+        {
+            static_assert(!std::is_same_v<decltype(&Derived::Capacity), size_t(MappingCRTP::*)() const>,
+                "Derived mapping must implement Capacity()");
+            return static_cast<const Derived*>(this)->Capacity();
         }
     };
 }

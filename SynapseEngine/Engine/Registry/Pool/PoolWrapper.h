@@ -32,6 +32,9 @@ namespace Syn
         void RemoveIfHas(EntityID entity) override;
         void Clear() override;
         size_t Size() const override;
+        size_t Capacity() const override;
+        size_t ElementSize() const override;
+        size_t MappingCapacity() const override;
         std::span<const EntityID> GetDenseEntities() const override;
         void EnsureEntityMapping(EntityID entity) override;
     };
@@ -61,6 +64,27 @@ namespace Syn
     size_t PoolWrapper<PoolType>::Size() const
     {
         return _pool.Size();
+    }
+
+    template<typename PoolType>
+        requires PoolConstraint<PoolType>
+    size_t PoolWrapper<PoolType>::Capacity() const
+    {
+        return _pool.Capacity();
+    }
+
+    template<typename PoolType>
+        requires PoolConstraint<PoolType>
+    size_t PoolWrapper<PoolType>::ElementSize() const
+    {
+        return _pool.ElementSize();
+    }
+
+    template<typename PoolType>
+        requires PoolConstraint<PoolType>
+    size_t PoolWrapper<PoolType>::MappingCapacity() const
+    {
+        return _pool.MappingCapacity();
     }
 
     template<typename PoolType>

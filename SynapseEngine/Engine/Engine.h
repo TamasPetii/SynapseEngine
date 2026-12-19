@@ -40,6 +40,7 @@ namespace Syn {
     class IPhysicsEngine;
 	class IGpuProfiler;
     class ICpuProfiler;
+    class IMemoryProfiler;
     class Serializer;
     class MaterialManager;
     class ImageManager;
@@ -123,6 +124,7 @@ namespace Syn
 		std::unique_ptr<tf::Executor> _taskExecutor;
         std::unique_ptr<IGpuProfiler> _gpuProfiler;
         std::unique_ptr<ICpuProfiler> _cpuProfiler;
+        std::unique_ptr<IMemoryProfiler> _memoryProfiler;
 		std::unique_ptr<Serializer> _serializer;
         std::shared_ptr<MemorySink> _memorySink;
 		std::unique_ptr<IRenderStatCollector> _renderStatCollector;
