@@ -27,7 +27,7 @@ namespace Syn {
         void Draw(HierarchyViewModel& vm) override;
     private:
         void RenderTopBar(HierarchyViewModel& vm);
-        void RenderEntityRow(HierarchyViewModel& vm, const HierarchyNode& node);
+        void RenderEntityRow(HierarchyViewModel& vm, const std::vector<HierarchyNode>& nodes, int rowIndex);
         void HandleDragAndDrop(HierarchyViewModel& vm, EntityID entity);
         void RenderContextMenu(HierarchyViewModel& vm, EntityID contextEntity);
     private:

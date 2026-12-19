@@ -54,10 +54,15 @@ constexpr const char* ASSET_PATH = "Assets";
 
 // Profiler
 #define SYN_ICON_CHART_BAR      ICON_FA_CHART_BAR
+#define SYN_ICON_CHART_LINE     ICON_FA_CHART_LINE
 #define SYN_ICON_MICROCHIP      ICON_FA_MICROCHIP
 #define SYN_ICON_DESKTOP        ICON_FA_DESKTOP
 #define SYN_ICON_TACHOMETER     ICON_FA_TACHOMETER_ALT
 #define SYN_ICON_CUT            ICON_FA_CUT
+#define SYN_ICON_COG            ICON_FA_COG
+#define SYN_ICON_SORT_DOWN      ICON_FA_SORT_AMOUNT_DOWN
+#define SYN_ICON_TIMES          ICON_FA_TIMES
+#define SYN_ICON_CHECK          ICON_FA_CHECK
 
 // Generic / Editor
 #define SYN_ICON_AUDIO          ICON_FA_VOLUME_UP

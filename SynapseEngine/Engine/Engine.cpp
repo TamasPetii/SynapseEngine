@@ -208,8 +208,6 @@ namespace Syn
 	}
 
 	void Engine::AdvanceFrameIndex() {
-		uint32_t prevFrame = _frameContext.currentFrameIndex;
-
 		_frameContext.currentFrameIndex = (_frameContext.currentFrameIndex + 1) % _frameContext.framesInFlight;
 
 		static auto lastTime = std::chrono::high_resolution_clock::now();
@@ -218,24 +216,34 @@ namespace Syn
 		auto currentTime = std::chrono::high_resolution_clock::now();
 		frameCount++;
 
-		float timeDiff = std::chrono::duration<float, std::chrono::seconds::period>(currentTime - lastTime).count();
+		auto cpuProfiler = ServiceLocator::Get<ICpuProfiler>();
+		auto gpuProfiler = ServiceLocator::Get<IGpuProfiler>();
 
-		if (timeDiff >= 1.0f) {
+		const bool cpuCaptureDone = cpuProfiler && cpuProfiler->GetHistory().ConsumeCaptureCompletedFlag();
+		const bool gpuCaptureDone = gpuProfiler && gpuProfiler->GetHistory().ConsumeCaptureCompletedFlag();
+		const float timeDiff = std::chrono::duration<float, std::chrono::seconds::period>(currentTime - lastTime).count();
 
-			std::string logReport = "";
+		if (cpuCaptureDone || gpuCaptureDone || timeDiff >= 1.0f) {
+			std::string logReport;
 
-			if (auto cpuProfiler = ServiceLocator::Get<ICpuProfiler>()) {
-				logReport += cpuProfiler->GenerateReport(prevFrame, "CPU") + "\n";
+			if (cpuProfiler) {
+				logReport += cpuProfiler->GenerateStatsReport("CPU") + "\n";
 			}
 
-			if (auto gpuProfiler = ServiceLocator::Get<IGpuProfiler>()) {
-				logReport += gpuProfiler->GenerateReport(prevFrame, "GPU") + "\n";
+			if (gpuProfiler) {
+				logReport += gpuProfiler->GenerateStatsReport("GPU") + "\n";
 			}
-			std::println("{}\n", logReport);
-			std::println("FPS: {} ({} ms/frame)\n", frameCount, 1000.0f / frameCount);
 
-			frameCount = 0;
-			lastTime = currentTime;
+			if (!logReport.empty()) {
+				std::println("{}", logReport);
+			}
+
+			if (timeDiff >= 1.0f && frameCount > 0) {
+				const float avgFps = static_cast<float>(frameCount) / timeDiff;
+				std::println("FPS: {:.1f} ({:.3f} ms/frame)\n", avgFps, 1000.0f / avgFps);
+				frameCount = 0;
+				lastTime = currentTime;
+			}
 		}
 	}
 

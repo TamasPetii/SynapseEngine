@@ -15,6 +15,8 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
+#include <cstdint>
+#include <string>
 #include <variant>
 #include "BenchmarkState.h"
 
@@ -23,10 +25,35 @@ namespace Syn {
         ProfilerTab tab;
     };
 
-    struct BenchmarkSetThresholdsIntent {
-        float warning;
-        float critical; 
+    struct BenchmarkSetViewModeIntent {
+        ProfilerViewMode mode;
     };
+
+    struct BenchmarkSetSortModeIntent {
+        ProfilerSortMode sortMode;
+    };
+
+    struct BenchmarkSetRefreshIntervalIntent {
+        float intervalSec;
+    };
+
+    struct BenchmarkTogglePauseIntent {
+        bool paused;
+    };
+
+    struct BenchmarkSetWindowSizeIntent {
+        uint32_t windowSize;
+    };
+
+    struct BenchmarkSetCaptureConfigIntent {
+        uint32_t warmupFrames;
+        uint32_t targetFrames;
+    };
+
+    struct BenchmarkStartCaptureIntent {};
+    struct BenchmarkCancelCaptureIntent {};
+    struct BenchmarkResetStatsIntent {};
+    struct BenchmarkPrintTerminalReportIntent {};
 
     struct BenchmarkTogglePhaseFilterIntent {
         std::string phase;
@@ -39,7 +66,16 @@ namespace Syn {
 
     using BenchmarkIntent = std::variant<
         BenchmarkSwitchTabIntent,
-        BenchmarkSetThresholdsIntent,
+        BenchmarkSetViewModeIntent,
+        BenchmarkSetSortModeIntent,
+        BenchmarkSetRefreshIntervalIntent,
+        BenchmarkTogglePauseIntent,
+        BenchmarkSetWindowSizeIntent,
+        BenchmarkSetCaptureConfigIntent,
+        BenchmarkStartCaptureIntent,
+        BenchmarkCancelCaptureIntent,
+        BenchmarkResetStatsIntent,
+        BenchmarkPrintTerminalReportIntent,
         BenchmarkTogglePhaseFilterIntent,
         BenchmarkSetSearchQueryIntent
     >;

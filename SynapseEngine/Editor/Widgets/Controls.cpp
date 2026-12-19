@@ -20,6 +20,7 @@
 #include "Editor/Style/DrawPrimitives.h"
 #include <imgui_internal.h>
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 
@@ -389,10 +390,28 @@ namespace Syn::UI {
             : (active ? p.textPrimary : (hovered ? p.textPrimary : p.textSecondary));
 
         const ImVec2 iconSize = ImGui::CalcTextSize(icon);
-        const ImVec2 iconPos(
+        ImVec2 iconPos(
             min.x + (size.x - iconSize.x) * 0.5f,
             min.y + (size.y - iconSize.y) * 0.5f
         );
+
+        // Center single-glyph icons by their true visible ink bounds (X0..X1, Y0..Y1),
+        // eliminating GlyphMinAdvanceX right-padding and GlyphOffset bias.
+        if (icon && icon[0] != '\0') {
+            unsigned int codepoint = 0;
+            const int bytes = ImTextCharFromUtf8(&codepoint, icon, nullptr);
+            if (bytes > 0 && icon[bytes] == '\0' && codepoint != 0) {
+                if (ImFontBaked* baked = ImGui::GetFontBaked()) {
+                    if (const ImFontGlyph* glyph = baked->FindGlyphNoFallback(static_cast<ImWchar>(codepoint))) {
+                        const float glyphCenterX = (glyph->X0 + glyph->X1) * 0.5f;
+                        const float glyphCenterY = (glyph->Y0 + glyph->Y1) * 0.5f;
+                        iconPos.x = std::floor(min.x + size.x * 0.5f - glyphCenterX);
+                        iconPos.y = std::floor(min.y + size.y * 0.5f - glyphCenterY);
+                    }
+                }
+            }
+        }
+
         dl->AddText(ImGui::GetFont(), ImGui::GetFontSize(), iconPos, ToU32(iconCol), icon);
 
         if (tooltip && hovered) {

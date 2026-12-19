@@ -83,13 +83,23 @@ namespace Syn::UI {
             dl->AddRect(min, max, ToU32(p.borderSubtle), kRounding, 0, 1.0f);
         }
 
-        // 2. Subtle vertical hierarchy guide lines for ancestor depths
+        // 2. Unified continuous rounded L-branch hierarchy guides matching Settings & Profiler
         if (desc.depth > 0) {
-            const ImU32 guideCol = WithAlphaU32(p.textMuted, 0.28f);
-            for (int d = 0; d < desc.depth; ++d) {
-                const float gx = std::floor(min.x + kLeftPad + d * kIndentStep + kChevronSlotW * 0.5f) + 0.5f;
-                dl->AddLine(ImVec2(gx, min.y), ImVec2(gx, max.y), guideCol, 1.0f);
+            const ImU32 guideCol = WithAlphaU32(p.textMuted, 0.42f);
+            const float topY = min.y - 2.0f;
+            const float botY = max.y + 2.0f;
+            const float cy = min.y + h * 0.5f;
+
+            for (int d = 0; d < desc.depth - 1; ++d) {
+                if ((desc.ancestorContinueMask & (1u << d)) != 0u) {
+                    const float gx = std::floor(min.x + kLeftPad + d * kIndentStep + kChevronSlotW * 0.5f) + 0.5f;
+                    dl->AddLine(ImVec2(gx, topY), ImVec2(gx, botY), guideCol, 1.0f);
+                }
             }
+
+            const float bx = min.x + kLeftPad + (desc.depth - 1) * kIndentStep + kChevronSlotW * 0.5f;
+            const float branchW = desc.hasChildren ? 7.0f : (kIndentStep - 2.0f);
+            DrawTreeBranchLine(dl, bx, topY, botY, cy, branchW, guideCol, !desc.isLastSibling, 3.0f);
         }
 
         // 3. Interactive hit areas (chevron, action buttons, main row body)
