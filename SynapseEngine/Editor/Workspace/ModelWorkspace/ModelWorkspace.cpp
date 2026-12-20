@@ -59,7 +59,7 @@ namespace Syn {
         using ModelPropertiesWin = EditorWindow<ModelPropertiesView, ModelPropertiesViewModel>;
         AddWindow<ModelPropertiesWin>(
             ModelPropertiesView{},
-            ModelPropertiesViewModel{ _context->GetApi<IModelApi>() }
+            ModelPropertiesViewModel{ _context->GetApi<IModelApi>(), _context->GetApi<IMaterialApi>() }
         );
 
         using ModelViewportWin = EditorWindow<ModelViewportView, ModelViewportViewModel>;

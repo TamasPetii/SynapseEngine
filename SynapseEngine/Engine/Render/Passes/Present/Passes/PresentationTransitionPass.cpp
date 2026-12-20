@@ -30,6 +30,7 @@ namespace Syn {
             RenderTargetNames::EmissiveAo,
             RenderTargetNames::SsaoAo,
             RenderTargetNames::EntityIndex,
+            RenderTargetNames::Visibility,
             RenderTargetNames::DepthPyramid,
             RenderTargetNames::Bloom,
             RenderTargetNames::OpaqueDepth,

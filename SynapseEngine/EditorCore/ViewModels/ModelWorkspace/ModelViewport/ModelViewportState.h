@@ -25,6 +25,11 @@
 #include "Engine/Render/RenderNames.h"
 
 namespace Syn {
+    enum class ModelSelectionMode : uint8_t {
+        Mesh = 0,
+        Entity
+    };
+
     struct ModelViewportState {
         uint32_t width = 0;
         uint32_t height = 0;
@@ -48,10 +53,15 @@ namespace Syn {
         uint32_t activeEntity = 0;
         uint32_t activeModelId = 0xFFFFFFFF;
         int32_t activeNodeIndex = -1;
+        ModelSelectionMode selectionMode = ModelSelectionMode::Mesh;
+        bool isEditingNodeTransform = false;
+        bool hasGizmoTarget = false;
+        glm::vec3 activeNodeLocalPivot{ 0.0f };
 
         glm::mat4 cameraView{ 1.0f };
         glm::mat4 cameraProj{ 1.0f };
         glm::mat4 entityWorldTransform{ 1.0f };
+        glm::mat4 activeGizmoTransform{ 1.0f };
 
         bool enableDebugVisibility = false;
         uint32_t debugVisibilityMode = 0;

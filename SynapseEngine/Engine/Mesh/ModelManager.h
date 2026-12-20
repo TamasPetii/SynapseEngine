@@ -56,6 +56,9 @@ namespace Syn {
         std::vector<uint32_t> GetModelsUsingMaterials(uint32_t materialId) const;
         void NotifyMaterialReady(uint32_t materialId);
         void ProcessPendingNotifications() override;
+
+        // Updates a ready model's node hierarchy transforms on both CPU and GPU (propagating to all instances).
+        bool UpdateNodeTransforms(uint32_t modelId, const std::vector<glm::mat4>& globalTransforms);
     protected:
         void FlushDirtyResources() override;
         void StartGpuUpload(EntryType& entry) override;

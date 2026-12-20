@@ -25,6 +25,8 @@
 #include "Engine/Vk/Buffer/Buffer.h"
 #include "Engine/Material/MaterialNames.h"
 #include "Engine/Render/ComputeGroupSize.h"
+#include <cmath>
+#include <limits>
 
 namespace Syn {
     ModelManager::ModelManager(uint32_t framesInFlight,
@@ -243,5 +245,119 @@ namespace Syn {
                     _callbacks.previewMarkDirty(modelId);
             }
         }
+    }
+
+    bool ModelManager::UpdateNodeTransforms(uint32_t modelId, const std::vector<glm::mat4>& globalTransforms) {
+        std::shared_ptr<StaticMesh> resource;
+        VkBuffer dstHandle = VK_NULL_HANDLE;
+        VkDeviceSize byteSize = 0;
+        std::vector<GpuNodeTransform> gpuTransforms;
+
+        {
+            std::lock_guard lock(_mutex);
+            if (modelId >= _entries.size()) return false;
+
+            auto& entry = _entries[modelId];
+            if (entry.state != ResourceState::Ready || !entry.resource) return false;
+            if (!entry.resource->hardwareBuffers.nodeTransforms) return false;
+            if (globalTransforms.size() != entry.resource->cpuData.nodeTransforms.size()) return false;
+            if (globalTransforms.empty()) return false;
+
+            resource = entry.resource;
+            resource->cpuData.nodeTransforms = globalTransforms;
+
+            gpuTransforms.resize(globalTransforms.size());
+            for (size_t i = 0; i < globalTransforms.size(); ++i) {
+                const glm::mat4& m = globalTransforms[i];
+                gpuTransforms[i].transform = m;
+                const float det = glm::determinant(glm::mat3(m));
+                gpuTransforms[i].transformIT = (std::abs(det) > 1e-8f)
+                    ? glm::transpose(glm::inverse(m))
+                    : glm::mat4(1.0f);
+            }
+
+            // Recompute tight global collider from updated node transforms so culling stays accurate
+            const auto& meshColliders = resource->cpuData.meshColliders;
+            const auto& meshNodeIndices = resource->cpuData.meshNodeIndices;
+            if (!meshColliders.empty() && meshColliders.size() == meshNodeIndices.size()) {
+                glm::vec3 globalMin(std::numeric_limits<float>::max());
+                glm::vec3 globalMax(std::numeric_limits<float>::lowest());
+                bool anyValid = false;
+
+                for (size_t m = 0; m < meshColliders.size(); ++m) {
+                    const uint32_t nIdx = meshNodeIndices[m];
+                    if (nIdx >= globalTransforms.size()) continue;
+                    const glm::mat4& xf = globalTransforms[nIdx];
+                    const glm::vec3& bMin = meshColliders[m].aabbMin;
+                    const glm::vec3& bMax = meshColliders[m].aabbMax;
+
+                    for (int c = 0; c < 8; ++c) {
+                        const glm::vec3 corner(
+                            (c & 1) ? bMax.x : bMin.x,
+                            (c & 2) ? bMax.y : bMin.y,
+                            (c & 4) ? bMax.z : bMin.z
+                        );
+                        const glm::vec3 worldCorner = glm::vec3(xf * glm::vec4(corner, 1.0f));
+                        globalMin = glm::min(globalMin, worldCorner);
+                        globalMax = glm::max(globalMax, worldCorner);
+                    }
+                    anyValid = true;
+                }
+
+                if (anyValid) {
+                    resource->cpuData.globalCollider.aabbMin = globalMin;
+                    resource->cpuData.globalCollider.aabbMax = globalMax;
+                    resource->cpuData.globalCollider.center = (globalMin + globalMax) * 0.5f;
+                    resource->cpuData.globalCollider.radius = glm::length(globalMax - globalMin) * 0.5f;
+                }
+            }
+
+            dstHandle = resource->hardwareBuffers.nodeTransforms->Handle();
+            byteSize = static_cast<VkDeviceSize>(gpuTransforms.size() * sizeof(GpuNodeTransform));
+        }
+
+        auto* gpuUploader = ServiceLocator::Get<Vk::GpuUploader>();
+        if (!gpuUploader || dstHandle == VK_NULL_HANDLE || byteSize == 0) return false;
+
+        std::shared_ptr<Vk::Buffer> staging = Vk::BufferFactory::CreateStaging(byteSize);
+        staging->Write(gpuTransforms.data(), byteSize, 0);
+
+        Vk::GpuUploadRequest request{
+            .uploadCallback = [staging, dstHandle, byteSize](VkCommandBuffer cmd, Vk::GpuUploader*) {
+                Vk::BufferBarrierInfo preBarrier{};
+                preBarrier.buffer = dstHandle;
+                preBarrier.size = byteSize;
+                preBarrier.srcStage = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
+                preBarrier.srcAccess = VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT;
+                preBarrier.dstStage = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
+                preBarrier.dstAccess = VK_ACCESS_2_TRANSFER_WRITE_BIT;
+                Vk::BufferUtils::InsertBarrier(cmd, preBarrier);
+
+                Vk::BufferCopyInfo copyInfo{};
+                copyInfo.srcBuffer = staging->Handle();
+                copyInfo.dstBuffer = dstHandle;
+                copyInfo.size = byteSize;
+                copyInfo.srcOffset = 0;
+                copyInfo.dstOffset = 0;
+                Vk::BufferUtils::CopyBuffer(cmd, copyInfo);
+
+                Vk::BufferBarrierInfo postBarrier{};
+                postBarrier.buffer = dstHandle;
+                postBarrier.size = byteSize;
+                postBarrier.srcStage = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
+                postBarrier.srcAccess = VK_ACCESS_2_TRANSFER_WRITE_BIT;
+                postBarrier.dstStage = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
+                postBarrier.dstAccess = VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_MEMORY_READ_BIT;
+                Vk::BufferUtils::InsertBarrier(cmd, postBarrier);
+            },
+            .onFinished = [this, modelId, staging, resource]() mutable {
+                staging.reset();
+                MarkDirty(modelId);
+            },
+            .queueType = Vk::GpuQueueType::Graphics
+        };
+
+        gpuUploader->Enqueue(std::move(request));
+        return true;
     }
 }

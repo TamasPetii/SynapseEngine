@@ -65,6 +65,7 @@ namespace Syn::MemoryUtils
             case VK_FORMAT_R32G32B32A32_SFLOAT:      return "RGBA32F";
             case VK_FORMAT_R32_UINT:                 return "R32U";
             case VK_FORMAT_R32G32_UINT:              return "RG32U";
+            case VK_FORMAT_R32G32B32A32_UINT:        return "RGBA32U";
             case VK_FORMAT_D16_UNORM:                return "D16";
             case VK_FORMAT_D24_UNORM_S8_UINT:        return "D24S8";
             case VK_FORMAT_D32_SFLOAT:               return "D32F";

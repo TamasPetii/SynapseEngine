@@ -24,5 +24,8 @@ namespace Syn {
         virtual ~ISelectionApi() = default;
         virtual EntityID GetSelectedEntity() const = 0;
         virtual void SetSelectedEntity(EntityID entity) = 0;
+
+        virtual uint32_t GetSelectedMeshIndex() const = 0;
+        virtual void SetSelectedMeshIndex(uint32_t meshIndex) = 0;
     };
 }

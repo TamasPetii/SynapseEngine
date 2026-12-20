@@ -26,6 +26,8 @@ struct SelectionOutlinePC {
     uint enableSelectedOutline;
     uint enableSelectedHierarchyOutline;
     float outlineThickness;
+    uint selectedEntityId;
+    uint selectedMeshIndex; // 0xFFFFFFFF = Entity selection mode; otherwise Mesh selection mode
 };
 
 #endif

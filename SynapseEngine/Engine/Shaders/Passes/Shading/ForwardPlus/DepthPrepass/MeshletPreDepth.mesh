@@ -36,7 +36,7 @@ layout(triangles, max_vertices = 64, max_primitives = 64) out;
 taskPayloadSharedEXT TaskPayload payload;
 
 layout(location = 0) out vec2 outUV[];
-layout(location = 1) out flat uvec3 outId[]; // (PackedEntity, Material, PartialPayload)
+layout(location = 1) out flat uvec4 outId[]; // (EntityId, MaterialId, DrawDescriptorIdx, PartialPayload)
 
 #include "../../../../Includes/PushConstants/TraditionalMeshletPassPC.glsl"
 
@@ -46,7 +46,8 @@ layout(push_constant) uniform PushConstants {
 
 void main() {
     FrameGlobalContext ctx = GET_FRAME_CONTEXT(pc.frameGlobalContextBufferAddr);
-    MeshDrawDescriptor desc = GET_DRAW_DESCRIPTOR(ctx.globalIndirectCommandDescriptorBufferAddr, pc.baseDescriptorOffset + payload.drawId);
+    uint drawDescriptorIdx = pc.baseDescriptorOffset + payload.drawId;
+    MeshDrawDescriptor desc = GET_DRAW_DESCRIPTOR(ctx.globalIndirectCommandDescriptorBufferAddr, drawDescriptorIdx);
 
     uint threadIdx = gl_LocalInvocationID.x;
     uint localMeshletID = payload.meshletIndices[gl_WorkGroupID.x];
@@ -77,8 +78,7 @@ void main() {
     uint materialOffset = GET_MODEL_COMP(ctx.modelBufferAddr, payload.modelDenseIndex).materialOffset;
     uint materialId = GET_MATERIAL_INDEX(ctx.materialLookupBufferAddr, materialOffset + desc.meshIndex);
 
-    uint packedEntity = PACK_VISIBILITY_ENTITY(entityId, VIS_PIPELINE_MESH_SHADER);
-    uint partialPayload = PACK_PARTIAL_MESH_SHADER(localMeshletID, desc.lodIndex, desc.meshIndex);
+    uint partialPayload = PACK_VIS_MS_PARTIAL(localMeshletID);
 
     // Parallel Vertex Processing
     for (uint i = threadIdx; i < uint(meshlet.vertexCount); i += gl_WorkGroupSize.x) {
@@ -126,7 +126,7 @@ void main() {
         // Final Transform and Output
         gl_MeshVerticesEXT[i].gl_Position = camera.viewProjVulkan * transform.transform * finalMat * vec4(v.position, 1.0);
         outUV[i] = vec2(attr.uv_x, 1.0 - attr.uv_y);
-        outId[i] = uvec3(packedEntity, materialId, partialPayload);
+        outId[i] = uvec4(entityId, materialId, drawDescriptorIdx, partialPayload);
     }
 
     // Parallel Triangle Primitive Processing

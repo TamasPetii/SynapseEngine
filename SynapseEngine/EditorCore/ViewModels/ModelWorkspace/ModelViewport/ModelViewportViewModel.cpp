@@ -15,7 +15,9 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #include "ModelViewportViewModel.h"
+#include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
+#include <cmath>
 
 namespace Syn {
 
@@ -34,14 +36,40 @@ namespace Syn {
         _state.cameraProj = _renderApi->GetEditorCameraProjection();
 
         if (_modelApi) {
-            auto [mId, nIdx] = _modelApi->GetSelected();
+            const auto [mId, nIdx] = _modelApi->GetSelected();
             _state.activeModelId = mId;
             _state.activeNodeIndex = nIdx;
         }
 
-        _state.activeEntity = _selectionApi->GetSelectedEntity();
-        if (_state.activeEntity != NULL_ENTITY) {
+        _state.activeEntity = _selectionApi ? _selectionApi->GetSelectedEntity() : NULL_ENTITY;
+        if (_state.activeEntity != NULL_ENTITY && _transformApi) {
             _state.entityWorldTransform = _transformApi->GetEntityWorldMatrix(_state.activeEntity);
+        } else if (_modelApi) {
+            _state.entityWorldTransform = _modelApi->GetPreviewEntityWorldMatrix();
+        } else {
+            _state.entityWorldTransform = glm::mat4(1.0f);
+        }
+
+        _state.isEditingNodeTransform = false;
+        _state.hasGizmoTarget = false;
+        _state.activeNodeLocalPivot = glm::vec3(0.0f);
+
+        // In Mesh mode, place the 3D Gizmo at the selected node's centered pivot in world space
+        if (_state.selectionMode == ModelSelectionMode::Mesh &&
+            _modelApi && _state.activeModelId != INVALID_MODEL_ID && _state.activeNodeIndex >= 0)
+        {
+            ModelNodeTransformData nodeXf{};
+            if (_modelApi->GetNodeTransform(_state.activeModelId, _state.activeNodeIndex, nodeXf)) {
+                _state.isEditingNodeTransform = true;
+                _state.hasGizmoTarget = true;
+                _state.activeNodeLocalPivot = nodeXf.localPivot;
+                _state.activeGizmoTransform = _state.entityWorldTransform * nodeXf.pivotedGlobalMatrix;
+            }
+        }
+
+        if (!_state.hasGizmoTarget && _state.activeEntity != NULL_ENTITY) {
+            _state.hasGizmoTarget = true;
+            _state.activeGizmoTransform = _state.entityWorldTransform;
         }
 
         if (_settingsApi) {
@@ -61,24 +89,56 @@ namespace Syn {
             else if constexpr (std::is_same_v<T, ToggleModelSnapIntent>)           _state.useSnap = arg.useSnap;
             else if constexpr (std::is_same_v<T, ApplyModelGizmoTransformIntent>)  HandleGizmoTransform(arg);
             else if constexpr (std::is_same_v<T, PickMeshIntent>)                  HandlePickMesh(arg);
+            else if constexpr (std::is_same_v<T, ChangeModelSelectionModeIntent>) {
+                _state.selectionMode = arg.mode;
+                if (arg.mode == ModelSelectionMode::Entity) {
+                    if (_selectionApi) _selectionApi->SetSelectedMeshIndex(UINT32_MAX);
+                } else if (_modelApi) {
+                    const auto [mId, nIdx] = _modelApi->GetSelected();
+                    _modelApi->SetSelected(mId, nIdx);
+                }
+            }
             else if constexpr (std::is_same_v<T, ToggleModelDebugVisibilityIntent>)     HandleToggleDebugVisibility(arg);
             else if constexpr (std::is_same_v<T, ChangeModelDebugVisibilityModeIntent>) HandleChangeDebugVisibilityMode(arg);
             else if constexpr (std::is_same_v<T, ChangeModelSnapTranslateIntent>) _state.snapTranslate = arg.snap;
             else if constexpr (std::is_same_v<T, ChangeModelSnapRotateIntent>)    _state.snapAngle = arg.angle;
             else if constexpr (std::is_same_v<T, ChangeModelSnapScaleIntent>)     _state.snapScale = arg.scale;
-            }, intent);
+        }, intent);
     }
 
     void ModelViewportViewModel::HandlePickMesh(const PickMeshIntent& intent) {
-        auto [entityId, meshIndex] = _renderApi->ReadEntityAndMeshIdAtPixel(intent.x, intent.y);
+        if (!_renderApi) return;
+
+        const auto [entityId, gpuMeshIndex] = _renderApi->ReadEntityAndMeshIdAtUV(intent.u, intent.v);
 
         if (entityId != NULL_ENTITY) {
-            _selectionApi->SetSelectedEntity(entityId);
+            if (_selectionApi) {
+                _selectionApi->SetSelectedEntity(entityId);
+            }
+
+            if (_state.selectionMode == ModelSelectionMode::Entity) {
+                if (_selectionApi) _selectionApi->SetSelectedMeshIndex(UINT32_MAX);
+                return;
+            }
 
             if (_modelApi) {
-                auto [currentModel, currentNode] = _modelApi->GetSelected();
+                const auto [currentModel, currentNode] = _modelApi->GetSelected();
                 if (currentModel != INVALID_MODEL_ID) {
-                    _modelApi->SetSelected(currentModel, static_cast<int32_t>(meshIndex));
+                    const int32_t descriptorIndex = _modelApi->ResolveDescriptorIndexFromGpuMesh(currentModel, gpuMeshIndex);
+                    _modelApi->SetSelected(currentModel, descriptorIndex);
+                }
+            }
+        } else {
+            if (_selectionApi) {
+                _selectionApi->SetSelectedMeshIndex(UINT32_MAX);
+                if (_state.selectionMode == ModelSelectionMode::Entity) {
+                    _selectionApi->SetSelectedEntity(NULL_ENTITY);
+                }
+            }
+            if (_modelApi) {
+                const auto [currentModel, currentNode] = _modelApi->GetSelected();
+                if (currentModel != INVALID_MODEL_ID && currentNode != INVALID_NODE_INDEX) {
+                    _modelApi->SetSelected(currentModel, INVALID_NODE_INDEX);
                 }
             }
         }
@@ -101,11 +161,30 @@ namespace Syn {
     }
 
     void ModelViewportViewModel::HandleGizmoTransform(const ApplyModelGizmoTransformIntent& intent) {
-        if (_state.activeEntity == NULL_ENTITY)
+        if (_state.isEditingNodeTransform && _modelApi &&
+            _state.activeModelId != INVALID_MODEL_ID && _state.activeNodeIndex >= 0)
+        {
+            const float entityDet = glm::determinant(glm::mat3(_state.entityWorldTransform));
+            const glm::mat4 newPivotedGlobal = (std::abs(entityDet) > 1e-8f)
+                ? (glm::inverse(_state.entityWorldTransform) * intent.newWorldMatrix)
+                : intent.newWorldMatrix;
+
+            const glm::mat4 newNodeGlobal = newPivotedGlobal * glm::translate(glm::mat4(1.0f), -_state.activeNodeLocalPivot);
+            _modelApi->SetNodeGlobalTransform(_state.activeModelId, _state.activeNodeIndex, newNodeGlobal);
+            _state.activeGizmoTransform = intent.newWorldMatrix;
+            return;
+        }
+
+        if (_state.activeEntity == NULL_ENTITY || !_transformApi)
             return;
 
         glm::vec3 translation, rotation, scale;
-        ImGuizmo::DecomposeMatrixToComponents(glm::value_ptr(intent.newWorldMatrix), glm::value_ptr(translation), glm::value_ptr(rotation), glm::value_ptr(scale));
+        ImGuizmo::DecomposeMatrixToComponents(
+            glm::value_ptr(intent.newWorldMatrix),
+            glm::value_ptr(translation),
+            glm::value_ptr(rotation),
+            glm::value_ptr(scale)
+        );
 
         _transformApi->SetEntityPosition(_state.activeEntity, translation);
         _transformApi->SetEntityRotation(_state.activeEntity, rotation);

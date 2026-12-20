@@ -55,6 +55,9 @@ namespace Syn {
         if (_context && _context->GetApi<ISceneApi>()) {
             _context->GetApi<ISceneApi>()->ActivateScene(SceneNames::Main);
         }
+        if (_context && _context->GetApi<ISelectionApi>()) {
+            _context->GetApi<ISelectionApi>()->SetSelectedMeshIndex(UINT32_MAX);
+        }
     }
 
     void SceneWorkspace::Initialize()

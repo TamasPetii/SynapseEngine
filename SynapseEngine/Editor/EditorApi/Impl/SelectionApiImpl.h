@@ -24,6 +24,8 @@ namespace Syn {
         SelectionApiImpl(SceneManager* sm) : _sceneManager(sm) {}
         EntityID GetSelectedEntity() const override;
         void SetSelectedEntity(EntityID entity) override;
+        uint32_t GetSelectedMeshIndex() const override;
+        void SetSelectedMeshIndex(uint32_t meshIndex) override;
     private:
         SceneManager* _sceneManager;
     };

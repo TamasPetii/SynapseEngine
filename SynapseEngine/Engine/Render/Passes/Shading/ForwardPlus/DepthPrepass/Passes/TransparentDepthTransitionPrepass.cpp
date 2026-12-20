@@ -33,6 +33,18 @@ namespace Syn {
             }
         }
 
+        if (auto visImg = group->GetImage(RenderTargetNames::Visibility)) {
+            if (visImg->GetLayout() != VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL) {
+                _imageTransitions.push_back({
+                    .image = visImg,
+                    .newLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                    .dstStage = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+                    .dstAccess = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT,
+                    .discardContent = false
+                    });
+            }
+        }
+
         if (auto depthImg = group->GetImage(RenderTargetNames::TransparentDepth)) {
             if (depthImg->GetLayout() != VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL) {
                 _imageTransitions.push_back({

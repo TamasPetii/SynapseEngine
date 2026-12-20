@@ -31,6 +31,7 @@ namespace Syn {
         TextureHandle GetViewportTexture(const std::string& groupName, const std::string& targetName, const std::string& viewName) override;
         EntityID ReadEntityIdAtPixel(uint32_t x, uint32_t y) override;
         std::pair<EntityID, uint32_t> ReadEntityAndMeshIdAtPixel(uint32_t x, uint32_t y) override;
+        std::pair<EntityID, uint32_t> ReadEntityAndMeshIdAtUV(float u, float v) override;
         glm::mat4 GetEditorCameraView() const override;
         glm::mat4 GetEditorCameraProjection() const override;
     private:

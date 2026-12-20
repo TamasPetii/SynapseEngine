@@ -15,36 +15,59 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
+#include <array>
+#include <cstdint>
 #include <string>
 #include <glm/glm.hpp>
 
 namespace Syn {
+    struct ModelMeshLodStats {
+        uint32_t triangleCount = 0;
+        uint32_t meshletCount = 0;
+    };
+
     struct ModelPropertiesState {
         bool hasSelection = false;
         uint32_t selectedModelId = 0xFFFFFFFF;
         int32_t selectedDescriptorIndex = -1;
-        std::string modelName = "";
+        std::string modelName;
+        std::string modelPath;
 
         uint32_t globalVertexCount = 0;
         uint32_t globalIndexCount = 0;
+        uint32_t globalLod0IndexCount = 0;
         uint32_t globalMeshCount = 0;
-        glm::vec3 globalAabbMin = glm::vec3(0.0f);
-        glm::vec3 globalAabbMax = glm::vec3(0.0f);
-        glm::vec3 globalCenter = glm::vec3(0.0f);
+        uint32_t totalNodeCount = 0;
+        uint64_t gpuMemoryBytes = 0;
+        glm::vec3 globalAabbMin{ 0.0f };
+        glm::vec3 globalAabbMax{ 0.0f };
+        glm::vec3 globalCenter{ 0.0f };
         float globalRadius = 0.0f;
+        bool hasModifiedTransforms = false;
 
         bool isNodeSelected = false;
-        std::string nodeName = "";
+        bool isMeshNode = false;
+        std::string nodeName;
+        std::string parentNodeName;
+        uint32_t nodeIndex = 0xFFFFFFFF;
+        uint32_t parentNodeIndex = 0xFFFFFFFF;
+        uint32_t meshIndex = 0xFFFFFFFF;
+        uint32_t gpuMeshIndex = 0xFFFFFFFF;
+
+        // Editable local node transform (propagates live to GPU + all model instances)
+        glm::vec3 localPosition{ 0.0f, 0.0f, 0.0f };
+        glm::vec3 localRotation{ 0.0f, 0.0f, 0.0f };
+        glm::vec3 localScale{ 1.0f, 1.0f, 1.0f };
+
         uint32_t nodeVertexCount = 0;
         uint32_t nodeIndexCount = 0;
-        int32_t meshIndex = -1;
-        int32_t nodeIndex = -1;
-        int32_t parentNodeIndex = -1;
-
         uint32_t nodeMeshletCount = 0;
-        uint32_t nodeMaterialIndex = 0;
-        glm::vec3 nodeAabbMin = glm::vec3(0.0f);
-        glm::vec3 nodeAabbMax = glm::vec3(0.0f);
+        uint32_t nodeMaterialId = 0xFFFFFFFF;
+        std::string nodeMaterialName;
+        std::array<ModelMeshLodStats, 4> lodStats{};
+
+        glm::vec3 nodeAabbMin{ 0.0f };
+        glm::vec3 nodeAabbMax{ 0.0f };
         float nodeRadius = 0.0f;
     };
 }

@@ -30,7 +30,8 @@ namespace Syn {
             RenderTargetNames::ColorMetallic,
             RenderTargetNames::NormalRoughness,
             RenderTargetNames::EmissiveAo,
-            RenderTargetNames::EntityIndex
+            RenderTargetNames::EntityIndex,
+            RenderTargetNames::Visibility
         };
 
         for (const auto& target : targets) {
