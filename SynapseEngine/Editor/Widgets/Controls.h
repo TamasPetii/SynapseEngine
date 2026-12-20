@@ -17,8 +17,13 @@
 #pragma once
 #include <imgui.h>
 #include <cstddef>
+#include <string>
+#include <string_view>
 
 namespace Syn::UI {
+
+    // Truncates text with "..." so it fits cleanly inside maxWidth pixels for the active font.
+    std::string EllipsizeText(std::string_view text, float maxWidth);
 
     // Qt-style recessed checkbox with beveled active fill and anti-aliased checkmark.
     bool Checkbox(const char* label, bool* value);

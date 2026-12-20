@@ -23,16 +23,41 @@
 namespace Syn {
     class TextureGraphViewModel : public IViewModel<TextureGraphState, TextureGraphIntent> {
     public:
-        TextureGraphViewModel(ITextureApi* textureApi);
+        explicit TextureGraphViewModel(ITextureApi* textureApi);
         ~TextureGraphViewModel() override = default;
 
         const TextureGraphState& GetState() const override { return _state; }
 
         void SyncWithEngine() override;
         void Dispatch(const TextureGraphIntent& intent) override;
+
+        bool CanCreateLink(TextureGraphID pinA, TextureGraphID pinB) const;
+        bool IsPinConnected(TextureGraphID pinId) const;
+        const TextureGraphPinData* FindPin(TextureGraphID pinId) const;
+        const TextureGraphNodeData* FindNode(TextureGraphID nodeId) const;
+
+    private:
+        void RefreshCatalogsIfNeeded();
+        void RebuildGraphForSelectedTexture(uint32_t textureId);
+        void EvaluateOutputNode();
+        void ApplyAutoLayout();
+
+        void HandleCreateLink(const TexGraphCreateLinkIntent& intent);
+        void HandleDeleteLink(const TexGraphDeleteLinkIntent& intent);
+        void HandleBreakPinLinks(TextureGraphID pinId);
+        void HandleDeleteNode(TextureGraphID nodeId);
+
+        void PopulateTextureNode(TextureGraphNodeData& node, uint32_t textureId) const;
+        void PopulateSamplerNode(TextureGraphNodeData& node, uint32_t samplerId) const;
+
+        TextureGraphNodeData* FindNodeMut(TextureGraphID nodeId);
+        const TexGraphTextureOption* FindTextureOption(uint32_t textureId) const;
+        const TexGraphSamplerOption* FindSamplerOption(uint32_t samplerId) const;
+
     private:
         ITextureApi* _textureApi = nullptr;
-        uint32_t _lastSelectedId = 0xFFFFFFFF;
+        uint32_t _lastSelectedId = INVALID_TEXTURE_ID;
+        uint64_t _lastEngineVersion = UINT64_MAX;
         TextureGraphState _state;
     };
 }

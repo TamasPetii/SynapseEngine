@@ -20,27 +20,54 @@
 #include "MaterialGraphIntent.h"
 #include "EditorCore/Api/IMaterialApi.h"
 #include "EditorCore/Api/ITextureApi.h"
+#include "EditorCore/Api/IPreviewApi.h"
 
 namespace Syn {
     class MaterialGraphViewModel : public IViewModel<MaterialGraphState, MaterialGraphIntent> {
     public:
-        MaterialGraphViewModel(IMaterialApi* materialApi, ITextureApi* textureApi);
+        MaterialGraphViewModel(IMaterialApi* materialApi, ITextureApi* textureApi, IPreviewApi* previewApi = nullptr);
 
         const MaterialGraphState& GetState() const override { return _state; }
 
         void SyncWithEngine() override;
         void Dispatch(const MaterialGraphIntent& intent) override;
+
+        bool CanCreateLink(GraphID pinA, GraphID pinB) const;
+        bool IsPinConnected(GraphID pinId) const;
+        const GraphPinData* FindPin(GraphID pinId) const;
+        const GraphNodeData* FindNode(GraphID nodeId) const;
+
     private:
+        void RefreshTextureCatalogIfNeeded();
+        void RefreshMaterialPreview();
         void RebuildGraphForSelectedMaterial(uint32_t materialId);
+        void SyncExternalMaterialChanges();
+        void ApplyAutoLayout();
+
         void HandleCreateLink(const CreateLinkIntent& intent);
         void HandleDeleteLink(const DeleteLinkIntent& intent);
+        void HandleBreakPinLinks(GraphID pinId);
+        void HandleDeleteNode(GraphID nodeId);
+
+        void PopulateTextureNodeAsset(GraphNodeData& node, uint32_t textureId) const;
+        void PropagateNodeOutputToMaterial(const GraphNodeData& node);
+        void ApplyLinkToMaterial(const GraphNodeData& sourceNode, const GraphPinData& targetPin);
+        void ClearMaterialPin(GraphPinType targetPinType);
+        void PushMaterialUpdate();
+
+        GraphNodeData* FindNodeMut(GraphID nodeId);
+        const GraphTextureOption* FindTextureOption(uint32_t textureId) const;
+
     private:
         IMaterialApi* _materialApi = nullptr;
         ITextureApi* _textureApi = nullptr;
+        IPreviewApi* _previewApi = nullptr;
 
         MaterialGraphState _state;
 
         uint32_t _lastSelectedMaterial = INVALID_MATERIAL_ID;
-        uint64_t _lastEngineVersion = 0;
+        uint64_t _lastEngineVersion = UINT64_MAX;
+        uint64_t _lastTextureVersion = UINT64_MAX;
+        bool _suppressNextExternalRebuild = false;
     };
 }

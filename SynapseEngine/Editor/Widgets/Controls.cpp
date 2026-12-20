@@ -26,6 +26,45 @@
 
 namespace Syn::UI {
 
+    std::string EllipsizeText(std::string_view text, float maxWidth) {
+        if (text.empty() || maxWidth <= 0.0f) return {};
+
+        const float fullWidth = ImGui::CalcTextSize(text.data(), text.data() + text.size()).x;
+        if (fullWidth <= maxWidth) {
+            return std::string(text);
+        }
+
+        constexpr std::string_view kEllipsis = "...";
+        const float ellipsisW = ImGui::CalcTextSize(kEllipsis.data(), kEllipsis.data() + kEllipsis.size()).x;
+        if (ellipsisW >= maxWidth) {
+            return std::string(kEllipsis);
+        }
+
+        const float targetW = maxWidth - ellipsisW;
+        size_t lo = 0;
+        size_t hi = text.size();
+        while (lo < hi) {
+            const size_t mid = lo + (hi - lo + 1) / 2;
+            const float w = ImGui::CalcTextSize(text.data(), text.data() + mid).x;
+            if (w <= targetW) {
+                lo = mid;
+            } else {
+                hi = mid - 1;
+            }
+        }
+
+        // Avoid splitting a multi-byte UTF-8 sequence mid-codepoint
+        while (lo > 0 && (static_cast<unsigned char>(text[lo]) & 0xC0u) == 0x80u) {
+            --lo;
+        }
+
+        std::string result;
+        result.reserve(lo + kEllipsis.size());
+        result.append(text.substr(0, lo));
+        result.append(kEllipsis);
+        return result;
+    }
+
     namespace {
         void DrawFillSliderChrome(const ImVec2& min,
                                   const ImVec2& max,
@@ -329,11 +368,26 @@ namespace Syn::UI {
             !active
         );
 
+        const float innerMaxW = std::max(0.0f, size.x - style.FramePadding.x * 2.0f);
+        std::string ellipsized;
+        const char* drawBegin = label;
+        const char* drawEnd = labelEnd;
+        ImVec2 drawTextSize = textSize;
+
+        if (sizeArg.x > 0.0f && textSize.x > innerMaxW && innerMaxW > 4.0f) {
+            ellipsized = EllipsizeText(std::string_view(label, static_cast<size_t>(labelEnd - label)), innerMaxW);
+            drawBegin = ellipsized.c_str();
+            drawEnd = ellipsized.c_str() + ellipsized.size();
+            drawTextSize = ImGui::CalcTextSize(drawBegin, drawEnd);
+        }
+
         const ImVec2 textPos(
-            min.x + (size.x - textSize.x) * 0.5f,
-            min.y + (size.y - textSize.y) * 0.5f + (active ? 0.5f : 0.0f)
+            min.x + (size.x - drawTextSize.x) * 0.5f,
+            min.y + (size.y - drawTextSize.y) * 0.5f + (active ? 0.5f : 0.0f)
         );
-        dl->AddText(ImGui::GetFont(), ImGui::GetFontSize(), textPos, ToU32(p.textPrimary), label, labelEnd);
+        dl->PushClipRect(ImVec2(min.x + 2.0f, min.y + 1.0f), ImVec2(max.x - 2.0f, max.y - 1.0f), true);
+        dl->AddText(ImGui::GetFont(), ImGui::GetFontSize(), textPos, ToU32(p.textPrimary), drawBegin, drawEnd);
+        dl->PopClipRect();
 
         return clicked;
     }

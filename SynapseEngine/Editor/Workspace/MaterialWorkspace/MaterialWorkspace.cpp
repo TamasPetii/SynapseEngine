@@ -61,7 +61,7 @@ namespace Syn {
         using MaterialGraphWin = EditorWindow<MaterialGraphView, MaterialGraphViewModel>;
         AddWindow<MaterialGraphWin>(
             MaterialGraphView{},
-            MaterialGraphViewModel{ _context->GetApi<IMaterialApi>(), _context->GetApi<ITextureApi>() }
+            MaterialGraphViewModel{ _context->GetApi<IMaterialApi>(), _context->GetApi<ITextureApi>(), _context->GetApi<IPreviewApi>() }
         );
 
         using MaterialPropertiesWin = EditorWindow<MaterialPropertiesView, MaterialPropertiesViewModel>;

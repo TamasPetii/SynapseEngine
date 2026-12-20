@@ -36,7 +36,21 @@ namespace Syn {
                 data.name = p.filename().string();
                 data.handle = GetTextureHandle(i);
 
-                result.push_back(data);
+                if (auto resource = _imageManager->GetResource(i)) {
+                    data.width = resource->cpuData.width;
+                    data.height = resource->cpuData.height;
+                    data.mipLevels = resource->cpuData.mipLevels;
+                    data.format = static_cast<uint32_t>(resource->cpuData.format);
+                    data.isCompressed = resource->cpuData.isCompressed;
+                    if (resource->image) {
+                        data.gpuMemoryBytes = static_cast<uint64_t>(resource->image->GetAllocatedSize());
+                        if (data.width == 0) data.width = resource->image->GetExtent().width;
+                        if (data.height == 0) data.height = resource->image->GetExtent().height;
+                        if (data.format == 0) data.format = static_cast<uint32_t>(resource->image->GetFormat());
+                    }
+                }
+
+                result.push_back(std::move(data));
             }
         }
 
@@ -78,6 +92,47 @@ namespace Syn {
         }
 
         return false;
+    }
+
+    bool TextureApiImpl::GetTextureMetadata(uint32_t id, TextureMetadata& outMeta) const {
+        if (!_imageManager || id == INVALID_TEXTURE_ID) return false;
+
+        auto resource = _imageManager->GetResource(id);
+        if (!resource) return false;
+
+        const auto paths = _imageManager->GetResourcePaths();
+        outMeta = TextureMetadata{};
+        outMeta.id = id;
+        if (id < paths.size()) {
+            outMeta.path = paths[id];
+            outMeta.name = std::filesystem::path(paths[id]).filename().string();
+        }
+        if (outMeta.name.empty()) {
+            outMeta.name = "Texture #" + std::to_string(id);
+        }
+
+        outMeta.width = resource->cpuData.width;
+        outMeta.height = resource->cpuData.height;
+        outMeta.depth = resource->cpuData.depth;
+        outMeta.mipLevels = resource->cpuData.mipLevels;
+        outMeta.format = static_cast<uint32_t>(resource->cpuData.format);
+        outMeta.isCompressed = resource->cpuData.isCompressed;
+        outMeta.autoCache = resource->cpuData.autoCache;
+
+        if (resource->image) {
+            const auto& cfg = resource->image->GetConfig();
+            outMeta.gpuMemoryBytes = static_cast<uint64_t>(resource->image->GetAllocatedSize());
+            outMeta.arrayLayers = cfg.arrayLayers;
+            outMeta.imageType = static_cast<uint32_t>(cfg.type);
+            outMeta.samples = static_cast<uint32_t>(cfg.samples);
+            if (outMeta.width == 0) outMeta.width = cfg.width;
+            if (outMeta.height == 0) outMeta.height = cfg.height;
+            if (outMeta.depth == 0) outMeta.depth = cfg.depth;
+            if (outMeta.mipLevels == 0) outMeta.mipLevels = cfg.mipLevels;
+            if (outMeta.format == 0) outMeta.format = static_cast<uint32_t>(cfg.format);
+        }
+
+        return true;
     }
 
     uint64_t TextureApiImpl::GetVersion() const {

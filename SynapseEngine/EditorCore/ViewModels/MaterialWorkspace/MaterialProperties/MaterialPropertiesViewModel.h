@@ -20,6 +20,7 @@
 #include "MaterialPropertiesIntent.h"
 #include "EditorCore/Api/IMaterialApi.h"
 #include "EditorCore/Api/ITextureApi.h"
+#include <cstdint>
 
 namespace Syn {
     class MaterialPropertiesViewModel : public IViewModel<MaterialPropertiesState, MaterialPropertiesIntent> {
@@ -30,9 +31,17 @@ namespace Syn {
         const MaterialPropertiesState& GetState() const override { return _state; }
         void SyncWithEngine() override;
         void Dispatch(const MaterialPropertiesIntent& intent) override;
+
+    private:
+        void RefreshTextureCatalogIfNeeded();
+        void RefreshSlotDisplays();
+        TextureSlotDisplay BuildSlotDisplay(uint32_t texId, uint32_t sampId) const;
+
     private:
         IMaterialApi* _materialApi = nullptr;
         ITextureApi* _textureApi = nullptr;
         MaterialPropertiesState _state;
+
+        uint64_t _lastTextureCatalogVersion = UINT64_MAX;
     };
 }

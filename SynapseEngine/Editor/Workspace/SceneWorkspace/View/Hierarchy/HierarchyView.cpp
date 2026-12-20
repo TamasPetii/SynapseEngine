@@ -37,10 +37,11 @@ namespace Syn {
                 };
 
             float mainContentBottomY = ImGui::GetWindowPos().y + ImGui::GetWindowContentRegionMax().y;
+
+            RenderTopBar(vm);
+
             constexpr const char* CardEntitiesTitle = "Entities";
             if (Syn::UI::BeginCard(CardEntitiesTitle, SYN_ICON_CUBE, getCardState(CardEntitiesTitle))) {
-
-                RenderTopBar(vm);
 
                 const auto& state = vm.GetState();
 

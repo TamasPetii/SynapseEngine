@@ -26,10 +26,33 @@ namespace Syn {
     constexpr uint32_t INVALID_SAMPLER_ID = 0xFFFFFFFF;
 
     struct TextureItemData {
-        uint32_t id;
+        uint32_t id = INVALID_TEXTURE_ID;
         std::string name;
         std::string path;
-        TextureHandle handle;
+        TextureHandle handle = InvalidTextureHandle;
+        uint32_t width = 0;
+        uint32_t height = 0;
+        uint32_t mipLevels = 1;
+        uint32_t format = 0;
+        uint64_t gpuMemoryBytes = 0;
+        bool isCompressed = false;
+    };
+
+    struct TextureMetadata {
+        uint32_t id = INVALID_TEXTURE_ID;
+        std::string name;
+        std::string path;
+        uint32_t width = 0;
+        uint32_t height = 0;
+        uint32_t depth = 1;
+        uint32_t mipLevels = 1;
+        uint32_t arrayLayers = 1;
+        uint32_t format = 0;
+        uint32_t imageType = 1;
+        uint32_t samples = 1;
+        uint64_t gpuMemoryBytes = 0;
+        bool isCompressed = false;
+        bool autoCache = false;
     };
 
     struct SamplerItemData {
@@ -47,6 +70,7 @@ namespace Syn {
         virtual uint32_t GetSelectedTexture() const = 0;
         virtual void SetSelectedTexture(uint32_t id) = 0;
         virtual bool GetTextureData(uint32_t id, CpuTextureData& outData) const = 0;
+        virtual bool GetTextureMetadata(uint32_t id, TextureMetadata& outMeta) const = 0;
         virtual uint64_t GetVersion() const = 0;
         virtual TextureHandle GetTextureHandle(uint32_t id) = 0;
     };

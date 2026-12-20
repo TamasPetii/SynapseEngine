@@ -20,8 +20,6 @@
 #include "Engine/Scene/SceneManager.h"
 
 namespace Syn {
-    enum class GraphPinType;
-
     class MaterialApiImpl : public IMaterialApi {
     public:
         MaterialApiImpl(MaterialManager* materialManager, SceneManager* sceneManager)
@@ -40,6 +38,7 @@ namespace Syn {
 
         bool GetMaterialData(uint32_t materialId, Material& outMaterial) const override;
         void UpdateMaterialData(uint32_t materialId, const Material& material) override;
+        uint32_t CreateMaterial(const std::string& name, const Material& initialData = {}) override;
 
         void ApplyMaterialToPreviewObjects(uint32_t materialId) override;
     private:
