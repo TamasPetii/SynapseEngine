@@ -32,9 +32,10 @@ layout(push_constant) uniform PushConstants {
 };
 
 layout(location = 0) in vec2 inUV;
-layout(location = 1) in flat uvec3 inId;
+layout(location = 1) in flat uvec4 inId; // (EntityId, MaterialId, DrawDescriptorIdx, PartialPayload)
 
-layout(location = 0) out uvec2 outId;
+layout(location = 0) out uint outEntityId;
+layout(location = 1) out uvec2 outVisibility;
 
 #ifndef ENABLE_ALPHA_TEST
 layout(early_fragment_tests) in;
@@ -43,14 +44,10 @@ layout(early_fragment_tests) in;
 void main() {
     FrameGlobalContext ctx = GET_FRAME_CONTEXT(pc.frameGlobalContextBufferAddr);
 
-    uint packedEntity = inId.x;
-    uint materialId   = inId.y;
-    uint partial      = inId.z;
-
-    uint pipelineFlag = UNPACK_VISIBILITY_PIPELINE(packedEntity);
-    uint finalPayload = pipelineFlag == VIS_PIPELINE_MESH_SHADER 
-                                    ? FINALIZE_VIS_MS(partial, gl_PrimitiveID)
-                                    : FINALIZE_VIS_TRADITIONAL(partial, gl_PrimitiveID);
+    uint entityId          = inId.x;
+    uint materialId        = inId.y;
+    uint drawDescriptorIdx = inId.z;
+    uint finalPayload      = FINALIZE_VIS_PAYLOAD(inId.w, gl_PrimitiveID);
     
     // 1. Fetch Material
     Material mat = GET_MATERIAL(ctx.materialBufferAddr, materialId);
@@ -65,5 +62,6 @@ void main() {
     }
     #endif
 
-    outId = uvec2(packedEntity, finalPayload);
+    outEntityId   = entityId;
+    outVisibility = uvec2(drawDescriptorIdx, finalPayload);
 }

@@ -77,6 +77,7 @@ namespace Syn
 
         auto mainImage = group->GetImage(RenderTargetNames::Main);
         auto entityImage = group->GetImage(RenderTargetNames::EntityIndex);
+        auto visibilityImage = group->GetImage(RenderTargetNames::Visibility);
         auto depthImage = group->GetImage(RenderTargetNames::DepthPyramid);
 
         _imageTransitions.push_back({
@@ -89,6 +90,14 @@ namespace Syn
 
         _imageTransitions.push_back({
             .image = entityImage,
+            .newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+            .dstStage = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
+            .dstAccess = VK_ACCESS_2_SHADER_READ_BIT,
+            .discardContent = false
+            });
+
+        _imageTransitions.push_back({
+            .image = visibilityImage,
             .newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
             .dstStage = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
             .dstAccess = VK_ACCESS_2_SHADER_READ_BIT,
@@ -129,6 +138,8 @@ namespace Syn
         pc->outlineThickness = settings->debug.outlineThickness;
         pc->enableSelectedOutline = settings->debug.enableSelectedOutline ? 1 : 0;
         pc->enableSelectedHierarchyOutline = settings->debug.enableSelectedHierarchyOutline ? 1 : 0;
+        pc->selectedEntityId = scene->GetSelectedEntity();
+        pc->selectedMeshIndex = scene->GetSelectedMeshIndex();
         pc.Push(context.cmd, _shaderProgram->GetLayout());
     }
 
@@ -138,6 +149,7 @@ namespace Syn
  
         auto rtGroup = context.renderTargetManager->GetGroup(RenderTargetGroupNames::Main, context.frameIndex);
         auto entityTexture = rtGroup->GetImage(RenderTargetNames::EntityIndex);
+        auto visibilityTexture = rtGroup->GetImage(RenderTargetNames::Visibility);
         auto depthTexture = rtGroup->GetImage(RenderTargetNames::DepthPyramid);
         auto nearestSampler = imageManager->GetSampler(SamplerNames::NearestClampEdge);
 
@@ -153,6 +165,13 @@ namespace Syn
         pushWriter.AddCombinedImageSampler(
             1,
             depthTexture->GetView(RenderTargetViewNames::DepthTransparentMin),
+            nearestSampler->Handle(),
+            VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
+        );
+
+        pushWriter.AddCombinedImageSampler(
+            2,
+            visibilityTexture->GetView(Vk::ImageViewNames::Default),
             nearestSampler->Handle(),
             VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
         );

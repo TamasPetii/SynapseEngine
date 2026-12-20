@@ -108,7 +108,7 @@ namespace Syn {
                 .alphaBlendOp = VK_BLEND_OP_ADD
                 }
             } ,
-            .colorAttachmentCount = 1,
+            .colorAttachmentCount = 2,
             .renderArea = std::nullopt
         };
     }
@@ -129,6 +129,16 @@ namespace Syn {
             .loadOp = VK_ATTACHMENT_LOAD_OP_LOAD,
             .storeOp = VK_ATTACHMENT_STORE_OP_STORE,
             .resolveImageView = useMsaa ? group->GetImage(RenderTargetNames::EntityIndex)->GetView(Vk::ImageViewNames::Default) : VK_NULL_HANDLE,
+            .resolveImageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+            .resolveMode = useMsaa ? VK_RESOLVE_MODE_SAMPLE_ZERO_BIT : VK_RESOLVE_MODE_NONE
+            }));
+
+        _colorAttachments.push_back(Vk::RenderUtils::CreateAttachment({
+            .imageView = group->GetImage(useMsaa ? RenderTargetNames::VisibilityMSAA : RenderTargetNames::Visibility)->GetView(Vk::ImageViewNames::Default),
+            .layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+            .loadOp = VK_ATTACHMENT_LOAD_OP_LOAD,
+            .storeOp = VK_ATTACHMENT_STORE_OP_STORE,
+            .resolveImageView = useMsaa ? group->GetImage(RenderTargetNames::Visibility)->GetView(Vk::ImageViewNames::Default) : VK_NULL_HANDLE,
             .resolveImageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
             .resolveMode = useMsaa ? VK_RESOLVE_MODE_SAMPLE_ZERO_BIT : VK_RESOLVE_MODE_NONE
             }));

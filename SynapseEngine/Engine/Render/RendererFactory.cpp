@@ -230,7 +230,7 @@ namespace Syn
         entityImageSpec.width = initWidth;
         entityImageSpec.height = initHeight;
         entityImageSpec.type = VK_IMAGE_TYPE_2D;
-        entityImageSpec.format = VK_FORMAT_R32G32_UINT;
+        entityImageSpec.format = VK_FORMAT_R32_UINT;
         entityImageSpec.usage = VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
         entityImageSpec.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
         rtManager->AddAttachment(RenderTargetGroupNames::Main, RenderTargetNames::EntityIndex, entityImageSpec);
@@ -239,6 +239,20 @@ namespace Syn
         entityImageMsaaSpec.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
         entityImageMsaaSpec.samples = sampleCount;
         rtManager->AddAttachment(RenderTargetGroupNames::Main, RenderTargetNames::EntityIndexMSAA, entityImageMsaaSpec, false);
+
+        Vk::ImageConfig visibilityImageSpec{};
+        visibilityImageSpec.width = initWidth;
+        visibilityImageSpec.height = initHeight;
+        visibilityImageSpec.type = VK_IMAGE_TYPE_2D;
+        visibilityImageSpec.format = VK_FORMAT_R32G32_UINT;
+        visibilityImageSpec.usage = VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+        visibilityImageSpec.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+        rtManager->AddAttachment(RenderTargetGroupNames::Main, RenderTargetNames::Visibility, visibilityImageSpec);
+
+        Vk::ImageConfig visibilityImageMsaaSpec = visibilityImageSpec;
+        visibilityImageMsaaSpec.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+        visibilityImageMsaaSpec.samples = sampleCount;
+        rtManager->AddAttachment(RenderTargetGroupNames::Main, RenderTargetNames::VisibilityMSAA, visibilityImageMsaaSpec, false);
 
         Vk::ImageConfig depthPyramidImageSpec{};
         depthPyramidImageSpec.width = initWidth;
@@ -375,6 +389,7 @@ namespace Syn
                 changed |= rtm->ConfigureAttachmentAll(RenderTargetGroupNames::Main, RenderTargetNames::TransparentAccumMSAA, enableMsaa, sampleCount);
                 changed |= rtm->ConfigureAttachmentAll(RenderTargetGroupNames::Main, RenderTargetNames::TransparentRevealMSAA, enableMsaa, sampleCount);
                 changed |= rtm->ConfigureAttachmentAll(RenderTargetGroupNames::Main, RenderTargetNames::EntityIndexMSAA, enableMsaa, sampleCount);
+                changed |= rtm->ConfigureAttachmentAll(RenderTargetGroupNames::Main, RenderTargetNames::VisibilityMSAA, enableMsaa, sampleCount);
 
                 hasConfigured = true;
                 lastPipeline = currentPipeline;

@@ -31,6 +31,7 @@ namespace Syn {
         virtual TextureHandle GetViewportTexture(const std::string& groupName, const std::string& targetName, const std::string& viewName) = 0;
         virtual EntityID ReadEntityIdAtPixel(uint32_t x, uint32_t y) = 0;
         virtual std::pair<EntityID, uint32_t> ReadEntityAndMeshIdAtPixel(uint32_t x, uint32_t y) = 0;
+        virtual std::pair<EntityID, uint32_t> ReadEntityAndMeshIdAtUV(float u, float v) = 0;
 
         virtual glm::mat4 GetEditorCameraView() const = 0;
         virtual glm::mat4 GetEditorCameraProjection() const = 0;

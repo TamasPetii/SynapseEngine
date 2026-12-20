@@ -17,56 +17,43 @@
 #ifndef SYN_INCLUDES_COMMON_VISIBILITY_GLSL
 #define SYN_INCLUDES_COMMON_VISIBILITY_GLSL
 
-// VISIBILITY BUFFER LAYOUT (R32G32_UINT)
-// Word 0 (R): [Bit 31: Pipeline Flag | Bits 0-30: Entity ID]
-// Word 1 (G): [Payload (Mesh, LOD, Meshlet/Primitive)]
+// SPLIT VISIBILITY BUFFER LAYOUT (12 bytes/pixel total, 100% Vulkan mandatory color-attachment formats)
+//
+// 1) EntityIndex (VK_FORMAT_R32_UINT, 4 B/px):
+//    R: Entity ID (full 32-bit EntityID; 0xFFFFFFFF = empty/sky)
+//
+// 2) Visibility (VK_FORMAT_R32G32_UINT, 8 B/px = 64-bit hardware color-attachment equivalent of R64_UINT):
+//    R (Word 0): Draw Descriptor Index (index into globalIndirectCommandDescriptorBufferAddr; 0xFFFFFFFF = empty)
+//    G (Word 1): Primitive Payload
+//      Mesh Shader (desc.isMeshletPipeline != 0):
+//        [Bits 7-31: Local Meshlet Index (25 bits = 33.5M meshlets/submesh) | Bits 0-6: Local Triangle (7 bits)]
+//      Traditional (desc.isMeshletPipeline == 0):
+//        [Bits 0-31: Local Triangle Index (32 bits = gl_PrimitiveID)]
 
-#define VIS_PIPELINE_BIT          31u
-#define VIS_PIPELINE_MESH_SHADER  1u
 #define VIS_PIPELINE_TRADITIONAL  0u
+#define VIS_PIPELINE_MESH_SHADER  1u
 
-#define PACK_VISIBILITY_ENTITY(entityId, pipelineFlag) ((entityId) | ((pipelineFlag) << VIS_PIPELINE_BIT))
-#define UNPACK_VISIBILITY_ENTITY(word0)                ((word0) & ~(1u << VIS_PIPELINE_BIT))
-#define UNPACK_VISIBILITY_PIPELINE(word0)              ((word0) >> VIS_PIPELINE_BIT)
-
-#define VIS_BIT_COUNT_PRIMITIVE_DATA  20
-#define VIS_BIT_COUNT_LOD             2
-#define VIS_BIT_COUNT_MESH            10
-
-#define VIS_SHIFT_PRIMITIVE_DATA      0
-#define VIS_SHIFT_LOD                 (VIS_SHIFT_PRIMITIVE_DATA + VIS_BIT_COUNT_PRIMITIVE_DATA)
-#define VIS_SHIFT_MESH                (VIS_SHIFT_LOD + VIS_BIT_COUNT_LOD)
-
-#define VIS_MASK_PRIMITIVE_DATA       0xFFFFFu
-#define VIS_MASK_LOD                  0x03u
-#define VIS_MASK_MESH                 0x3FFu
-
-#define VIS_BIT_COUNT_MS_TRIANGLE     7
-#define VIS_BIT_COUNT_MS_MESHLET      13
-#define VIS_SHIFT_MS_TRIANGLE         0
-#define VIS_SHIFT_MS_MESHLET          7
+// Mesh Shader Payload Layout (7 + 25 = 32 bits)
+#define VIS_BIT_COUNT_MS_TRIANGLE     7u
+#define VIS_BIT_COUNT_MS_MESHLET      25u
+#define VIS_SHIFT_MS_TRIANGLE         0u
+#define VIS_SHIFT_MS_MESHLET          7u
 #define VIS_MASK_MS_TRIANGLE          0x7Fu
-#define VIS_MASK_MS_MESHLET           0x1FFFu
+#define VIS_MASK_MS_MESHLET           0x1FFFFFFu
 
-#define PACK_PARTIAL_TRADITIONAL(lod, mesh) \
-    ( (((lod)  & VIS_MASK_LOD)  << VIS_SHIFT_LOD) | \
-      (((mesh) & VIS_MASK_MESH) << VIS_SHIFT_MESH) )
+// Partial payload prepared in Mesh / Vertex stage so Fragment stage finalizes branchlessly:
+//   Mesh Shader: (localMeshletId << 7) | uint(gl_PrimitiveID)
+//   Traditional: 0u                    | uint(gl_PrimitiveID)
+#define PACK_VIS_MS_PARTIAL(localMeshletId) \
+    (((localMeshletId) & VIS_MASK_MS_MESHLET) << VIS_SHIFT_MS_MESHLET)
 
-#define PACK_PARTIAL_MESH_SHADER(meshlet, lod, mesh) \
-    ( (((meshlet) & VIS_MASK_MS_MESHLET) << VIS_SHIFT_MS_MESHLET) | \
-      (((lod)     & VIS_MASK_LOD)        << VIS_SHIFT_LOD)        | \
-      (((mesh)    & VIS_MASK_MESH)       << VIS_SHIFT_MESH) )
+#define PACK_VIS_TRAD_PARTIAL() (0u)
 
-#define FINALIZE_VIS_TRADITIONAL(partial, primID) \
-    ( (partial) | (((primID) & VIS_MASK_PRIMITIVE_DATA) << VIS_SHIFT_PRIMITIVE_DATA) )
+#define FINALIZE_VIS_PAYLOAD(partial, primId) \
+    ((partial) | uint(primId))
 
-#define FINALIZE_VIS_MS(partial, triIdx) \
-    ( (partial) | (((triIdx) & VIS_MASK_MS_TRIANGLE) << VIS_SHIFT_MS_TRIANGLE) )
-
-#define UNPACK_VISIBILITY_PRIMITIVE_ID(payload) (((payload) >> VIS_SHIFT_PRIMITIVE_DATA) & VIS_MASK_PRIMITIVE_DATA)
-#define UNPACK_VISIBILITY_LOD(payload)          (((payload) >> VIS_SHIFT_LOD)            & VIS_MASK_LOD)
-#define UNPACK_VISIBILITY_MESH(payload)         (((payload) >> VIS_SHIFT_MESH)           & VIS_MASK_MESH)
-#define UNPACK_VISIBILITY_MS_TRIANGLE(payload)  (((payload) >> VIS_SHIFT_MS_TRIANGLE)    & VIS_MASK_MS_TRIANGLE)
-#define UNPACK_VISIBILITY_MS_MESHLET(payload)   (((payload) >> VIS_SHIFT_MS_MESHLET)     & VIS_MASK_MS_MESHLET)
+#define UNPACK_VIS_MS_TRIANGLE(payload)      (((payload) >> VIS_SHIFT_MS_TRIANGLE) & VIS_MASK_MS_TRIANGLE)
+#define UNPACK_VIS_MS_LOCAL_MESHLET(payload) (((payload) >> VIS_SHIFT_MS_MESHLET)  & VIS_MASK_MS_MESHLET)
+#define UNPACK_VIS_TRAD_TRIANGLE(payload)    (payload)
 
 #endif

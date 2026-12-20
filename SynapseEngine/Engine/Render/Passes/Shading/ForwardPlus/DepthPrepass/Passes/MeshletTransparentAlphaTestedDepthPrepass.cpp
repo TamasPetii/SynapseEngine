@@ -102,7 +102,7 @@ namespace Syn {
                 .alphaBlendOp = VK_BLEND_OP_ADD
                 }
             },
-            .colorAttachmentCount = 1,
+            .colorAttachmentCount = 2,
             .renderArea = std::nullopt
         };
     }
@@ -115,7 +115,8 @@ namespace Syn {
         _colorAttachments.clear();
 
         std::vector<std::string> targets = {
-            RenderTargetNames::EntityIndex
+            RenderTargetNames::EntityIndex,
+            RenderTargetNames::Visibility
         };
 
         for (const auto& name : targets)

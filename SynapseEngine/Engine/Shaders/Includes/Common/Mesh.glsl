@@ -89,6 +89,14 @@ struct MeshDrawDescriptor {
     uint nodeIndex;
 };
 
+struct GpuMeshDescriptor {
+    uint vertexOffset;
+    uint vertexCount;
+    uint indexOffset;
+    uint indexCount;
+    uint materialIndex;
+};
+
 struct GpuMeshletDrawDescriptor {
     uint meshletOffset;
     uint meshletCount;
@@ -113,6 +121,7 @@ layout(buffer_reference, std430) readonly restrict buffer AttributeBuffer       
 layout(buffer_reference, std430) readonly restrict buffer IndexBuffer            { uint data[]; };
 layout(buffer_reference, std430) readonly restrict buffer ModelAddressBuffer     { GpuModelAddresses data[]; };
 layout(buffer_reference, std430) readonly restrict buffer DescriptorBuffer       { MeshDrawDescriptor data[]; };
+layout(buffer_reference, std430) readonly restrict buffer MeshDescBuffer         { GpuMeshDescriptor data[]; };
 layout(buffer_reference, std430) readonly restrict buffer MeshletDrawDescBuffer  { GpuMeshletDrawDescriptor data[]; };
 layout(buffer_reference, std430) readonly restrict buffer MeshletDescBuffer      { GpuMeshletDescriptor data[]; };
 layout(buffer_reference, std430) readonly restrict buffer MeshColliderBuffer     { GpuMeshCollider data[]; };
@@ -130,6 +139,7 @@ layout(buffer_reference, std430) readonly restrict buffer PipelineIndices { uint
 #define GET_DEFUALT_MATERIAL_INDEX(addr, idx)         MaterialIndices(addr).data[idx]
 #define GET_MODEL_ADDRESSES(addr, idx)        ModelAddressBuffer(addr).data[idx]
 #define GET_DRAW_DESCRIPTOR(addr, idx)        DescriptorBuffer(addr).data[idx]
+#define GET_MESH_DESC(addr, idx)              MeshDescBuffer(addr).data[idx]
 #define GET_MESHLET_DRAW_DESC(addr, idx)      MeshletDrawDescBuffer(addr).data[idx]
 #define GET_MESHLET_DESC(addr, idx)           MeshletDescBuffer(addr).data[idx]
 #define GET_MESH_COLLIDER(addr, idx)          MeshColliderBuffer(addr).data[idx]

@@ -38,6 +38,8 @@ namespace Syn
         static constexpr const char* EmissiveAo = "EmissiveAo";
         static constexpr const char* EntityIndex = "EntityIndex";
         static constexpr const char* EntityIndexMSAA = "EntityIndexMSAA";
+        static constexpr const char* Visibility = "Visibility";
+        static constexpr const char* VisibilityMSAA = "VisibilityMSAA";
         static constexpr const char* DepthPyramid = "DepthPyramid";
         static constexpr const char* Bloom = "Bloom";
         static constexpr const char* TransparentAccum = "TransparentAccum";

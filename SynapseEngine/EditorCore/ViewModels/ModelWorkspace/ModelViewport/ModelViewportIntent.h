@@ -15,6 +15,7 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
+#include "ModelViewportState.h"
 #include <string>
 #include <variant>
 #include <cstdint>
@@ -34,7 +35,8 @@ namespace Syn {
     struct ChangeModelSnapScaleIntent { float scale; };
     struct ApplyModelGizmoTransformIntent { glm::mat4 newWorldMatrix; };
 
-    struct PickMeshIntent { uint32_t x; uint32_t y; };
+    struct PickMeshIntent { float u; float v; };
+    struct ChangeModelSelectionModeIntent { ModelSelectionMode mode; };
 
     struct ToggleModelDebugVisibilityIntent { bool enabled; };
     struct ChangeModelDebugVisibilityModeIntent { uint32_t mode; };
@@ -47,6 +49,7 @@ namespace Syn {
         ToggleModelSnapIntent,
         ApplyModelGizmoTransformIntent,
         PickMeshIntent,
+        ChangeModelSelectionModeIntent,
         ToggleModelDebugVisibilityIntent,
         ChangeModelDebugVisibilityModeIntent,
         ChangeModelSnapTranslateIntent,

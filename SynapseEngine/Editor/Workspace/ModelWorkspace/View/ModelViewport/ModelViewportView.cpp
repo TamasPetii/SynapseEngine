@@ -63,9 +63,13 @@ namespace Syn {
         if (!ImGuizmo::IsUsing()) {
             if (isImageHovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !ImGuizmo::IsOver() && !ImGui::IsAnyItemHovered()) {
                 ImVec2 mousePos = ImGui::GetMousePos();
-                uint32_t x = static_cast<uint32_t>(mousePos.x - imageStartPos.x);
-                uint32_t y = static_cast<uint32_t>(mousePos.y - imageStartPos.y);
-                vm.Dispatch(PickMeshIntent{ x, y });
+                if (viewportPanelSize.x > 0.0f && viewportPanelSize.y > 0.0f) {
+                    const float u = (mousePos.x - imageStartPos.x) / viewportPanelSize.x;
+                    const float v = (mousePos.y - imageStartPos.y) / viewportPanelSize.y;
+                    if (u >= 0.0f && u <= 1.0f && v >= 0.0f && v <= 1.0f) {
+                        vm.Dispatch(PickMeshIntent{ u, v });
+                    }
+                }
             }
         }
 
@@ -115,7 +119,17 @@ namespace Syn {
     void ModelViewportView::DrawGizmoPopup(ModelViewportViewModel& vm, const ModelViewportState& state) {
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f, 8.0f));
         if (ImGui::BeginPopup("GizmoPopup")) {
-            if (ImGui::BeginChild("##GizmoWindow", ImVec2(240, 210), false)) {
+            if (ImGui::BeginChild("##GizmoWindow", ImVec2(240, 260), false)) {
+
+                ImGui::SeparatorText("Selection Target");
+
+                int selMode = static_cast<int>(state.selectionMode);
+                if (ImGui::RadioButton("Mesh##SelMode", &selMode, static_cast<int>(ModelSelectionMode::Mesh)))
+                    vm.Dispatch(ChangeModelSelectionModeIntent{ ModelSelectionMode::Mesh });
+
+                ImGui::SameLine();
+                if (ImGui::RadioButton("Entity##SelMode", &selMode, static_cast<int>(ModelSelectionMode::Entity)))
+                    vm.Dispatch(ChangeModelSelectionModeIntent{ ModelSelectionMode::Entity });
 
                 ImGui::SeparatorText("Operation");
 
@@ -232,7 +246,7 @@ namespace Syn {
     }
 
     void ModelViewportView::DrawGizmo(ModelViewportViewModel& vm, const ModelViewportState& state, ImVec2 startPos, ImVec2 size) {
-        if (state.activeEntity == NULL_ENTITY)
+        if (!state.hasGizmoTarget)
             return;
 
         ImGuizmo::SetOrthographic(false);
@@ -241,7 +255,7 @@ namespace Syn {
 
         glm::mat4 cameraView = state.cameraView;
         glm::mat4 cameraProj = state.cameraProj;
-        glm::mat4 transform = state.entityWorldTransform;
+        glm::mat4 transform = state.activeGizmoTransform;
 
         float* snapValue = nullptr;
         if (state.useSnap) {

@@ -19,14 +19,30 @@
 #include "EditorCore/ViewModels/ModelWorkspace/ModelHierarchy/ModelHierarchyViewModel.h"
 #include <unordered_map>
 #include <string>
+#include <vector>
 
 namespace Syn {
     class ModelHierarchyView : public IView<ModelHierarchyViewModel> {
     public:
         void Draw(ModelHierarchyViewModel& vm) override;
+
     private:
-        void RenderTopBar(ModelHierarchyViewModel& vm);
-        void RenderNodeRow(ModelHierarchyViewModel& vm, const ModelHierarchyNode& node);
+        void DrawModelsWindow(ModelHierarchyViewModel& vm, const ModelHierarchyState& state);
+        void RenderModelsTopBar(ModelHierarchyViewModel& vm, const ModelHierarchyState& state);
+        void RenderModelsSettingsPopup(ModelHierarchyViewModel& vm, const ModelHierarchyState& state);
+        void RenderModelGrid(ModelHierarchyViewModel& vm, const ModelHierarchyState& state);
+        void RenderModelList(ModelHierarchyViewModel& vm, const ModelHierarchyState& state);
+        void DrawModelTooltip(const ModelNode& node) const;
+        void DrawModelContextMenu(ModelHierarchyViewModel& vm, const ModelNode& node) const;
+
+        void DrawInternalHierarchyWindow(ModelHierarchyViewModel& vm, const ModelHierarchyState& state);
+        void RenderNodesTopBar(ModelHierarchyViewModel& vm, const ModelHierarchyState& state);
+        void RenderNodeRow(ModelHierarchyViewModel& vm, const ModelHierarchyState& state,
+            const std::vector<ModelHierarchyNode>& nodes, int rowIndex);
+        void DrawNodeTooltip(const ModelHierarchyNode& node) const;
+        void DrawNodeContextMenu(ModelHierarchyViewModel& vm, const ModelHierarchyState& state,
+            const ModelHierarchyNode& node) const;
+
     private:
         std::unordered_map<std::string, bool> _cardStates;
     };
