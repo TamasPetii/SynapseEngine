@@ -15,20 +15,19 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
-#include "Engine/Image/Data/Cpu/CpuTextureData.h"
+#include "EditorCore/Api/ITextureApi.h"
+#include "EditorCore/Types/TextureHandle.h"
 #include <string>
 #include <cstdint>
 
 namespace Syn {
     struct TexturePropertiesState {
         bool hasSelection = false;
-        std::string textureName = "";
+        TextureMetadata metadata;
+        TextureHandle previewHandle = InvalidTextureHandle;
 
-        uint32_t width = 0;
-        uint32_t height = 0;
-        uint32_t depth = 1;
-        uint32_t mipLevels = 1;
-        uint32_t format = 0;
-        bool isCompressed = false;
+        std::string formatName;
+        std::string colorSpace;
+        std::string imageTypeName;
     };
 }

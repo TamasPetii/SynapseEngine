@@ -24,9 +24,15 @@ namespace Syn {
     class TextureHierarchyView : public IView<TextureHierarchyViewModel> {
     public:
         void Draw(TextureHierarchyViewModel& vm) override;
+
     private:
-        void RenderTopBar(TextureHierarchyViewModel& vm);
-        void RenderTextureRow(TextureHierarchyViewModel& vm, const TextureNode& node);
+        void RenderTopBar(TextureHierarchyViewModel& vm, const TextureHierarchyState& state);
+        void RenderSettingsPopup(TextureHierarchyViewModel& vm, const TextureHierarchyState& state);
+        void RenderTextureGrid(TextureHierarchyViewModel& vm, const TextureHierarchyState& state);
+        void RenderTextureList(TextureHierarchyViewModel& vm, const TextureHierarchyState& state);
+        void DrawTextureTooltip(const TextureNode& node) const;
+        void DrawTextureContextMenu(TextureHierarchyViewModel& vm, const TextureNode& node) const;
+
     private:
         std::unordered_map<std::string, bool> _cardStates;
     };

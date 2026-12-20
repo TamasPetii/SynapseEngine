@@ -33,6 +33,8 @@ namespace Syn {
 
     private:
         void RebuildList();
+        std::string MakeUniqueMaterialName(const std::string& baseName) const;
+
     private:
         IMaterialApi* _materialApi = nullptr;
         IPreviewApi* _previewApi = nullptr;
@@ -40,6 +42,6 @@ namespace Syn {
         MaterialHierarchyState _state;
 
         bool _isDirty = true;
-        uint64_t _lastEngineVersion = 0;
+        uint64_t _lastEngineVersion = UINT64_MAX;
     };
 }

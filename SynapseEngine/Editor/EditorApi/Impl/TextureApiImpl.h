@@ -32,6 +32,7 @@ namespace Syn {
         void SetSelectedTexture(uint32_t id) override;
 
         bool GetTextureData(uint32_t id, CpuTextureData& outData) const override;
+        bool GetTextureMetadata(uint32_t id, TextureMetadata& outMeta) const override;
         uint64_t GetVersion() const override;
         TextureHandle GetTextureHandle(uint32_t id) override;
     private:

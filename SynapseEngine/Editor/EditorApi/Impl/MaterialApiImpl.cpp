@@ -74,6 +74,7 @@ namespace Syn {
         case GraphPinType::MetallicRoughness: return mat->metallicRoughnessTexture;
         case GraphPinType::Emissive: return mat->emissiveTexture;
         case GraphPinType::AmbientOcclusion: return mat->ambientOcclusionTexture;
+        case GraphPinType::Opacity: return mat->opacityTexture;
         case GraphPinType::Clearcoat: return mat->clearcoatTexture;
         case GraphPinType::ClearcoatRoughness: return mat->clearcoatRoughnessTexture;
         case GraphPinType::ClearcoatNormal: return mat->clearcoatNormalTexture;
@@ -97,13 +98,16 @@ namespace Syn {
         case GraphPinType::MetallicRoughness: mat->metallicRoughnessTexture = textureId; break;
         case GraphPinType::Emissive: mat->emissiveTexture = textureId; break;
         case GraphPinType::AmbientOcclusion: mat->ambientOcclusionTexture = textureId; break;
+        case GraphPinType::Opacity: mat->opacityTexture = textureId; break;
         case GraphPinType::Clearcoat: mat->clearcoatTexture = textureId; break;
         case GraphPinType::ClearcoatRoughness: mat->clearcoatRoughnessTexture = textureId; break;
         case GraphPinType::ClearcoatNormal: mat->clearcoatNormalTexture = textureId; break;
         case GraphPinType::Specular: mat->specularTexture = textureId; break;
         case GraphPinType::SpecularColor: mat->specularColorTexture = textureId; break;
-        default: break;
+        default: return;
         }
+
+        _materialManager->MarkDirty(materialId);
     }
 
     void MaterialApiImpl::UnlinkTextureFromMaterial(uint32_t materialId, uint32_t textureType) {
@@ -129,6 +133,17 @@ namespace Syn {
             *resource = material;
             _materialManager->MarkDirty(materialId);
         }
+    }
+
+    uint32_t MaterialApiImpl::CreateMaterial(const std::string& name, const Material& initialData) {
+        if (!_materialManager || name.empty()) return INVALID_MATERIAL_ID;
+
+        const uint32_t id = _materialManager->LoadMaterialDirect(name, initialData);
+        if (id != INVALID_MATERIAL_ID) {
+            _selectedMaterial = id;
+            ApplyMaterialToPreviewObjects(id);
+        }
+        return id;
     }
 
     void MaterialApiImpl::ApplyMaterialToPreviewObjects(uint32_t materialId) {

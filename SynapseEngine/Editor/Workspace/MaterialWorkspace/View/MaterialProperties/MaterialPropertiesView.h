@@ -16,20 +16,36 @@
 
 #pragma once
 #include "Editor/Workspace/IView.h"
+#include "Editor/Widgets/CardWidget.h"
 #include "EditorCore/ViewModels/MaterialWorkspace/MaterialProperties/MaterialPropertiesViewModel.h"
-#include <unordered_map>
 #include <string>
+#include <unordered_map>
 
 namespace Syn {
     class MaterialPropertiesView : public IView<MaterialPropertiesViewModel> {
     public:
         void Draw(MaterialPropertiesViewModel& vm) override;
+
     private:
-        void DrawTextureSlot(const char* label,
-            uint32_t& currentTexId, const std::string& currentTexName, const std::vector<TextureOption>& texOptions,
-            uint32_t& currentSampId, const std::string& currentSampName, const std::vector<SamplerOption>& sampOptions,
-            bool& changed);
+        void RenderTopBar(UI::CardExpandCommand& outExpandCmd);
+        void RenderSurfaceCard(const MaterialPropertiesState& state, Material& editedMat, bool& isModified);
+        void RenderTextureMapsCard(const MaterialPropertiesState& state, Material& editedMat, bool& isModified);
+
+        void DrawTextureChannelBlock(
+            const char* label,
+            const TextureSlotDisplay& slotDisplay,
+            uint32_t& currentTexId,
+            const std::vector<TextureOption>& texOptions,
+            uint32_t& currentSampId,
+            const std::vector<SamplerOption>& sampOptions,
+            bool& changed,
+            bool drawBottomSeparator);
+
+        bool MatchesFilter(const char* text) const;
+
     private:
         std::unordered_map<std::string, bool> _cardStates;
+        char _searchBuffer[128] = {};
+        char _comboFilterBuffer[128] = {};
     };
 }

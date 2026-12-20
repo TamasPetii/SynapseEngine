@@ -15,10 +15,12 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
+#include <string>
 #include <variant>
+#include <glm/glm.hpp>
 #include "MaterialGraphState.h"
 
-namespace Syn 
+namespace Syn
 {
     struct CreateLinkIntent {
         GraphID startPinId;
@@ -29,8 +31,68 @@ namespace Syn
         GraphID linkId;
     };
 
+    struct BreakPinLinksIntent {
+        GraphID pinId;
+    };
+
+    struct CreateTextureNodeIntent {
+        uint32_t textureId = 0xFFFFFFFF;
+        glm::vec2 position{ 0.0f, 0.0f };
+        GraphID autoConnectPinId = 0;
+    };
+
+    struct CreateColorNodeIntent {
+        glm::vec4 color{ 1.0f, 1.0f, 1.0f, 1.0f };
+        std::string label = "Color";
+        glm::vec2 position{ 0.0f, 0.0f };
+        GraphID autoConnectPinId = 0;
+    };
+
+    struct CreateScalarNodeIntent {
+        float value = 0.5f;
+        float minVal = 0.0f;
+        float maxVal = 1.0f;
+        std::string label = "Scalar";
+        glm::vec2 position{ 0.0f, 0.0f };
+        GraphID autoConnectPinId = 0;
+    };
+
+    struct DeleteNodeIntent {
+        GraphID nodeId;
+    };
+
+    struct SetTextureNodeAssetIntent {
+        GraphID nodeId;
+        uint32_t textureId;
+    };
+
+    struct SetColorNodeValueIntent {
+        GraphID nodeId;
+        glm::vec4 color;
+    };
+
+    struct SetScalarNodeValueIntent {
+        GraphID nodeId;
+        float value;
+    };
+
+    struct RequestAutoLayoutIntent {};
+    struct RefreshMaterialGraphIntent {};
+    struct ClearPendingNodePositionsIntent {};
+
     using MaterialGraphIntent = std::variant<
         CreateLinkIntent,
-        DeleteLinkIntent
+        DeleteLinkIntent,
+        BreakPinLinksIntent,
+        CreateTextureNodeIntent,
+        CreateColorNodeIntent,
+        CreateScalarNodeIntent,
+        DeleteNodeIntent,
+        SetTextureNodeAssetIntent,
+        SetColorNodeValueIntent,
+        SetScalarNodeValueIntent,
+        RequestAutoLayoutIntent,
+        RefreshMaterialGraphIntent,
+        ClearPendingNodePositionsIntent
     >;
 }
