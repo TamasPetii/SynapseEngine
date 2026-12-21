@@ -18,6 +18,7 @@
 #include "EditorCore/Api/IAnimationApi.h"
 #include "Engine/Animation/AnimationManager.h"
 #include "Engine/Scene/SceneManager.h"
+#include <unordered_map>
 
 namespace Syn {
     class AnimationApiImpl : public IAnimationApi {
@@ -27,16 +28,63 @@ namespace Syn {
 
         std::vector<AnimationItemData> GetAllAnimations() const override;
         uint64_t GetVersion() const override;
+        uint64_t GetEditVersion() const override;
 
         void SetSelected(uint32_t animationId) override;
         uint32_t GetSelected() const override;
 
+        void SetSelectedNode(int32_t nodeIndex) override;
+        int32_t GetSelectedNode() const override;
+
+        void SetSelectedKeyframe(const AnimationKeyframeSelection& selection) override;
+        AnimationKeyframeSelection GetSelectedKeyframe() const override;
+
         const CpuAnimationData* GetAnimationCpuData(uint32_t animationId) const override;
+        float GetTicksPerSecond(uint32_t animationId) const override;
 
         void ApplyAnimationToPreviewObject(uint32_t animationId) override;
+
+        AnimationPlaybackState GetPreviewPlaybackState() const override;
+        void SetPreviewPlaying(bool playing) override;
+        void SetPreviewSpeed(float speed) override;
+        void SetPreviewFrame(uint32_t frame) override;
+        void StopPreviewPlayback() override;
+
+        bool GetNodeDefaultTransform(uint32_t animationId, int32_t nodeIndex, AnimationNodeTransformData& outData) const override;
+        void SetNodeDefaultTransform(uint32_t animationId, int32_t nodeIndex, const glm::vec3& position, const glm::vec3& rotationDeg, const glm::vec3& scale) override;
+
+        bool GetKeyframeData(uint32_t animationId, const AnimationKeyframeSelection& selection, AnimationKeyframeData& outData) const override;
+        int32_t SetKeyframeData(uint32_t animationId, const AnimationKeyframeSelection& selection, int32_t newFrame, const glm::vec3& value) override;
+        int32_t MoveKeyframe(uint32_t animationId, int32_t trackIndex, AnimationChannelType channel, int32_t keyIndex, int32_t newFrame) override;
+        int32_t InsertKeyframeAtFrame(uint32_t animationId, int32_t trackIndex, AnimationChannelType channel, int32_t frame) override;
+        bool DeleteKeyframe(uint32_t animationId, const AnimationKeyframeSelection& selection) override;
+
+        bool HasModifiedAnimation(uint32_t animationId) const override;
+        void ResetAnimation(uint32_t animationId) override;
+
     private:
-        AnimationManager* _animManager;
-        SceneManager* _sceneManager;
+        struct AnimationBaseline {
+            std::vector<BoneTrack> tracks;
+            std::vector<AnimationNode> nodes;
+        };
+
+        static uint64_t ComputeGpuBufferBytes(const Animation& anim);
+        static float InferTicksPerSecond(const CpuAnimationData& cpuData);
+        void EnsureBaselineCaptured(uint32_t animationId, const CpuAnimationData& cpuData);
+        EntityID FindPreviewEntity() const;
+
+    private:
+        AnimationManager* _animManager = nullptr;
+        SceneManager* _sceneManager = nullptr;
         uint32_t _selectedAnimationId = INVALID_ANIMATION_ID;
+        int32_t _selectedNodeIndex = INVALID_ANIMATION_NODE;
+        AnimationKeyframeSelection _selectedKeyframe{};
+        uint64_t _editVersion = 0;
+
+        bool _isPlaying = true;
+        float _playbackSpeed = 1.0f;
+
+        mutable std::unordered_map<uint32_t, float> _ticksPerSecondCache;
+        std::unordered_map<uint32_t, AnimationBaseline> _baselines;
     };
 }

@@ -29,6 +29,9 @@
 #include "View/AnimationSequencer/AnimationSequencerView.h"
 #include "EditorCore/ViewModels/AnimationWorkspace/AnimationSequencer/AnimationSequencerViewModel.h"
 
+#include "View/AnimationProperties/AnimationPropertiesView.h"
+#include "EditorCore/ViewModels/AnimationWorkspace/AnimationProperties/AnimationPropertiesViewModel.h"
+
 #include "Engine/Scene/SceneNames.h"
 
 namespace Syn {
@@ -77,6 +80,15 @@ namespace Syn {
             AnimationSequencerView{},
             AnimationSequencerViewModel{
                 _context->GetApi<IAnimationApi>()
+            }
+        );
+
+        using AnimationPropertiesWin = EditorWindow<AnimationPropertiesView, AnimationPropertiesViewModel>;
+        AddWindow<AnimationPropertiesWin>(
+            AnimationPropertiesView{},
+            AnimationPropertiesViewModel{
+                _context->GetApi<IAnimationApi>(),
+                _context->GetApi<IModelApi>()
             }
         );
     }

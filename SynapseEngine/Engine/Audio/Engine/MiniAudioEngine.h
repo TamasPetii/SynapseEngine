@@ -36,13 +36,24 @@ namespace Syn
         void StopSound(EntityID entity) override;
         void StopAllSounds() override;
 
+        void PreparePreview(const CpuAudioData* audioData) override;
         void PlayPreview(const CpuAudioData* audioData) override;
         void PausePreview() override;
         void StopPreview() override;
         void SetPreviewTime(float time) override;
+        void SetPreviewVolume(float volume) override;
+        void SetPreviewPitch(float pitch) override;
+        void SetPreviewLooping(bool looping) override;
+
         bool IsPreviewPlaying() const override;
         float GetPreviewTime() const override;
+        float GetPreviewVolume() const override;
+        float GetPreviewPitch() const override;
+        bool IsPreviewLooping() const override;
     private:
+        bool EnsurePreviewInitializedLocked(const CpuAudioData* audioData);
+        void DestroyPreviewLocked();
+
         struct ActiveSound {
             ma_audio_buffer buffer;
             ma_sound sound;
@@ -53,9 +64,12 @@ namespace Syn
         bool _isInitialized = false;
 
         std::unordered_map<EntityID, ActiveSound> _activeSounds;
-        std::mutex _mutex;
+        mutable std::mutex _mutex;
 
         ActiveSound _previewSound;
         const CpuAudioData* _currentPreviewData = nullptr;
+        float _previewVolume = 1.0f;
+        float _previewPitch = 1.0f;
+        bool _previewLooping = false;
     };
 }

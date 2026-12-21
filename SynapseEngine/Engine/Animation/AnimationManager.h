@@ -41,6 +41,11 @@ namespace Syn {
 
         uint32_t LoadAnimationAsync(const std::string& filePath, uint32_t baseModelId);
         uint32_t LoadAnimationSync(const std::string& filePath, uint32_t baseModelId);
+        bool UpdateAnimationData(
+            uint32_t animationId,
+            const std::vector<BoneTrack>& tracks,
+            const std::vector<AnimationNode>& nodes,
+            float ticksPerSecond);
     protected:
         void StartGpuUpload(EntryType& entry) override;
         void FinalizeResource(EntryType& entry) override;

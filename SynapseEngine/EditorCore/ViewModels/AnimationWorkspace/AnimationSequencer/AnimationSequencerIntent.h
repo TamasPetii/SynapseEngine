@@ -15,30 +15,70 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
+#include "EditorCore/Api/IAnimationApi.h"
 #include <variant>
 #include <cstdint>
-#include <vector>
+#include <string>
 
 namespace Syn {
-    struct ChangeSequencerFrameIntent { int32_t frame; };
-    struct SelectSequencerTrackIntent { uint32_t trackIndex; };
+    struct SequencerScrubFrameIntent { int32_t frame; bool pausePlayback = true; };
+    struct SequencerTogglePlayIntent {};
+    struct SequencerStopIntent {};
+    struct SequencerStepFrameIntent { int32_t delta; };
+    struct SequencerSetSpeedIntent { float speed; };
 
-    struct ToggleSequencerGroupIntent {
-        uint32_t trackIndex;
-        bool isOpen;
+    struct SequencerSelectTrackIntent {
+        int32_t trackIndex;
+        AnimationChannelType channel = AnimationChannelType::None;
     };
 
-    struct UpdateTrackKeysIntent {
+    struct SequencerSelectKeyframeIntent {
+        AnimationKeyframeSelection selection;
+    };
+
+    struct SequencerToggleGroupIntent {
         uint32_t trackIndex;
-        std::vector<int32_t> positionFrames;
-        std::vector<int32_t> rotationFrames;
-        std::vector<int32_t> scaleFrames;
+        bool isExpanded;
+    };
+
+    struct SequencerExpandAllIntent {};
+    struct SequencerCollapseAllIntent {};
+
+    struct SequencerSetSearchIntent {
+        std::string query;
+    };
+
+    struct SequencerMoveKeyframeIntent {
+        int32_t trackIndex;
+        AnimationChannelType channel;
+        int32_t keyIndex;
+        int32_t newFrame;
+    };
+
+    struct SequencerInsertKeyframeIntent {
+        int32_t trackIndex;
+        AnimationChannelType channel;
+        int32_t frame;
+    };
+
+    struct SequencerDeleteKeyframeIntent {
+        AnimationKeyframeSelection selection;
     };
 
     using AnimationSequencerIntent = std::variant<
-        ChangeSequencerFrameIntent,
-        SelectSequencerTrackIntent,
-        ToggleSequencerGroupIntent,
-        UpdateTrackKeysIntent
+        SequencerScrubFrameIntent,
+        SequencerTogglePlayIntent,
+        SequencerStopIntent,
+        SequencerStepFrameIntent,
+        SequencerSetSpeedIntent,
+        SequencerSelectTrackIntent,
+        SequencerSelectKeyframeIntent,
+        SequencerToggleGroupIntent,
+        SequencerExpandAllIntent,
+        SequencerCollapseAllIntent,
+        SequencerSetSearchIntent,
+        SequencerMoveKeyframeIntent,
+        SequencerInsertKeyframeIntent,
+        SequencerDeleteKeyframeIntent
     >;
 }

@@ -31,6 +31,16 @@ namespace Syn {
     void ModelViewportViewModel::SyncWithEngine() {
         if (!_renderApi) return;
 
+        if (_settingsApi) {
+            SceneSettings settings = _settingsApi->GetSceneSettings();
+            _state.enableDebugVisibility = settings.debug.enableDebugVisibility;
+            _state.debugVisibilityMode = static_cast<uint32_t>(settings.debug.debugVisibilityMode);
+            _state.renderResolution = settings.lighting.renderResolution;
+            _state.viewportDisplayMode = settings.lighting.viewportDisplayMode;
+            _state.pipelineType = settings.lighting.pipelineType;
+            UpdateRenderResolution();
+        }
+
         _state.textureId = _renderApi->GetViewportTexture(_state.currentGroup, _state.currentTarget, _state.currentView);
         _state.cameraView = _renderApi->GetEditorCameraView();
         _state.cameraProj = _renderApi->GetEditorCameraProjection();
@@ -71,12 +81,6 @@ namespace Syn {
             _state.hasGizmoTarget = true;
             _state.activeGizmoTransform = _state.entityWorldTransform;
         }
-
-        if (_settingsApi) {
-            SceneSettings settings = _settingsApi->GetSceneSettings();
-            _state.enableDebugVisibility = settings.debug.enableDebugVisibility;
-            _state.debugVisibilityMode = static_cast<uint32_t>(settings.debug.debugVisibilityMode);
-        }
     }
 
     void ModelViewportViewModel::Dispatch(const ModelViewportIntent& intent) {
@@ -100,6 +104,7 @@ namespace Syn {
             }
             else if constexpr (std::is_same_v<T, ToggleModelDebugVisibilityIntent>)     HandleToggleDebugVisibility(arg);
             else if constexpr (std::is_same_v<T, ChangeModelDebugVisibilityModeIntent>) HandleChangeDebugVisibilityMode(arg);
+            else if constexpr (std::is_same_v<T, ChangeModelViewportDisplayModeIntent>) HandleChangeViewportDisplayMode(arg);
             else if constexpr (std::is_same_v<T, ChangeModelSnapTranslateIntent>) _state.snapTranslate = arg.snap;
             else if constexpr (std::is_same_v<T, ChangeModelSnapRotateIntent>)    _state.snapAngle = arg.angle;
             else if constexpr (std::is_same_v<T, ChangeModelSnapScaleIntent>)     _state.snapScale = arg.scale;
@@ -144,13 +149,26 @@ namespace Syn {
         }
     }
 
+    void ModelViewportViewModel::UpdateRenderResolution() {
+        if (!_renderApi || _state.width == 0 || _state.height == 0) {
+            return;
+        }
+
+        auto [targetW, targetH] = ResolveRenderResolution(_state.renderResolution, _state.width, _state.height);
+        if (targetW > 0 && targetH > 0 && (_state.renderWidth != targetW || _state.renderHeight != targetH)) {
+            _state.renderWidth = targetW;
+            _state.renderHeight = targetH;
+            _renderApi->ResizeRenderTargets(_state.renderWidth, _state.renderHeight);
+        }
+    }
+
     void ModelViewportViewModel::HandleResize(const ResizeModelViewportIntent& intent) {
         if (intent.width > 0 && intent.height > 0 &&
             (_state.width != intent.width || _state.height != intent.height))
         {
             _state.width = intent.width;
             _state.height = intent.height;
-            _renderApi->ResizeRenderTargets(_state.width, _state.height);
+            UpdateRenderResolution();
         }
     }
 
@@ -205,6 +223,15 @@ namespace Syn {
         if (_settingsApi) {
             SceneSettings settings = _settingsApi->GetSceneSettings();
             settings.debug.debugVisibilityMode = static_cast<DebugVisibilityMode>(intent.mode);
+            _settingsApi->SetSceneSettings(settings);
+        }
+    }
+
+    void ModelViewportViewModel::HandleChangeViewportDisplayMode(const ChangeModelViewportDisplayModeIntent& intent) {
+        _state.viewportDisplayMode = intent.mode;
+        if (_settingsApi) {
+            SceneSettings settings = _settingsApi->GetSceneSettings();
+            settings.lighting.viewportDisplayMode = intent.mode;
             _settingsApi->SetSceneSettings(settings);
         }
     }

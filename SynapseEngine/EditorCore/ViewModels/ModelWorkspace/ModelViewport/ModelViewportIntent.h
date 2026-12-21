@@ -40,6 +40,7 @@ namespace Syn {
 
     struct ToggleModelDebugVisibilityIntent { bool enabled; };
     struct ChangeModelDebugVisibilityModeIntent { uint32_t mode; };
+    struct ChangeModelViewportDisplayModeIntent { ViewportDisplayMode mode; };
 
     using ModelViewportIntent = std::variant<
         ResizeModelViewportIntent,
@@ -52,6 +53,7 @@ namespace Syn {
         ChangeModelSelectionModeIntent,
         ToggleModelDebugVisibilityIntent,
         ChangeModelDebugVisibilityModeIntent,
+        ChangeModelViewportDisplayModeIntent,
         ChangeModelSnapTranslateIntent,
         ChangeModelSnapRotateIntent,
         ChangeModelSnapScaleIntent

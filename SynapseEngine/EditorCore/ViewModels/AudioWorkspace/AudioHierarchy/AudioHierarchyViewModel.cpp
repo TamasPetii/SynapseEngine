@@ -18,8 +18,18 @@
 #include "Editor/Manager/EditorIcons.h"
 #include "Engine/Manager/PreviewManager.h"
 #include <algorithm>
+#include <cctype>
 
 namespace Syn {
+    namespace {
+        std::string ToLowerStr(const std::string& s) {
+            std::string out = s;
+            std::transform(out.begin(), out.end(), out.begin(),
+                [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+            return out;
+        }
+    }
+
     AudioHierarchyViewModel::AudioHierarchyViewModel(IAudioApi* audioApi, IPreviewApi* previewApi)
         : _audioApi(audioApi), _previewApi(previewApi)
     {}
@@ -31,8 +41,8 @@ namespace Syn {
             _state.atlasHandle = _previewApi->GetAtlasHandle();
         }
 
-        uint64_t currentVersion = _audioApi->GetVersion();
-        uint32_t currentSelection = _audioApi->GetSelected();
+        const uint64_t currentVersion = _audioApi->GetVersion();
+        const uint32_t currentSelection = _audioApi->GetSelected();
 
         if (currentVersion != _lastEngineVersion || _isDirty) {
             RebuildList();
@@ -63,6 +73,13 @@ namespace Syn {
                     _audioApi->SetSelected(arg.audioId);
                 }
             }
+            else if constexpr (std::is_same_v<T, AudioHierarchyPlayIntent>) {
+                if (_audioApi && arg.audioId != INVALID_AUDIO_ID) {
+                    _audioApi->SetSelected(arg.audioId);
+                    _audioApi->Stop();
+                    _audioApi->Play();
+                }
+            }
             else if constexpr (std::is_same_v<T, AudioHierarchySetSearchIntent>) {
                 if (_state.searchQuery != arg.query) {
                     _state.searchQuery = arg.query;
@@ -72,7 +89,19 @@ namespace Syn {
             else if constexpr (std::is_same_v<T, AudioHierarchyRefreshIntent>) {
                 _isDirty = true;
             }
-            }, intent);
+            else if constexpr (std::is_same_v<T, AudioHierarchySetViewModeIntent>) {
+                _state.viewMode = arg.mode;
+            }
+            else if constexpr (std::is_same_v<T, AudioHierarchySetSortModeIntent>) {
+                if (_state.sortMode != arg.mode) {
+                    _state.sortMode = arg.mode;
+                    _isDirty = true;
+                }
+            }
+            else if constexpr (std::is_same_v<T, AudioHierarchySetThumbnailSizeIntent>) {
+                _state.thumbnailSize = std::clamp(arg.size, 56.0f, 160.0f);
+            }
+        }, intent);
     }
 
     void AudioHierarchyViewModel::RebuildList() {
@@ -81,21 +110,50 @@ namespace Syn {
         _state.filteredNodes.clear();
         auto allAudios = _audioApi->GetAllAudios();
 
-        std::string searchLower = _state.searchQuery;
-        std::transform(searchLower.begin(), searchLower.end(), searchLower.begin(), ::tolower);
+        const std::string searchLower = ToLowerStr(_state.searchQuery);
 
         for (const auto& audio : allAudios) {
-            std::string nameLower = audio.name;
-            std::transform(nameLower.begin(), nameLower.end(), nameLower.begin(), ::tolower);
+            const std::string nameLower = ToLowerStr(audio.name);
+            const std::string pathLower = ToLowerStr(audio.path);
+            const std::string extLower = ToLowerStr(audio.extension);
 
-            if (searchLower.empty() || nameLower.find(searchLower) != std::string::npos) {
+            if (searchLower.empty() ||
+                nameLower.find(searchLower) != std::string::npos ||
+                pathLower.find(searchLower) != std::string::npos ||
+                extLower.find(searchLower) != std::string::npos)
+            {
                 AudioHierarchyNode node;
                 node.id = audio.id;
                 node.name = audio.name;
                 node.path = audio.path;
+                node.extension = audio.extension;
                 node.icon = SYN_ICON_AUDIO;
-                _state.filteredNodes.push_back(node);
+                node.channels = audio.channels;
+                node.sampleRate = audio.sampleRate;
+                node.durationSeconds = audio.durationSeconds;
+                node.memoryBytes = audio.memoryBytes;
+                _state.filteredNodes.push_back(std::move(node));
             }
         }
+
+        std::sort(_state.filteredNodes.begin(), _state.filteredNodes.end(),
+            [mode = _state.sortMode](const AudioHierarchyNode& a, const AudioHierarchyNode& b) {
+                switch (mode) {
+                    case AudioSortMode::NameAsc:        return ToLowerStr(a.name) < ToLowerStr(b.name);
+                    case AudioSortMode::NameDesc:       return ToLowerStr(a.name) > ToLowerStr(b.name);
+                    case AudioSortMode::DurationDesc:
+                        if (a.durationSeconds != b.durationSeconds) return a.durationSeconds > b.durationSeconds;
+                        return ToLowerStr(a.name) < ToLowerStr(b.name);
+                    case AudioSortMode::SampleRateDesc:
+                        if (a.sampleRate != b.sampleRate) return a.sampleRate > b.sampleRate;
+                        return ToLowerStr(a.name) < ToLowerStr(b.name);
+                    case AudioSortMode::MemoryDesc:
+                        if (a.memoryBytes != b.memoryBytes) return a.memoryBytes > b.memoryBytes;
+                        return ToLowerStr(a.name) < ToLowerStr(b.name);
+                    case AudioSortMode::IdAsc:          return a.id < b.id;
+                    case AudioSortMode::IdDesc:         return a.id > b.id;
+                    default:                            return a.id < b.id;
+                }
+            });
     }
 }

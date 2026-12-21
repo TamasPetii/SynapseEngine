@@ -24,6 +24,9 @@
 #include "View/AudioHierarchy/AudioHierarchyView.h"
 #include "EditorCore/ViewModels/AudioWorkspace/AudioHierarchy/AudioHierarchyViewModel.h"
 
+#include "View/AudioProperties/AudioPropertiesView.h"
+#include "EditorCore/ViewModels/AudioWorkspace/AudioProperties/AudioPropertiesViewModel.h"
+
 #include "View/AudioViewport/AudioViewportView.h"
 #include "EditorCore/ViewModels/AudioWorkspace/AudioViewport/AudioViewportViewModel.h"
 
@@ -52,6 +55,14 @@ namespace Syn {
             AudioHierarchyViewModel{
                 _context->GetApi<IAudioApi>(),
                 _context->GetApi<IPreviewApi>()
+            }
+        );
+
+        using AudioPropertiesWin = EditorWindow<AudioPropertiesView, AudioPropertiesViewModel>;
+        AddWindow<AudioPropertiesWin>(
+            AudioPropertiesView{},
+            AudioPropertiesViewModel{
+                _context->GetApi<IAudioApi>()
             }
         );
 

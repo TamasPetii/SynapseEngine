@@ -37,8 +37,29 @@ namespace Syn {
     private:
         void RebuildAnimationList();
         void RebuildFlatList();
-        bool TraverseAndFlatten(uint32_t animationId, int32_t descriptorIndex, uint32_t currentTransformIndex, int depth, const CpuModelData& cpuData, const std::unordered_map<uint32_t, std::vector<uint32_t>>& childMap, const std::string& nodeName, const CpuAnimationData& animData);
+        void ExpandAllForSelectedAnimation();
+
+        bool TraverseAnimationNodes(
+            uint32_t animationId,
+            int32_t nodeIdx,
+            int depth,
+            const CpuAnimationData& animData,
+            const std::unordered_map<uint32_t, std::vector<uint32_t>>& childMap,
+            const std::string& nodeName);
+
+        bool TraverseModelFallbackNodes(
+            uint32_t animationId,
+            int32_t descriptorIndex,
+            uint32_t currentTransformIndex,
+            int depth,
+            const CpuModelData& cpuData,
+            const std::unordered_map<uint32_t, std::vector<uint32_t>>& childMap,
+            const std::unordered_map<std::string, uint32_t>& trackNameToIdx,
+            const CpuAnimationData& animData,
+            const std::string& nodeName);
+
         uint64_t GetNodeKey(uint32_t animationId, int32_t descriptorIndex) const;
+
     private:
         IAnimationApi* _animationApi = nullptr;
         IModelApi* _modelApi = nullptr;
@@ -46,8 +67,10 @@ namespace Syn {
 
         AnimationHierarchyState _state;
 
-        bool _isDirty = true;
-        uint64_t _lastEngineVersion = 0;
+        bool _isAnimationsDirty = true;
+        bool _isTreeDirty = true;
+        uint64_t _lastEngineVersion = UINT64_MAX;
         std::unordered_set<uint64_t> _expandedNodes;
+        std::unordered_set<uint32_t> _initializedAnimations;
     };
 }

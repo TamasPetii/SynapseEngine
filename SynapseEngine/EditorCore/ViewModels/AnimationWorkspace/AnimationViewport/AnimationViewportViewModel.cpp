@@ -29,6 +29,16 @@ namespace Syn {
     void AnimationViewportViewModel::SyncWithEngine() {
         if (!_renderApi) return;
 
+        if (_settingsApi) {
+            SceneSettings settings = _settingsApi->GetSceneSettings();
+            _state.enableDebugVisibility = settings.debug.enableDebugVisibility;
+            _state.debugVisibilityMode = static_cast<uint32_t>(settings.debug.debugVisibilityMode);
+            _state.renderResolution = settings.lighting.renderResolution;
+            _state.viewportDisplayMode = settings.lighting.viewportDisplayMode;
+            _state.pipelineType = settings.lighting.pipelineType;
+            UpdateRenderResolution();
+        }
+
         _state.textureId = _renderApi->GetViewportTexture(_state.currentGroup, _state.currentTarget, _state.currentView);
         _state.cameraView = _renderApi->GetEditorCameraView();
         _state.cameraProj = _renderApi->GetEditorCameraProjection();
@@ -40,12 +50,6 @@ namespace Syn {
         _state.activeEntity = _selectionApi->GetSelectedEntity();
         if (_state.activeEntity != NULL_ENTITY) {
             _state.entityWorldTransform = _transformApi->GetEntityWorldMatrix(_state.activeEntity);
-        }
-
-        if (_settingsApi) {
-            SceneSettings settings = _settingsApi->GetSceneSettings();
-            _state.enableDebugVisibility = settings.debug.enableDebugVisibility;
-            _state.debugVisibilityMode = static_cast<uint32_t>(settings.debug.debugVisibilityMode);
         }
     }
 
@@ -61,6 +65,7 @@ namespace Syn {
             else if constexpr (std::is_same_v<T, PickAnimationMeshIntent>)             HandlePickMesh(arg);
             else if constexpr (std::is_same_v<T, ToggleAnimationDebugVisibilityIntent>)     HandleToggleDebugVisibility(arg);
             else if constexpr (std::is_same_v<T, ChangeAnimationDebugVisibilityModeIntent>) HandleChangeDebugVisibilityMode(arg);
+            else if constexpr (std::is_same_v<T, ChangeAnimationViewportDisplayModeIntent>) HandleChangeViewportDisplayMode(arg);
             else if constexpr (std::is_same_v<T, ChangeAnimationSnapTranslateIntent>) _state.snapTranslate = arg.snap;
             else if constexpr (std::is_same_v<T, ChangeAnimationSnapRotateIntent>)    _state.snapAngle = arg.angle;
             else if constexpr (std::is_same_v<T, ChangeAnimationSnapScaleIntent>)     _state.snapScale = arg.scale;
@@ -68,10 +73,24 @@ namespace Syn {
     }
 
     void AnimationViewportViewModel::HandlePickMesh(const PickAnimationMeshIntent& intent) {
-        auto [entityId, meshIndex] = _renderApi->ReadEntityAndMeshIdAtPixel(intent.x, intent.y);
+        if (!_renderApi) return;
+        auto [entityId, meshIndex] = _renderApi->ReadEntityAndMeshIdAtUV(intent.u, intent.v);
 
         if (entityId != NULL_ENTITY) {
             _selectionApi->SetSelectedEntity(entityId);
+        }
+    }
+
+    void AnimationViewportViewModel::UpdateRenderResolution() {
+        if (!_renderApi || _state.width == 0 || _state.height == 0) {
+            return;
+        }
+
+        auto [targetW, targetH] = ResolveRenderResolution(_state.renderResolution, _state.width, _state.height);
+        if (targetW > 0 && targetH > 0 && (_state.renderWidth != targetW || _state.renderHeight != targetH)) {
+            _state.renderWidth = targetW;
+            _state.renderHeight = targetH;
+            _renderApi->ResizeRenderTargets(_state.renderWidth, _state.renderHeight);
         }
     }
 
@@ -81,7 +100,7 @@ namespace Syn {
         {
             _state.width = intent.width;
             _state.height = intent.height;
-            _renderApi->ResizeRenderTargets(_state.width, _state.height);
+            UpdateRenderResolution();
         }
     }
 
@@ -117,6 +136,15 @@ namespace Syn {
         if (_settingsApi) {
             SceneSettings settings = _settingsApi->GetSceneSettings();
             settings.debug.debugVisibilityMode = static_cast<DebugVisibilityMode>(intent.mode);
+            _settingsApi->SetSceneSettings(settings);
+        }
+    }
+
+    void AnimationViewportViewModel::HandleChangeViewportDisplayMode(const ChangeAnimationViewportDisplayModeIntent& intent) {
+        _state.viewportDisplayMode = intent.mode;
+        if (_settingsApi) {
+            SceneSettings settings = _settingsApi->GetSceneSettings();
+            settings.lighting.viewportDisplayMode = intent.mode;
             _settingsApi->SetSceneSettings(settings);
         }
     }
