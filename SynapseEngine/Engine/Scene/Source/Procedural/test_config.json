@@ -16,12 +16,12 @@
   },
 
   "video_local": {
-    "enabled": false,
+    "enabled": true,
     "source": "Assets/Engine/Video/budapest.mp4"
   },
 
   "video_network": {
-    "enabled": false,
+    "enabled": true,
     "source": "https://github.com/TamasPetii/SynapseEngine/releases/download/v1.0.0/network_test_video.mp4"
   },
 

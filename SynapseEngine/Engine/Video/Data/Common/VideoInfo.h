@@ -17,6 +17,7 @@
 #pragma once
 #include "Engine/SynApi.h"
 #include <cstdint>
+#include <string>
 #include <vector>
 #include <vulkan/vulkan.h>
 
@@ -26,7 +27,11 @@ namespace Syn
         uint32_t width = 0;
         uint32_t height = 0;
         double frameRate = 0.0;
-        int64_t duration = 0;
+        int64_t duration = 0;          // AV_TIME_BASE (microseconds)
+        double timeBase = 0.0;         // stream time_base in seconds per PTS tick
+        int64_t bitRate = 0;           // bits per second
+        std::string codecName;
+        bool isNetworkStream = false;
         VkFormat format = VK_FORMAT_UNDEFINED;
         std::vector<uint8_t> extradata;
     };

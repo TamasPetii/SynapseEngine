@@ -26,6 +26,7 @@
 #include "Editor/Workspace/TextureWorkspace/TextureWorkspace.h"
 #include "Editor/Workspace/AnimationWorkspace/AnimationWorkspace.h"
 #include "Editor/Workspace/AudioWorkspace/AudioWorkspace.h"
+#include "Editor/Workspace/VideoWorkspace/VideoWorkspace.h"
 
 #include "Editor/Workspace/Common/MainMenu/MainMenuView.h"
 #include "EditorCore/ViewModels/Common/MainMenu/MainMenuViewModel.h"
@@ -162,6 +163,10 @@ void Synapse::OnInit() {
 
     _guiManager->AddWorkspace(Syn::EditorWorkspace::Audio, std::make_unique<Syn::AudioWorkspace>(
         _editorContext.get(), _iconManager.get(), absoluteAssetsPath
+    ));
+
+    _guiManager->AddWorkspace(Syn::EditorWorkspace::Video, std::make_unique<Syn::VideoWorkspace>(
+        _editorContext.get(), _iconManager.get(), _guiManager->GetFileDialog(), absoluteAssetsPath
     ));
 
 #endif

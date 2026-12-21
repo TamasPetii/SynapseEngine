@@ -27,7 +27,8 @@ namespace Syn
         Material,
         Texture,
         Animation,
-        Audio
+        Audio,
+        Video
     };
 
     class IWorkspace {
