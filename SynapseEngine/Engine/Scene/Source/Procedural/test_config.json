@@ -16,17 +16,17 @@
   },
 
   "video_local": {
-    "enabled": true,
+    "enabled": false,
     "source": "Assets/Engine/Video/budapest.mp4"
   },
 
   "video_network": {
-    "enabled": true,
+    "enabled": false,
     "source": "https://github.com/TamasPetii/SynapseEngine/releases/download/v1.0.0/network_test_video.mp4"
   },
 
   "sponza": {
-    "enabled": true,
+    "enabled": false,
     "path": "../External/glTF-Sample-Assets/Models/Sponza/glTF/Sponza.gltf",
     "_path": "C:/Users/User/Desktop/Models/EmeraldSquare_v4_1/EmeraldSquare_Day.fbx",
     "count": 1,
@@ -39,7 +39,7 @@
   },
 
   "new_sponza": {
-    "enabled": false,
+    "enabled": true,
     "main_path": "C:\\Users\\User\\Desktop\\Models\\Sponza_Pbr\\NewSponza_Main_glTF_003.gltf",
     "curtains_path": "C:\\Users\\User\\Desktop\\Models\\Sponza_Pbr_Curtains\\Sponza_Pbr_Curtains.gltf",
     "flowers_path": "C:\\Users\\User\\Desktop\\Models\\Sponza_Pbr_Flowers\\NewSponza_IvyGrowth_glTF.gltf",
@@ -126,7 +126,7 @@
   },
 
   "characters": {
-    "enabled": true,
+    "enabled": false,
     "path": "../External/glTF-Sample-Assets/Models/BrainStem/glTF/BrainStem.gltf",
     "count": 1000,
     "scale": 5,
@@ -192,14 +192,14 @@
       "rotation": [ 92, 320, 215 ]
     },
     "point": {
-      "count": 512,
+      "count": 2048,
       "shadow_count": 0,
       "strength": 3,
       "min_radius": 5,
       "max_radius": 40
     },
     "spot": {
-      "count": 512,
+      "count": 2048,
       "shadow_count": 0,
       "strength": 3,
       "min_range": 10,
