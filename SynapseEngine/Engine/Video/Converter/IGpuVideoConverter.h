@@ -26,5 +26,6 @@ namespace Syn
     public:
         virtual ~IGpuVideoConverter() = default;
         virtual GpuVideoPacket Convert(const CookedVideoPacket& cookedPacket) = 0;
+        virtual void Flush() {}
     };
 }

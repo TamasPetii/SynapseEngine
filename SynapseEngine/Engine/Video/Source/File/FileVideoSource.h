@@ -32,6 +32,7 @@ namespace Syn
         VideoInfo GetInfo() const override;
         std::optional<RawVideoPacket> ReadNextPacket() override;
         void Reset() override;
+        bool Seek(double timeInSeconds) override;
     private:
         std::filesystem::path _path;
         IVideoLoader* _loader;

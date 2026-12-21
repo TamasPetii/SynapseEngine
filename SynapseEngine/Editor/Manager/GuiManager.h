@@ -77,13 +77,33 @@ namespace Syn {
 
     private:
         void SetStyle();
+        void SetupSecondaryViewportWorkaround();
+        void RenderSecondaryViewport(ImGuiViewport* viewport);
+        void SwapSecondaryViewport(ImGuiViewport* viewport);
+        void DestroySecondaryViewport(ImGuiViewport* viewport);
+
     private:
-        VkFormat _colorFormat;
+        struct SecondaryViewportSyncState {
+            bool needRebuild = false;
+            bool skipPresent = false;
+        };
+
+        VkFormat _colorFormat = VK_FORMAT_UNDEFINED;
         GLFWwindow* _windowHandle = nullptr;
         Window* _editorWindow = nullptr;
         ImTextureID _logoTexture = 0;
+        VkInstance _instance = VK_NULL_HANDLE;
+        VkPhysicalDevice _physicalDevice = VK_NULL_HANDLE;
         VkDevice _device = VK_NULL_HANDLE;
+        VkQueue _graphicsQueue = VK_NULL_HANDLE;
+        uint32_t _graphicsQueueFamily = 0;
+        uint32_t _imageCount = 0;
         VkDescriptorPool _imguiPool = VK_NULL_HANDLE;
+        PFN_vkCmdBeginRendering _vkCmdBeginRendering = nullptr;
+        PFN_vkCmdEndRendering _vkCmdEndRendering = nullptr;
+        void (*_defaultDestroyWindow)(ImGuiViewport*) = nullptr;
+        std::unordered_map<ImGuiID, SecondaryViewportSyncState> _secondaryViewportStates;
+
         std::unique_ptr<GuiTextureManager> _textureManager;
         std::unique_ptr<IFileDialogApi> _fileDialog;
         Syn::UI::TitlebarHitTestState _titlebarHitTest;

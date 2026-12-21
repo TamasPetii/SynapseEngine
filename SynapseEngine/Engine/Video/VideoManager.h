@@ -40,11 +40,26 @@ namespace Syn {
         std::atomic<bool> isUploading = false;
         std::mutex stagingMutex;
         std::unique_ptr<Vk::Buffer> activeStagingBuffer;
+        mutable std::mutex imageMutex;
 
-        bool isPlaying = true;
-        bool isLooping = true;
+        std::atomic<bool> isPlaying{ true };
+        std::atomic<bool> isLooping{ true };
+        std::atomic<float> playbackSpeed{ 1.0f };
+        std::atomic<double> currentTimeSeconds{ 0.0 };
+        std::atomic<uint64_t> decodedFrameIndex{ 0 };
+
+        std::atomic<bool> stopRequested{ false };
+        std::atomic<bool> stepOnceRequested{ false };
+        std::atomic<double> seekTargetSeconds{ -1.0 };
+
         bool hasStarted = false;
         std::chrono::steady_clock::time_point lastDecodeTime;
+
+        std::shared_ptr<Vk::Image> GetActiveDisplayImage() const {
+            std::lock_guard<std::mutex> lock(imageMutex);
+            if (!video) return nullptr;
+            return video->convertedImage ? video->convertedImage : video->image;
+        }
     };
 
     struct VideoManagerCallbacks {
@@ -58,6 +73,14 @@ namespace Syn {
 
         uint32_t LoadVideoAsync(const std::string& filePath);
         uint32_t LoadVideoFromNetworkAsync(const std::string& url);
+
+        void Play(uint32_t videoId);
+        void Pause(uint32_t videoId);
+        void Stop(uint32_t videoId);
+        void Seek(uint32_t videoId, double timeInSeconds);
+        void StepFrame(uint32_t videoId);
+        void SetLooping(uint32_t videoId, bool looping);
+        void SetPlaybackSpeed(uint32_t videoId, float speed);
 
         void UpdateVideoBindlessBatch(std::span<const std::pair<uint32_t, VkImageView>> updates);
 

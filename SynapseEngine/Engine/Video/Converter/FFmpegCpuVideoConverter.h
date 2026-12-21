@@ -33,6 +33,7 @@ namespace Syn
         ~FFmpegCpuVideoConverter() override;
 
         GpuVideoPacket Convert(const CookedVideoPacket& cookedPacket) override;
+        void Flush() override;
 
     private:
         AVCodecContext* _codecContext = nullptr;

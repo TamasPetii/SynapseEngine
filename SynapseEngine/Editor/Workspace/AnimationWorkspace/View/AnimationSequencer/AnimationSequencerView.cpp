@@ -332,18 +332,26 @@ namespace Syn {
                                      mousePos.y >= bodyTop && mousePos.y < bodyBot);
         const bool inRuler = (mousePos.x >= timelineLeft && mousePos.x <= areaOrigin.x + totalW &&
                               mousePos.y >= areaOrigin.y && mousePos.y < bodyTop);
+        const bool inRangeBar = (mousePos.x >= timelineLeft && mousePos.x <= areaOrigin.x + totalW &&
+                                 mousePos.y >= bodyBot && mousePos.y <= bodyBot + kRangeBarH);
         const bool windowHovered = ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem);
 
-        // Mouse wheel: vertical scroll OR Ctrl+Wheel zoom (or wheel over ruler zooms)
+        // Mouse wheel: vertical scroll OR Ctrl+Wheel zoom (or plain wheel over top ruler / bottom range bar)
         if (windowHovered && ImGui::GetIO().MouseWheel != 0.0f) {
             const float wheel = ImGui::GetIO().MouseWheel;
-            if ((inTimelineBody && ImGui::GetIO().KeyCtrl) || inRuler) {
-                const float pivotFrame = XToFrame(mousePos.x, timelineLeft, timelineW);
+            if ((inTimelineBody && ImGui::GetIO().KeyCtrl) || inRuler || inRangeBar) {
                 const float zoomFactor = (wheel > 0.0f) ? 0.82f : 1.22f;
                 const float curSpan = _viewEndFrame - _viewStartFrame;
                 const float minSpan = std::min(10.0f, maxFrame - minFrame);
                 const float newSpan = std::clamp(curSpan * zoomFactor, std::max(1.0f, minSpan), maxFrame - minFrame);
-                const float ratio = (curSpan > 1e-4f) ? ((pivotFrame - _viewStartFrame) / curSpan) : 0.5f;
+
+                float pivotFrame = (_viewStartFrame + _viewEndFrame) * 0.5f;
+                float ratio = 0.5f;
+                if (!inRangeBar) {
+                    pivotFrame = XToFrame(mousePos.x, timelineLeft, timelineW);
+                    ratio = (curSpan > 1e-4f) ? ((pivotFrame - _viewStartFrame) / curSpan) : 0.5f;
+                }
+
                 _viewStartFrame = pivotFrame - ratio * newSpan;
                 _viewEndFrame = _viewStartFrame + newSpan;
                 if (_viewStartFrame < minFrame) {

@@ -48,4 +48,12 @@ namespace Syn
             _state->Reset();
         }
     }
+
+    bool FileVideoSource::Seek(double timeInSeconds)
+    {
+        if (_state) {
+            return _state->Seek(timeInSeconds);
+        }
+        return false;
+    }
 }

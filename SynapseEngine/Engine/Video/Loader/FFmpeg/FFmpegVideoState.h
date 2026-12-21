@@ -34,6 +34,7 @@ namespace Syn
         VideoInfo GetInfo() const override;
         std::optional<RawVideoPacket> ReadPacket() override;
         void Reset() override;
+        bool Seek(double timeInSeconds) override;
     private:
         AVFormatContext* _formatContext = nullptr;
         int _videoStreamIndex = -1;

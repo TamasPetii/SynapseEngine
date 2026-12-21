@@ -43,6 +43,15 @@ namespace Syn
             _info.width = stream->codecpar->width;
             _info.height = stream->codecpar->height;
             _info.duration = _formatContext->duration;
+            _info.bitRate = (stream->codecpar->bit_rate > 0) ? stream->codecpar->bit_rate : _formatContext->bit_rate;
+
+            if (stream->time_base.den > 0) {
+                _info.timeBase = av_q2d(stream->time_base);
+            }
+
+            if (const char* cname = avcodec_get_name(stream->codecpar->codec_id)) {
+                _info.codecName = cname;
+            }
 
             if (stream->avg_frame_rate.den > 0) {
                 _info.frameRate = av_q2d(stream->avg_frame_rate);
@@ -100,5 +109,25 @@ namespace Syn
         if (_formatContext && _videoStreamIndex != -1) {
             av_seek_frame(_formatContext, _videoStreamIndex, 0, AVSEEK_FLAG_BACKWARD);
         }
+    }
+
+    bool FFmpegVideoState::Seek(double timeInSeconds)
+    {
+        if (!_formatContext || _videoStreamIndex == -1) return false;
+
+        AVStream* stream = _formatContext->streams[_videoStreamIndex];
+        const double clamped = (timeInSeconds < 0.0) ? 0.0 : timeInSeconds;
+        int64_t targetTs = 0;
+
+        if (stream->time_base.num > 0 && stream->time_base.den > 0) {
+            targetTs = static_cast<int64_t>(clamped / av_q2d(stream->time_base));
+            if (stream->start_time != AV_NOPTS_VALUE) {
+                targetTs += stream->start_time;
+            }
+            return av_seek_frame(_formatContext, _videoStreamIndex, targetTs, AVSEEK_FLAG_BACKWARD) >= 0;
+        }
+
+        targetTs = static_cast<int64_t>(clamped * static_cast<double>(AV_TIME_BASE));
+        return av_seek_frame(_formatContext, -1, targetTs, AVSEEK_FLAG_BACKWARD) >= 0;
     }
 }

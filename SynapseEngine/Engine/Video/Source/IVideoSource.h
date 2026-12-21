@@ -29,5 +29,6 @@ namespace Syn
         virtual VideoInfo GetInfo() const = 0;
         virtual std::optional<RawVideoPacket> ReadNextPacket() = 0;
         virtual void Reset() = 0;
+        virtual bool Seek(double /*timeInSeconds*/) { Reset(); return false; }
     };
 }

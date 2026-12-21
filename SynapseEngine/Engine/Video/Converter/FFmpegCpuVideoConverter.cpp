@@ -63,6 +63,13 @@ namespace Syn
         }
     }
 
+    void FFmpegCpuVideoConverter::Flush()
+    {
+        if (_codecContext) {
+            avcodec_flush_buffers(_codecContext);
+        }
+    }
+
     GpuVideoPacket FFmpegCpuVideoConverter::Convert(const CookedVideoPacket& cookedPacket)
     {
         GpuVideoPacket gpuPacket{};

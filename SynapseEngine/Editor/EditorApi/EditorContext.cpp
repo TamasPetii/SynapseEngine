@@ -46,6 +46,7 @@
 #include "Impl/AudioListenerApiImpl.h"
 #include "Impl/AnimationApiImpl.h"
 #include "Impl/AudioApiImpl.h"
+#include "Impl/VideoApiImpl.h"
 
 namespace Syn {
     EditorContext::EditorContext(Engine* engine, GuiTextureManager* textureManager) {
@@ -82,5 +83,6 @@ namespace Syn {
         RegisterApi<IAudioListenerApi, AudioListenerApiImpl>(sm);
         RegisterApi<IAnimationApi, AnimationApiImpl>(engine->GetAnimationManager(), sm);
         RegisterApi<IAudioApi, AudioApiImpl>(engine->GetAudioManager());
+        RegisterApi<IVideoApi, VideoApiImpl>(engine->GetVideoManager(), engine->GetImageManager(), textureManager);
     }
 }
