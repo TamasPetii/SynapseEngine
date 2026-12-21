@@ -26,7 +26,7 @@
   },
 
   "sponza": {
-    "enabled": false,
+    "enabled": true,
     "path": "../External/glTF-Sample-Assets/Models/Sponza/glTF/Sponza.gltf",
     "_path": "C:/Users/User/Desktop/Models/EmeraldSquare_v4_1/EmeraldSquare_Day.fbx",
     "count": 1,
@@ -54,7 +54,7 @@
   },
 
   "bistro_exterior": {
-    "enabled": true,
+    "enabled": false,
     "path": "C:\\Users\\User\\Desktop\\Models\\Bistro\\BistroExterior.fbx",
     "count": 1,
     "scale": 5,
@@ -66,7 +66,7 @@
   },
 
   "bistro_interior": {
-    "enabled": true,
+    "enabled": false,
     "path": "C:\\Users\\User\\Desktop\\Models\\Bistro\\BistroInterior.fbx",
     "count": 1,
     "scale": 5,
@@ -126,7 +126,7 @@
   },
 
   "characters": {
-    "enabled": false,
+    "enabled": true,
     "path": "../External/glTF-Sample-Assets/Models/BrainStem/glTF/BrainStem.gltf",
     "count": 1000,
     "scale": 5,

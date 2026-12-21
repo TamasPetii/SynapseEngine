@@ -37,10 +37,12 @@ namespace Syn {
     private:
         void HandlePickMesh(const PickAnimationMeshIntent& intent);
         void HandleResize(const ResizeAnimationViewportIntent& intent);
+        void UpdateRenderResolution();
         void HandleChangeTarget(const ChangeAnimationTargetIntent& intent);
         void HandleGizmoTransform(const ApplyAnimationGizmoTransformIntent& intent);
         void HandleToggleDebugVisibility(const ToggleAnimationDebugVisibilityIntent& intent);
         void HandleChangeDebugVisibilityMode(const ChangeAnimationDebugVisibilityModeIntent& intent);
+        void HandleChangeViewportDisplayMode(const ChangeAnimationViewportDisplayModeIntent& intent);
     private:
         IRenderApi* _renderApi = nullptr;
         ISelectionApi* _selectionApi = nullptr;

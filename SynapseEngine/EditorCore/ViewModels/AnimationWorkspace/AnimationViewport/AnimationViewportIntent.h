@@ -15,6 +15,7 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
+#include "AnimationViewportState.h"
 #include <string>
 #include <variant>
 #include <cstdint>
@@ -32,9 +33,10 @@ namespace Syn {
     struct ChangeAnimationSnapRotateIntent { float angle; };
     struct ChangeAnimationSnapScaleIntent { float scale; };
     struct ApplyAnimationGizmoTransformIntent { glm::mat4 newWorldMatrix; };
-    struct PickAnimationMeshIntent { uint32_t x; uint32_t y; };
+    struct PickAnimationMeshIntent { float u; float v; };
     struct ToggleAnimationDebugVisibilityIntent { bool enabled; };
     struct ChangeAnimationDebugVisibilityModeIntent { uint32_t mode; };
+    struct ChangeAnimationViewportDisplayModeIntent { ViewportDisplayMode mode; };
 
     using AnimationViewportIntent = std::variant<
         ResizeAnimationViewportIntent,
@@ -46,6 +48,7 @@ namespace Syn {
         PickAnimationMeshIntent,
         ToggleAnimationDebugVisibilityIntent,
         ChangeAnimationDebugVisibilityModeIntent,
+        ChangeAnimationViewportDisplayModeIntent,
         ChangeAnimationSnapTranslateIntent,
         ChangeAnimationSnapRotateIntent,
         ChangeAnimationSnapScaleIntent

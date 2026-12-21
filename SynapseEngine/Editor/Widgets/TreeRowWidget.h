@@ -18,6 +18,7 @@
 #include <imgui.h>
 #include <cstdint>
 #include <functional>
+#include <vector>
 
 namespace Syn::UI {
 
@@ -25,6 +26,7 @@ namespace Syn::UI {
         uint64_t id = 0;
         const char* label = "";
         const char* icon = nullptr;
+        const ImVec4* iconColor = nullptr;
         int depth = 0;
         bool isLastSibling = true;
         uint32_t ancestorContinueMask = 0;
@@ -50,6 +52,38 @@ namespace Syn::UI {
         bool toggleLock = false;
         bool hovered = false;
     };
+
+    // Computes whether rowIndex is the last sibling at its depth and which ancestor
+    // columns have continuing sibling branches below it in a flat pre-order tree list.
+    // TNode must expose an integer `depth` member.
+    template <typename TNode>
+    inline void ComputeTreeRowGuides(const std::vector<TNode>& nodes, int rowIndex,
+                                     bool& outIsLastSibling, uint32_t& outAncestorContinueMask)
+    {
+        outIsLastSibling = true;
+        outAncestorContinueMask = 0;
+
+        const int curDepth = nodes[rowIndex].depth;
+        if (curDepth <= 0) {
+            return;
+        }
+
+        int minDepth = curDepth;
+        for (int i = rowIndex + 1; i < static_cast<int>(nodes.size()); ++i) {
+            const int d = nodes[i].depth;
+            if (d == curDepth && minDepth == curDepth) {
+                outIsLastSibling = false;
+            } else if (d < minDepth) {
+                if (d > 0 && d < 32) {
+                    outAncestorContinueMask |= (1u << (d - 1));
+                }
+                minDepth = d;
+                if (minDepth <= 1) {
+                    break;
+                }
+            }
+        }
+    }
 
     // Renders a modern rounded tree/outliner row with hierarchy guide lines,
     // safe text clipping, and sleek right-aligned Lock + Visibility actions.

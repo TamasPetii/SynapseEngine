@@ -25,7 +25,12 @@ namespace Syn {
     public:
         void Draw(AudioHierarchyViewModel& vm) override;
     private:
-        void RenderTopBar(AudioHierarchyViewModel& vm);
+        void RenderTopBar(AudioHierarchyViewModel& vm, const AudioHierarchyState& state);
+        void RenderSettingsPopup(AudioHierarchyViewModel& vm, const AudioHierarchyState& state);
+        void RenderAudioGrid(AudioHierarchyViewModel& vm, const AudioHierarchyState& state);
+        void RenderAudioList(AudioHierarchyViewModel& vm, const AudioHierarchyState& state);
+        void DrawAudioTooltip(const AudioHierarchyNode& node) const;
+        void DrawAudioContextMenu(AudioHierarchyViewModel& vm, const AudioHierarchyNode& node) const;
     private:
         std::unordered_map<std::string, bool> _cardStates;
     };

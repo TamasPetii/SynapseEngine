@@ -38,11 +38,19 @@ namespace Syn
         virtual void StopSound(EntityID entity) = 0;
         virtual void StopAllSounds() = 0;
 
+        virtual void PreparePreview(const CpuAudioData* audioData) = 0;
         virtual void PlayPreview(const CpuAudioData* audioData) = 0;
         virtual void PausePreview() = 0;
         virtual void StopPreview() = 0;
         virtual void SetPreviewTime(float timeInSeconds) = 0;
+        virtual void SetPreviewVolume(float volume) = 0;
+        virtual void SetPreviewPitch(float pitch) = 0;
+        virtual void SetPreviewLooping(bool looping) = 0;
+
         virtual bool IsPreviewPlaying() const = 0;
         virtual float GetPreviewTime() const = 0;
+        virtual float GetPreviewVolume() const = 0;
+        virtual float GetPreviewPitch() const = 0;
+        virtual bool IsPreviewLooping() const = 0;
     };
 }

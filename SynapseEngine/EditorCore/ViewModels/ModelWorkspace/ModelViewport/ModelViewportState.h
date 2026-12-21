@@ -23,6 +23,7 @@
 #include "EditorCore/Types/TextureHandle.h"
 #include "Engine/Vk/Image/ImageViewNames.h"
 #include "Engine/Render/RenderNames.h"
+#include "Engine/Scene/Settings/LightingSettings.h"
 
 namespace Syn {
     enum class ModelSelectionMode : uint8_t {
@@ -33,6 +34,12 @@ namespace Syn {
     struct ModelViewportState {
         uint32_t width = 0;
         uint32_t height = 0;
+        uint32_t renderWidth = 0;
+        uint32_t renderHeight = 0;
+
+        RenderResolutionPreset renderResolution = RenderResolutionPreset::Viewport;
+        ViewportDisplayMode viewportDisplayMode = ViewportDisplayMode::AspectFit;
+        PipelineType pipelineType = PipelineType::ForwardPlus;
 
         TextureHandle textureId = InvalidTextureHandle;
         std::string currentGroup = RenderTargetGroupNames::Main;

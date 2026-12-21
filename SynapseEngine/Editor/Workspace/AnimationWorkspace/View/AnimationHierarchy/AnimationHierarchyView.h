@@ -19,14 +19,29 @@
 #include "EditorCore/ViewModels/AnimationWorkspace/AnimationHierarchy/AnimationHierarchyViewModel.h"
 #include <unordered_map>
 #include <string>
+#include <vector>
 
 namespace Syn {
     class AnimationHierarchyView : public IView<AnimationHierarchyViewModel> {
     public:
         void Draw(AnimationHierarchyViewModel& vm) override;
+
     private:
-        void RenderTopBar(AnimationHierarchyViewModel& vm);
-        void RenderNodeRow(AnimationHierarchyViewModel& vm, const AnimationHierarchyNode& node);
+        void DrawAnimationsWindow(AnimationHierarchyViewModel& vm, const AnimationHierarchyState& state);
+        void RenderAnimationsTopBar(AnimationHierarchyViewModel& vm, const AnimationHierarchyState& state);
+        void RenderAnimationsSettingsPopup(AnimationHierarchyViewModel& vm, const AnimationHierarchyState& state);
+        void RenderAnimationGrid(AnimationHierarchyViewModel& vm, const AnimationHierarchyState& state);
+        void RenderAnimationList(AnimationHierarchyViewModel& vm, const AnimationHierarchyState& state);
+        void DrawAnimationTooltip(const AnimationItem& item) const;
+        void DrawAnimationContextMenu(AnimationHierarchyViewModel& vm, const AnimationItem& item) const;
+
+        void DrawSkeletonHierarchyWindow(AnimationHierarchyViewModel& vm, const AnimationHierarchyState& state);
+        void RenderNodesTopBar(AnimationHierarchyViewModel& vm, const AnimationHierarchyState& state);
+        void RenderNodeRow(AnimationHierarchyViewModel& vm, const AnimationHierarchyState& state,
+            const std::vector<AnimationHierarchyNode>& nodes, int rowIndex);
+        void DrawNodeTooltip(const AnimationHierarchyState& state, const AnimationHierarchyNode& node) const;
+        void DrawNodeContextMenu(AnimationHierarchyViewModel& vm, const AnimationHierarchyNode& node) const;
+
     private:
         std::unordered_map<std::string, bool> _cardStates;
     };

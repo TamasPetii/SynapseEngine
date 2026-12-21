@@ -613,31 +613,7 @@ namespace Syn {
 
         bool isLastSibling = true;
         uint32_t ancestorContinueMask = 0;
-        if (node.depth > 0) {
-            for (int i = rowIndex + 1; i < static_cast<int>(nodes.size()); ++i) {
-                const int d = nodes[i].depth;
-                if (d < node.depth) {
-                    if (d > 0 && d < 32) {
-                        ancestorContinueMask |= (1u << (d - 1));
-                    }
-                    if (d == 0) break;
-                } else if (d == node.depth) {
-                    isLastSibling = false;
-                    break;
-                }
-            }
-            if (!isLastSibling && node.depth > 1) {
-                for (int targetDepth = 1; targetDepth < node.depth && targetDepth < 32; ++targetDepth) {
-                    for (int i = rowIndex + 1; i < static_cast<int>(nodes.size()); ++i) {
-                        if (nodes[i].depth < targetDepth) break;
-                        if (nodes[i].depth == targetDepth) {
-                            ancestorContinueMask |= (1u << (targetDepth - 1));
-                            break;
-                        }
-                    }
-                }
-            }
-        }
+        Syn::UI::ComputeTreeRowGuides(nodes, rowIndex, isLastSibling, ancestorContinueMask);
 
         const uint64_t rowId = (static_cast<uint64_t>(node.modelId) << 32) | static_cast<uint32_t>(node.descriptorIndex + 2);
 

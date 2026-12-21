@@ -193,7 +193,7 @@ namespace Syn::UI {
                 const ImVec2 iconSize = ImGui::CalcTextSize(desc.icon);
                 const ImVec4 iconCol = !desc.isVisible
                     ? WithAlpha(p.textMuted, 0.55f)
-                    : (desc.isSelected ? p.accentText : p.textSecondary);
+                    : (desc.iconColor ? *desc.iconColor : (desc.isSelected ? p.accentText : p.textSecondary));
 
                 ImVec2 iconPos(
                     contentX + (kIconSlotW - iconSize.x) * 0.5f,

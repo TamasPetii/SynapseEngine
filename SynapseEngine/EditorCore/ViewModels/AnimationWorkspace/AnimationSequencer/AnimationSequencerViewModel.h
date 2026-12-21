@@ -19,6 +19,7 @@
 #include "AnimationSequencerState.h"
 #include "AnimationSequencerIntent.h"
 #include "EditorCore/Api/IAnimationApi.h"
+#include <unordered_map>
 
 namespace Syn {
     class AnimationSequencerViewModel : public IViewModel<AnimationSequencerState, AnimationSequencerIntent> {
@@ -31,7 +32,13 @@ namespace Syn {
         void Dispatch(const AnimationSequencerIntent& intent) override;
 
     private:
+        void RebuildTracks(bool resetExpansion);
+        void RebuildFilter();
+
+    private:
         IAnimationApi* _animationApi = nullptr;
         AnimationSequencerState _state;
+        uint64_t _lastEditVersion = UINT64_MAX;
+        int32_t _lastSyncedNode = INVALID_ANIMATION_NODE;
     };
 }
