@@ -40,7 +40,7 @@
 <br />
 
 <p align="center">
-  <img src="Docs/Images/Home.png" alt="Synapse Engine rendering the NVIDIA Bistro scene" width="100%" />
+  <img src="Docs/Images/UI0_SynapseEngine.png" alt="Synapse Engine rendering the NVIDIA Bistro scene" width="100%" />
   <b>Synapse Engine:</b> The main editor and scene
 </p>
 
@@ -75,165 +75,146 @@ A few decisions shape the whole engine:
 
 # II. Showcase
 
-<table>
-  <tr><td align="center">
-    <a href="Docs/Images/SceneWorkspace.png"><img src="Docs/Images/SceneWorkspace.png" alt="Scene Workspace" width="100%" /></a>
-    <br /><i>↑ Scene Workspace</i>
-  </td></tr>
+<p align="center">
+  <a href="Docs/Images/UI1_SceneWorkspace.png"><img src="Docs/Images/UI1_SceneWorkspace.png" alt="Scene Workspace" width="100%" /></a>
+  <br /><i>↑ Scene Workspace</i>
+</p>
 
-  <tr><td align="center">
-    <a href="Docs/Images/ModelWorkspace.png"><img src="Docs/Images/ModelWorkspace.png" alt="Model Workspace" width="100%" /></a>
-    <br /><i>↑ Model Workspace</i>
-  </td></tr>
+<p align="center">
+  <a href="Docs/Images/UI3_ModelWorkspace.png"><img src="Docs/Images/UI3_ModelWorkspace.png" alt="Model Workspace" width="100%" /></a>
+  <br /><i>↑ Model Workspace</i>
+</p>
 
-  <tr><td align="center">
-    <a href="Docs/Images/MaterialWorkspace.png"><img src="Docs/Images/MaterialWorkspace.png" alt="Material Workspace" width="100%" /></a>
-    <br /><i>↑ Material Workspace</i>
-  </td></tr>
+<p align="center">
+  <a href="Docs/Images/UI4_MaterialWorkspace.png"><img src="Docs/Images/UI4_MaterialWorkspace.png" alt="Material Workspace" width="100%" /></a>
+  <br /><i>↑ Material Workspace</i>
+</p>
 
-  <tr><td align="center">
-    <a href="Docs/Images/TextureWorkspace.png"><img src="Docs/Images/TextureWorkspace.png" alt="Texture Workspace" width="100%" /></a>
-    <br /><i>↑ Texture Workspace</i>
-  </td></tr>
+<p align="center">
+  <a href="Docs/Images/UI2_AnimationWorkspace.png"><img src="Docs/Images/UI2_AnimationWorkspace.png" alt="Animation Workspace" width="49%" /></a>
+  <a href="Docs/Images/UI5_TextureWorkspace.png"><img src="Docs/Images/UI5_TextureWorkspace.png" alt="Texture Workspace" width="49%" /></a>
+  <br /><i>↑ Animation Workspace (left) | Texture Workspace (right)</i>
+</p>
 
-  <tr><td align="center">
-    <a href="Docs/Images/SponzaCourtyard.png"><img src="Docs/Images/SponzaCourtyard.png" alt="Intel Sponza courtyard" width="100%" /></a>
-    <br /><i>↑ The Intel Sponza lit by hundreds of point and spot lights.</i>
-  </td></tr>
+<p align="center">
+  <a href="Docs/Images/UI6_AudioWorkspace.png"><img src="Docs/Images/UI6_AudioWorkspace.png" alt="Audio Workspace" width="49%" /></a>
+  <a href="Docs/Images/UI7_VideoWorkspace.png"><img src="Docs/Images/UI7_VideoWorkspace.png" alt="Video Workspace" width="49%" /></a>
+  <br /><i>↑ Audio Workspace (left) | Video Workspace (right)</i>
+</p>
 
-  <tr><td align="center">
-    <a href="Docs/Images/BistroNight.png"><img src="Docs/Images/BistroNight.png" alt="NVIDIA Bistro at night" width="100%" /></a>
-    <br /><i>↑ NVIDIA Bistro at night, with lights and bloom.</i>
-  </td></tr>
+---
 
-  <tr><td align="center">
-    <a href="Docs/Images/SponzaDragon.png"><img src="Docs/Images/SponzaDragon.png" alt="Sponza as a high density scene" width="100%" /></a>
-    <br /><i>↑ Sponza as a high density scene.</i>
-  </td></tr>
+<p align="center">
+  <a href="Docs/Images/SponzaCourtyard.png"><img src="Docs/Images/SponzaCourtyard.png" alt="Intel Sponza courtyard" width="100%" /></a>
+  <br /><i>↑ The Intel Sponza lit by hundreds of point and spot lights.</i>
+</p>
 
-  <tr><td align="center">
-    <a href="Docs/Images/SponzaLights.png"><img src="Docs/Images/SponzaLights.png" alt="Sponza with more than 4000 lights" width="100%" /></a>
-    <br /><i>↑ Sponza from above, with more than 4000 lights.</i>
-  </td></tr>
+<p align="center">
+  <a href="Docs/Images/BistroNight.png"><img src="Docs/Images/BistroNight.png" alt="NVIDIA Bistro at night" width="100%" /></a>
+  <br /><i>↑ NVIDIA Bistro at night, with lights and bloom.</i>
+</p>
 
-  <tr><td align="center">
-    <a href="Docs/Images/City.png"><img src="Docs/Images/City.png" alt="Large city scene" width="100%" /></a>
-    <br /><i>↑ A large city scene.</i>
-  </td></tr>
+<p align="center">
+  <a href="Docs/Images/SponzaDragon.png"><img src="Docs/Images/SponzaDragon.png" alt="Sponza as a high density scene" width="100%" /></a>
+  <br /><i>↑ Sponza as a high density scene.</i>
+</p>
 
-  <tr><td align="center">
-    <a href="Docs/Images/Bloom.png"><img src="Docs/Images/Bloom.png" alt="High density scene interior" width="100%" /></a>
-    <br /><i>↑ A lots of different transparent and opaque objects, with different materials.</i>
-  </td></tr>
+<p align="center">
+  <a href="Docs/Images/SponzaLights.png"><img src="Docs/Images/SponzaLights.png" alt="Sponza with more than 4000 lights" width="100%" /></a>
+  <br /><i>↑ Sponza from above, with more than 4000 lights.</i>
+</p>
 
-  <tr><td align="center">
-    <a href="https://www.youtube.com/watch?v=btftJGd3JzA"><img src="https://img.youtube.com/vi/btftJGd3JzA/maxresdefault.jpg" alt="Synapse Engine high density scene performance test" width="100%" /></a>
-    <br /><i>↑ 1,000,000 static objects and dynamic animations at low frame times. Click to watch on YouTube.</i>
-  </td></tr>
+<p align="center">
+  <a href="Docs/Images/City.png"><img src="Docs/Images/City.png" alt="Large city scene" width="100%" /></a>
+  <br /><i>↑ A large city scene.</i>
+</p>
 
-  <tr><td align="center">
-    <a href="https://www.youtube.com/watch?v=h64PygG19x4"><img src="https://img.youtube.com/vi/h64PygG19x4/maxresdefault.jpg" alt="Synapse Engine meshlet visualization and LOD in NVIDIA Bistro" width="100%" /></a>
-    <br /><i>↑ Meshlet visualization and automatic LOD transitions in NVIDIA Bistro. Click to watch on YouTube.</i>
-  </td></tr>
+<p align="center">
+  <a href="Docs/Images/Bloom.png"><img src="Docs/Images/Bloom.png" alt="High density scene interior" width="100%" /></a>
+  <br /><i>↑ Lots of different transparent and opaque objects, with different materials.</i>
+</p>
 
-  <tr><td align="center">
-    <a href="Docs/Images/MeshletColliders.png"><img src="Docs/Images/MeshletColliders.png" alt="Meshlet bounding volume debug view" width="100%" /></a>
-    <br /><i>↑ Debug view of bounding volumes down to the meshlet level.</i>
-  </td></tr>
-</table>
+<p align="center">
+  <a href="https://www.youtube.com/watch?v=btftJGd3JzA"><img src="https://img.youtube.com/vi/btftJGd3JzA/maxresdefault.jpg" alt="Synapse Engine high density scene performance test" width="100%" /></a>
+  <br /><i>↑ 1,000,000 static objects and dynamic animations at low frame times. Click to watch on YouTube.</i>
+</p>
+
+<p align="center">
+  <a href="https://www.youtube.com/watch?v=h64PygG19x4"><img src="https://img.youtube.com/vi/h64PygG19x4/maxresdefault.jpg" alt="Synapse Engine meshlet visualization and LOD in NVIDIA Bistro" width="100%" /></a>
+  <br /><i>↑ Meshlet visualization and automatic LOD transitions in NVIDIA Bistro. Click to watch on YouTube.</i>
+</p>
+
+<p align="center">
+  <a href="Docs/Images/MeshletColliders.png"><img src="Docs/Images/MeshletColliders.png" alt="Meshlet bounding volume debug view" width="100%" /></a>
+  <br /><i>↑ Debug view of bounding volumes down to the meshlet level.</i>
+</p>
 
 # III. Techniques
 
 ## Mesh shaders, and meshlets
 
-<table>
-  <tr><td align="center">
-    <a href="Docs/Images/Meshlet1.png"><img src="Docs/Images/Meshlet1.png" alt="Intel Sponza, final render" width="100%" /></a>
-    <br /><i>↑ Intel Sponza, final render.</i>
-  </td></tr>
+<p align="center">
+  <a href="Docs/Images/Meshlet1.png"><img src="Docs/Images/Meshlet1.png" alt="Intel Sponza, final render" width="100%" /></a>
+  <br /><i>↑ Intel Sponza, final render.</i>
+</p>
 
-  <tr><td align="center">
-    <a href="Docs/Images/Meshlet2.png"><img src="Docs/Images/Meshlet2.png" alt="Meshlet visualization" width="100%" /></a>
-    <br /><i>↑ <b>Meshlet view:</b> every meshlet has its own color.</i>
-  </td></tr>
+<p align="center">
+  <a href="Docs/Images/Meshlet2.png"><img src="Docs/Images/Meshlet2.png" alt="Meshlet visualization" width="100%" /></a>
+  <br /><i>↑ <b>Meshlet view:</b> every meshlet has its own color.</i>
+</p>
 
-  <tr><td align="center">
-    <a href="Docs/Images/Meshlet3.png"><img src="Docs/Images/Meshlet3.png" alt="Triangle visualization" width="100%" /></a>
-    <br /><i>↑ <b>Triangle view:</b> every triangle has its own color.</i>
-  </td></tr>
-</table>
+<p align="center">
+  <a href="Docs/Images/Meshlet3.png"><img src="Docs/Images/Meshlet3.png" alt="Triangle visualization" width="100%" /></a>
+  <br /><i>↑ <b>Triangle view:</b> every triangle has its own color.</i>
+</p>
 
 ## GPU-Driven Rendering
 
 The whole scene is rendered in a fully GPU-driven way, using **indirect rendering** and **compute shader based culling**. For each material type, every model, mesh and LOD level is drawn with a single render call. The culling pipeline can also be switched to CPU-driven mode at runtime.
 
-<table>
-  <tr><td align="center">
-    <a href="Docs/Images/GpuDriven1.png"><img src="Docs/Images/GpuDriven1.png" alt="Culling overview from an external debug camera" width="100%" /></a>
-    <br /><i>↑ NVIDIA Bistro and 1,000,000 objects, seen from the <b>MAIN camera</b></i>
-  </td></tr>
-
-  <tr><td align="center">
-    <a href="Docs/Images/GpuDriven2.png"><img src="Docs/Images/GpuDriven2.png" alt="Culling overview from an external debug camera" width="100%" /></a>
-    <br /><i>↑ The same scene from a <b>DEBUG camera</b>, without any geometry culling, natively rendered.</i>
-  </td></tr>
-</table>
+<p align="center">
+  <a href="Docs/Images/GpuDriven1.png"><img src="Docs/Images/GpuDriven1.png" alt="NVIDIA Bistro and 1,000,000 objects from the main camera" width="49%" /></a>
+  <a href="Docs/Images/GpuDriven2.png"><img src="Docs/Images/GpuDriven2.png" alt="The same scene from a debug camera without culling" width="49%" /></a>
+  <br /><i>↑ NVIDIA Bistro and 1,000,000 objects, seen from the <b>MAIN camera</b> (left) and from a <b>DEBUG camera</b> without any geometry culling, natively rendered (right).</i>
+</p>
 
 ## GPU-Driven Culling Tests
 
-<table>
-  <tr><td align="center">
-    <a href="Docs/Images/Frustum.png"><img src="Docs/Images/GpuDriven3.png" alt="Frustum culling" width="100%" /></a>
-    <br /><i>↑ <b>Frustum culling:</b> everything outside the camera's view is discarded before it reaches the rasterizer.</i>
-  </td></tr>
+<p align="center">
+  <a href="Docs/Images/Frustum.png"><img src="Docs/Images/GpuDriven3.png" alt="Frustum culling" width="32%" /></a>
+  <a href="Docs/Images/Occlusion.png"><img src="Docs/Images/GpuDriven4.png" alt="Occlusion culling" width="32%" /></a>
+  <a href="Docs/Images/ConeCulling.png"><img src="Docs/Images/GpuDriven5.png" alt="Cone culling" width="32%" /></a>
+  <br /><i>↑ Frustum culling (left) | Occlusion culling (middle) | Cone culling (right)</i>
+</p>
 
-  <tr><td align="center">
-    <a href="Docs/Images/Occlusion.png"><img src="Docs/Images/GpuDriven4.png" alt="Occlusion culling" width="100%" /></a>
-    <br /><i>↑ <b>Occlusion culling:</b> objects hidden behind other geometry are rejected with Hi-Z depth tests, which greatly reduces overdraw.</i>
-  </td></tr>
-
-  <tr><td align="center">
-    <a href="Docs/Images/ConeCulling.png"><img src="Docs/Images/GpuDriven5.png" alt="Cone culling" width="100%" /></a>
-    <br /><i>↑ <b>Cone culling:</b> meshlets facing away from the camera are rejected early with normal cone tests.</i>
-  </td></tr>
-</table>
+- **Frustum culling:** everything outside the camera's view is discarded before it reaches the rasterizer.
+- **Occlusion culling:** objects hidden behind other geometry are rejected with Hi-Z depth tests, which greatly reduces overdraw.
+- **Cone culling:** meshlets facing away from the camera are rejected early with normal cone tests.
 
 ## GPU-Driven Culling Hierarchy
 
 Culling goes from coarse to fine. Each level only tests what survived the previous one.
 
-<table>
-  <tr><td align="center">
-    <a href="Docs/Images/ModelCulling.png"><img src="Docs/Images/GpuDriven6.png" alt="Model culling result" width="100%" /></a>
-    <br /><i>↑ <b>Model culling:</b> whole objects are tested first. NVIDIA Bistro is a single model built from many meshes, so here it is kept or dropped as one unit.</i>
-  </td></tr>
+<p align="center">
+  <a href="Docs/Images/ModelCulling.png"><img src="Docs/Images/GpuDriven6.png" alt="Model culling result" width="32%" /></a>
+  <a href="Docs/Images/MeshCulling.png"><img src="Docs/Images/GpuDriven7.png" alt="Mesh culling result" width="32%" /></a>
+  <a href="Docs/Images/MeshletCulling.png"><img src="Docs/Images/GpuDriven8.png" alt="Meshlet culling result" width="32%" /></a>
+  <br /><i>↑ Model culling (left) | Mesh culling (middle) | Meshlet culling (right)</i>
+</p>
 
-  <tr><td align="center">
-    <a href="Docs/Images/MeshCulling.png"><img src="Docs/Images/GpuDriven7.png" alt="Mesh culling result" width="100%" /></a>
-    <br /><i>↑ <b>Mesh culling:</b> every mesh inside a visible model is tested on its own, so only the visible parts of Bistro remain.</i>
-  </td></tr>
-
-  <tr><td align="center">
-    <a href="Docs/Images/MeshletCulling.png"><img src="Docs/Images/GpuDriven8.png" alt="Meshlet culling result" width="100%" /></a>
-    <br /><i>↑ <b>Meshlet culling:</b> the task shader tests every meshlet of the remaining meshes, the finest level of the hierarchy.</i>
-  </td></tr>
-</table>
+- **Model culling:** whole objects are tested first. NVIDIA Bistro is a single model built from many meshes, so here it is kept or dropped as one unit.
+- **Mesh culling:** every mesh inside a visible model is tested on its own, so only the visible parts of Bistro remain.
+- **Meshlet culling:** the task shader tests every meshlet of the remaining meshes, the finest level of the hierarchy.
 
 ## GPU-Driven BVH building and culling
 
 The fourth level sits above the models. Models are grouped into spatial chunks organized in a BVH, so large parts of the scene can be rejected with a single test.
 
-<table>
-  <tr><td align="center">
-    <a href="Docs/Images/ChunkGPU.png"><img src="Docs/Images/GpuDriven9.png" alt="GPU-generated Morton BVH" width="100%" /></a>
-    <br /><i>↑ <b>GPU-generated BVH</b> built from Morton codes, used for static entities.</i>
-  </td></tr>
-
-  <tr><td align="center">
-    <a href="Docs/Images/ChunkCPU.png"><img src="Docs/Images/GpuDriven10.png" alt="CPU-generated BVH" width="100%" /></a>
-    <br /><i>↑ <b>CPU-generated BVH</b> used for static entities. (Takes too much time to generate...)</i>
-  </td></tr>
-</table>
+<p align="center">
+  <a href="Docs/Images/ChunkGPU.png"><img src="Docs/Images/GpuDriven9.png" alt="GPU-generated Morton BVH" width="49%" /></a>
+  <a href="Docs/Images/ChunkCPU.png"><img src="Docs/Images/GpuDriven10.png" alt="CPU-generated BVH" width="49%" /></a>
+  <br /><i>↑ <b>GPU-generated BVH</b> built from Morton codes (left) | <b>CPU-generated BVH</b> (right), both used for static entities.</i>
+</p>
 
 ## Virtualized Shadow Mapping
 
@@ -261,27 +242,25 @@ Similar to the other light types, each spot light manages its own localized atla
 
 The engine includes several Forward+ techniques that can be switched at runtime: **Harada**, **Wicked**, **Doom** and **DHAC**, my own Dual-HiZ Adaptive Clustered Forward+ ([Budapest Graphics Forum 2026 talk](https://synapseengine.dev/Presentations/Budapest_Graphics_Forum_2026_DHAC.pdf)). Every parameter, from tile size and depth slicing to the light culling path, can be changed live.
 
-<table>
-  <tr><td align="center">
-    <a href="Docs/Images/Forward1.png"><img src="Docs/Images/Forward1.png" alt="Intel Sponza lit with Forward+" width="100%" /></a>
-    <br /><i>↑ Intel Sponza lit by 4096 point + 4096 spot lights with Forward+.</i>
-  </td></tr>
+<p align="center">
+  <a href="Docs/Images/Forward1.png"><img src="Docs/Images/Forward1.png" alt="Intel Sponza lit with Forward+" width="100%" /></a>
+  <br /><i>↑ Intel Sponza lit by 4096 point + 4096 spot lights with Forward+.</i>
+</p>
 
-  <tr><td align="center">
-    <a href="Docs/Images/Forward2.png"><img src="Docs/Images/Forward2.png" alt="Light count heatmap" width="100%" /></a>
-    <br /><i>↑ <b>Light heatmap:</b> the number of lights affecting each tile, from blue (few) to red (many).</i>
-  </td></tr>
+<p align="center">
+  <a href="Docs/Images/Forward2.png"><img src="Docs/Images/Forward2.png" alt="Light count heatmap" width="100%" /></a>
+  <br /><i>↑ <b>Light heatmap:</b> the number of lights affecting each tile, from blue (few) to red (many).</i>
+</p>
 
-  <tr><td align="center">
-    <a href="Docs/Images/Forward3.png"><img src="Docs/Images/Forward3.png" alt="DHAC cluster visualization" width="100%" /></a>
-    <br /><i>↑ <b>DHAC clusters</b> seen from a debug camera. Clusters adapt to the Hi-Z depth data and fit tightly around the geometry.</i>
-  </td></tr>
+<p align="center">
+  <a href="Docs/Images/Forward3.png"><img src="Docs/Images/Forward3.png" alt="DHAC cluster visualization" width="100%" /></a>
+  <br /><i>↑ <b>DHAC clusters</b> seen from a debug camera. Clusters adapt to the Hi-Z depth data and fit tightly around the geometry.</i>
+</p>
 
-  <tr><td align="center">
-    <a href="Docs/Images/Forward4.png"><img src="Docs/Images/Forward4.png" alt="Harada cluster visualization" width="100%" /></a>
-    <br /><i>↑ <b>Harada clusters</b> of the same view, for comparison.</i>
-  </td></tr>
-</table>
+<p align="center">
+  <a href="Docs/Images/Forward4.png"><img src="Docs/Images/Forward4.png" alt="Harada cluster visualization" width="100%" /></a>
+  <br /><i>↑ <b>Harada clusters</b> of the same view, for comparison.</i>
+</p>
 
 # IV. Presentations
 
@@ -497,7 +476,7 @@ I have been building engines for **three to four** years, and I learned computer
 | [**Synapse Engine v2**](https://github.com/TamasPetii/SynapseEngine/tree/v2-engine-old) (MSc thesis) | AI-assisted, mainly with Gemini Pro 3.1 |
 | **Today** | Gemini Neon High and AI agents, always as assistants |
 
-### How a feature is made
+### How a main feature is made
 
 Take Nanite-style virtualized geometry, the next big feature I am working on.
 
@@ -528,18 +507,3 @@ and do not wish to comply with the AGPLv3 copyleft requirements, you
 must obtain a commercial license.
 
 For commercial licensing inquiries: **contact@synapseengine.dev**
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
