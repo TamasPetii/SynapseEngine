@@ -219,6 +219,14 @@ namespace Syn::UI
         if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) && ImGui::IsWindowHovered() && !ImGui::IsAnyItemHovered()) onClick();
     }
 
+    void OnWindowShortcut(ImGuiKey key, UiAction onPress) {
+        if (GetContext().Search().IsDryRun() || !onPress) return;
+
+        const bool active = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows)
+            || ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows);
+        if (active && !ImGui::GetIO().WantTextInput && ImGui::IsKeyPressed(key, false)) onPress();
+    }
+
     void ClippedList(int itemCount, float itemHeight, float rowSpacing, UiFn<void(int)> drawRow) {
         if (GetContext().Search().IsDryRun() || itemCount <= 0 || !drawRow) return;
 

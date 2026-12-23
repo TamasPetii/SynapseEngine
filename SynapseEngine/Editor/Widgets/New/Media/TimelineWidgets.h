@@ -16,9 +16,12 @@
 
 #pragma once
 #include "Editor/Widgets/New/Core/UiCallback.h"
+#include "Editor/Widgets/New/Core/UiText.h"
+#include <cstdint>
 #include <imgui.h>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace Syn::UI
 {
@@ -47,6 +50,49 @@ namespace Syn::UI
         float botY = 0.0f;
     };
 
+    struct WaveformCanvasProps {
+        std::string_view id{};
+        float height = 160.0f;
+        float duration = 1.0f;
+        float currentTime = 0.0f;
+        float viewStart = 0.0f;
+        float viewEnd = 1.0f;
+        bool stereoSplit = false;
+        bool showLevelMeter = true;
+        bool showDbGuides = true;
+
+        float liveLevelLeft = 0.0f;
+        float liveLevelRight = 0.0f;
+        float peakHoldLeft = 0.0f;
+        float peakHoldRight = 0.0f;
+
+        UiFn<std::pair<float, float>(float t0, float t1, int channelFilter)> sampleRange{};
+        UiFn<void(float newStart, float newEnd)> onViewRangeChange{};
+        UiFn<void(float time)> onSeek{};
+        UiAction onDoubleClick{};
+    };
+
+    struct VideoStageProps {
+        std::string_view id{};
+        float height = 180.0f;
+        ImTextureID frame = 0;
+        uint32_t width = 0;
+        uint32_t heightPx = 0;
+        double frameRate = 0.0;
+        uint64_t decodedFrameIndex = 0;
+
+        float currentTime = 0.0f;
+        float duration = 0.0f;
+        bool fillViewport = false;
+        bool showSafeGuides = false;
+        bool showFrameHud = true;
+        bool canSeek = true;
+        UiText decodingText{};
+
+        UiFn<void(float time)> onSeek{};
+        UiAction onDoubleClick{};
+    };
+
     class RangeScrollbarWidget {
     public:
         static bool operator()(const RangeScrollbarProps& props);
@@ -67,6 +113,34 @@ namespace Syn::UI
         static void operator()(const PlayheadOverlayProps& props);
     };
 
+    class WaveformCanvasWidget {
+    public:
+        static void operator()(const WaveformCanvasProps& props);
+
+    private:
+        struct InteractionState {
+            bool isScrubbing = false;
+            bool isPanning = false;
+            float panStartMouseX = 0.0f;
+            float panStartViewStart = 0.0f;
+            float panStartViewEnd = 1.0f;
+        };
+
+        static InteractionState& GetState(std::string_view id);
+        static void RenderLevelMeter(const WaveformCanvasProps& props, float leftX, float width, float topY, float height, float rulerH);
+    };
+
+    class VideoStageWidget {
+    public:
+        static void operator()(const VideoStageProps& props);
+
+    private:
+        static bool& GetScrubState(std::string_view id);
+        static void RenderScrubber(const VideoStageProps& props, float leftX, float width, float topY, float height);
+    };
+
     inline constexpr RangeScrollbarWidget RangeScrollbar{};
     inline constexpr PlayheadOverlayWidget PlayheadOverlay{};
+    inline constexpr WaveformCanvasWidget WaveformCanvas{};
+    inline constexpr VideoStageWidget VideoStage{};
 }

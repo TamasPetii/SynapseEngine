@@ -18,6 +18,7 @@
 #include "Editor/Widgets/New/Core/UiCallback.h"
 #include "Editor/Widgets/New/Core/UiText.h"
 #include "Editor/Widgets/New/Core/UiTypes.h"
+#include <string>
 #include <string_view>
 
 namespace Syn::UI
@@ -45,10 +46,64 @@ namespace Syn::UI
         UiAction onSettingsClick{};
     };
 
+    struct MediaPlayerHeaderProps {
+        std::string_view id{};
+        bool hasMedia = false;
+        const char* mediaIcon = Icon::None;
+        UiText title{};
+        UiText emptyTitle{};
+        UiSpan<std::string> metaPills{};
+
+        std::string_view timecode{};
+        bool isPlaying = false;
+        bool isLooping = false;
+        float playbackSpeed = 1.0f;
+        bool disablePlaybackOptionsWhenEmpty = false;
+
+        bool showVolume = false;
+        bool isMuted = false;
+        float volume = 1.0f;
+
+        bool fitActive = false;
+        bool disableFitWhenEmpty = false;
+
+        UiText jumpStartTip{};
+        UiText skipBackTip{};
+        UiText playTip{};
+        UiText pauseTip{};
+        UiText stopTip{};
+        UiText skipForwardTip{};
+        UiText endActionTip{};
+        UiText loopOnTip{};
+        UiText loopOffTip{};
+        UiText speedTip{};
+        UiText fitTip{};
+        UiText settingsTip{};
+
+        UiAction onJumpStart{};
+        UiAction onSkipBack{};
+        UiAction onTogglePlay{};
+        UiAction onStop{};
+        UiAction onSkipForward{};
+        UiAction onEndAction{};
+        UiAction onToggleLoop{};
+        UiFn<void(float)> onSpeedChange{};
+        UiAction onToggleMute{};
+        UiFn<void(float)> onVolumeChange{};
+        UiAction onFitClick{};
+        UiAction onSettingsClick{};
+    };
+
     class MediaTransportBarWidget {
     public:
         static void operator()(const MediaTransportProps& props);
     };
 
+    class MediaPlayerHeaderWidget {
+    public:
+        static void operator()(const MediaPlayerHeaderProps& props);
+    };
+
     inline constexpr MediaTransportBarWidget MediaTransportBar{};
+    inline constexpr MediaPlayerHeaderWidget MediaPlayerHeader{};
 }
