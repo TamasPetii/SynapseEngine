@@ -15,49 +15,20 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #include "AnimationPropertiesView.h"
-#include "Editor/Manager/EditorIcons.h"
-#include "Editor/Style/EditorTheme.h"
-#include "Editor/Widgets/Controls.h"
-#include "Editor/Widgets/PropertyGrid.h"
-#include "Editor/Widgets/SurfaceWidgets.h"
-#include "Editor/Widgets/Vector3Widget.h"
-
-#include <imgui.h>
-#include <algorithm>
-#include <cctype>
+#include "Editor/Widgets/New/UiWidgets.h"
 #include <format>
+#include <string>
 
-namespace Syn {
-    namespace {
-        std::string ToLowerStr(std::string_view input) {
-            std::string out(input);
-            std::transform(out.begin(), out.end(), out.begin(),
-                [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-            return out;
-        }
-
-        std::string FormatByteSize(uint64_t bytes) {
-            if (bytes == 0) return "0 B";
-            constexpr double kKB = 1024.0;
-            constexpr double kMB = kKB * 1024.0;
-            constexpr double kGB = kMB * 1024.0;
-            if (bytes >= static_cast<uint64_t>(kGB)) return std::format("{:.2f} GB", static_cast<double>(bytes) / kGB);
-            if (bytes >= static_cast<uint64_t>(kMB)) return std::format("{:.2f} MB", static_cast<double>(bytes) / kMB);
-            if (bytes >= static_cast<uint64_t>(kKB)) return std::format("{:.1f} KB", static_cast<double>(bytes) / kKB);
-            return std::format("{} B", bytes);
-        }
-
-        std::string FormatVec3Extent(const glm::vec3& aabbMin, const glm::vec3& aabbMax) {
-            const glm::vec3 sz = glm::max(glm::vec3(0.0f), aabbMax - aabbMin);
-            return std::format("{:.2f} x {:.2f} x {:.2f}", sz.x, sz.y, sz.z);
-        }
-
-        const char* GetChannelName(AnimationChannelType channel) {
+namespace Syn
+{
+    namespace
+    {
+        TextKey GetChannelKey(AnimationChannelType channel) {
             switch (channel) {
-                case AnimationChannelType::Position: return "Position";
-                case AnimationChannelType::Rotation: return "Rotation";
-                case AnimationChannelType::Scale:    return "Scale";
-                default:                             return "None";
+                case AnimationChannelType::Position: return keys.animation.properties.position;
+                case AnimationChannelType::Rotation: return keys.animation.properties.rotation;
+                case AnimationChannelType::Scale:    return keys.animation.properties.scale;
+                default:                             return keys.common.none;
             }
         }
     }
@@ -65,363 +36,333 @@ namespace Syn {
     void AnimationPropertiesView::Draw(AnimationPropertiesViewModel& vm) {
         const AnimationPropertiesState& state = vm.GetState();
 
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f, 8.0f));
-        const ImGuiWindowFlags windowFlags = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse;
+        UI::InspectorWindow({
+            .title                   = keys.animation.properties.window,
+            .icon                    = UI::Icon::InfoCircle,
+            .searchPlaceholder       = keys.animation.properties.search_placeholder,
+            .disableToolbarWhenEmpty = true,
+            .isEmpty                 = !state.hasSelection,
+            .emptyState              = {
+                .icon  = UI::Icon::Film,
+                .title = keys.animation.properties.no_selection,
+            },
+        }, [&] {
+            if (state.isKeyframeSelected) DrawKeyframeTransformCard(vm, state);
 
-        if (ImGui::Begin(SYN_ICON_INFO_CIRCLE " Animation Properties##AnimPropsWindow", nullptr, windowFlags)) {
-            Syn::UI::CardExpandCommand expandCmd = Syn::UI::CardExpandCommand::None;
-            RenderTopBar(expandCmd);
-
-            if (!state.hasSelection) {
-                const auto& p = Syn::UI::GetTheme().palette;
-                const char* msg = "Select an animation, bone, or keyframe to inspect and edit its properties.";
-                const ImVec2 ts = ImGui::CalcTextSize(msg);
-                const ImVec2 avail = ImGui::GetContentRegionAvail();
-                ImGui::SetCursorPos(ImVec2(
-                    std::max(12.0f, (avail.x - ts.x) * 0.5f),
-                    std::max(24.0f, (avail.y - ts.y) * 0.35f)
-                ));
-                ImGui::TextColored(p.textMuted, "%s", msg);
-                ImGui::End();
-                ImGui::PopStyleVar();
-                return;
+            if (state.isNodeSelected) {
+                DrawNodeTransformCard(vm, state);
+                DrawSelectedNodeCard(state);
             }
 
-            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(4.0f, 4.0f));
-            if (ImGui::BeginChild("##AnimPropsCardsScroll", ImVec2(0.0f, 0.0f), ImGuiChildFlags_AlwaysUseWindowPadding)) {
-                Syn::UI::ScopedCardExpandCommand expandScope(expandCmd);
-
-                if (state.isKeyframeSelected) {
-                    RenderKeyframeTransformCard(vm, state);
-                }
-                if (state.isNodeSelected) {
-                    RenderNodeTransformCard(vm, state);
-                    RenderSelectedNodeCard(state);
-                }
-                RenderAnimationOverviewCard(vm, state);
-            }
-            ImGui::EndChild();
-            ImGui::PopStyleVar();
-        }
-
-        ImGui::End();
-        ImGui::PopStyleVar();
+            DrawAnimationOverviewCard(vm, state);
+        });
     }
 
-    void AnimationPropertiesView::RenderTopBar(UI::CardExpandCommand& outExpandCmd) {
-        const float barH = ImGui::GetFrameHeight();
-        const ImVec2 btnSize(barH + 2.0f, barH);
+    void AnimationPropertiesView::DrawKeyframeTransformCard(AnimationPropertiesViewModel& vm, const AnimationPropertiesState& state) {
+        const TextKey chanKey = GetChannelKey(state.keyframeSelection.channel);
 
-        ImGui::BeginChild("##AnimPropsTopBar", ImVec2(0.0f, barH), false,
-            ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
-
-        if (Syn::UI::IconButton("##ExpandAllAnimProps", SYN_ICON_EXPAND_ALL, "Expand All", false, btnSize)) {
-            outExpandCmd = Syn::UI::CardExpandCommand::ExpandAll;
-        }
-        ImGui::SameLine(0.0f, 3.0f);
-        if (Syn::UI::IconButton("##CollapseAllAnimProps", SYN_ICON_COLLAPSE_ALL, "Collapse All", false, btnSize)) {
-            outExpandCmd = Syn::UI::CardExpandCommand::CollapseAll;
-        }
-        ImGui::SameLine(0.0f, 6.0f);
-        Syn::UI::SearchInput("##SearchAnimProps", "Search properties...", _searchBuffer, sizeof(_searchBuffer));
-
-        ImGui::EndChild();
-        ImGui::Spacing();
-    }
-
-    void AnimationPropertiesView::RenderKeyframeTransformCard(AnimationPropertiesViewModel& vm, const AnimationPropertiesState& state) {
-        const char* chanName = GetChannelName(state.keyframeSelection.channel);
-        const std::string keyIdxStr = std::format("#{} / {}", state.keyframeSelection.keyIndex + 1, state.keyframeChannelCount);
-        const std::string timeStr = std::format("{:.3f} s", state.keyframeTimeSeconds);
-
-        const bool showTrack   = MatchesFilter("Track", state.keyframeTrackName) || MatchesFilter("Keyframe");
-        const bool showChannel = MatchesFilter("Channel", chanName) || MatchesFilter("Keyframe");
-        const bool showKeyIdx  = MatchesFilter("Key Index", keyIdxStr) || MatchesFilter("Keyframe");
-        const bool showFrame   = MatchesFilter("Frame") || MatchesFilter("Keyframe");
-        const bool showTime    = MatchesFilter("Time", timeStr) || MatchesFilter("Keyframe");
-        const bool showValue   = MatchesFilter(chanName) || MatchesFilter("Value") || MatchesFilter("Transform") || MatchesFilter("Keyframe");
-
-        if (_searchBuffer[0] != '\0' && !showTrack && !showChannel && !showKeyIdx && !showFrame && !showTime && !showValue) {
-            return;
-        }
-
-        auto& open = _cardStates.try_emplace("KeyframeTransform", true).first->second;
-        if (Syn::UI::BeginCard("Keyframe Transform", SYN_ICON_KEY, open)) {
+        UI::Card({
+            .title = keys.animation.properties.keyframe_card,
+            .icon  = UI::Icon::Key,
+        }, [&] {
             int32_t frame = state.keyframeFrame;
             glm::vec3 val = state.keyframeValue;
             bool modified = false;
             const int32_t maxFrame = state.frameCount > 0 ? static_cast<int32_t>(state.frameCount - 1) : 0;
 
-            if (Syn::UI::BeginPropertyGrid("##AnimKeyframeGrid")) {
-                if (showTrack)   DrawReadOnlyRow("Track", state.keyframeTrackName, false, state.keyframeTrackName.c_str());
-                if (showChannel) DrawReadOnlyRow("Channel", chanName, false);
-                if (showKeyIdx)  DrawReadOnlyRow("Key Index", keyIdxStr, true);
+            UI::PropertyGrid({
+                .id      = keys.animation.properties.keyframe_card.id,
+                .changed = &modified,
+            }, [&](UI::PropertyScope& g) {
+                g.ReadOnly({
+                    .label = keys.animation.properties.track,
+                    .value = UI::Raw(state.keyframeTrackName),
+                });
 
-                if (showFrame) {
-                    Syn::UI::BeginProperty("Frame");
-                    if (Syn::UI::SliderInt("##AnimKeyFrame", &frame, 0, maxFrame, "%d")) {
-                        modified = true;
-                    }
-                }
+                g.ReadOnly({
+                    .label = keys.animation.properties.channel,
+                    .value = chanKey,
+                });
 
-                if (showTime) {
-                    DrawReadOnlyRow("Time", timeStr, true);
-                }
+                g.ReadOnly({
+                    .label = keys.animation.properties.key_index,
+                    .value = UI::Raw(std::format("#{} / {}", state.keyframeSelection.keyIndex + 1, state.keyframeChannelCount)),
+                    .mono  = true,
+                });
 
-                if (showValue) {
-                    bool deactivated = false;
-                    const float resetVal = (state.keyframeSelection.channel == AnimationChannelType::Scale) ? 1.0f : 0.0f;
-                    Syn::UI::BeginProperty(chanName);
-                    if (Syn::UI::DrawVec3Control("##AnimKeyValue", val, resetVal, deactivated)) {
-                        modified = true;
-                    }
-                }
+                g.SliderInt({
+                    .label  = keys.animation.properties.frame,
+                    .bind   = &frame,
+                    .min    = 0,
+                    .max    = maxFrame,
+                    .format = "%d",
+                });
 
-                Syn::UI::EndPropertyGrid();
+                g.ReadOnly({
+                    .label = keys.animation.properties.time,
+                    .value = UI::Raw(std::format("{:.3f} s", state.keyframeTimeSeconds)),
+                    .mono  = true,
+                });
+
+                g.Vec3({
+                    .label      = chanKey,
+                    .bind       = &val,
+                    .resetValue = (state.keyframeSelection.channel == AnimationChannelType::Scale) ? 1.0f : 0.0f,
+                });
+            });
+
+            if (modified) vm.Dispatch(AnimPropsSetKeyframeDataIntent{ frame, val });
+
+            if (!UI::GetContext().Search().IsActive()) {
+                UI::Space();
+                const float halfW = (UI::RemainingWidth(0.0f, 80.0f) - 8.0f) * 0.5f;
+
+                UI::Button({
+                    .label   = keys.animation.properties.jump_playhead,
+                    .icon    = UI::Icon::Clock,
+                    .width   = halfW,
+                    .onClick = [&] { vm.Dispatch(AnimPropsJumpToSelectedKeyIntent{}); },
+                });
+
+                UI::SameLine(8.0f);
+
+                UI::Button({
+                    .label    = keys.animation.properties.delete_key,
+                    .icon     = UI::Icon::Trash,
+                    .disabled = (state.keyframeChannelCount <= 1),
+                    .width    = halfW,
+                    .onClick  = [&] { vm.Dispatch(AnimPropsDeleteSelectedKeyIntent{}); },
+                });
             }
-
-            if (modified) {
-                vm.Dispatch(AnimPropsSetKeyframeDataIntent{ frame, val });
-            }
-
-            if (_searchBuffer[0] == '\0') {
-                ImGui::Spacing();
-                const float halfW = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
-                if (Syn::UI::BeveledButton(SYN_ICON_CLOCK " Jump Playhead", ImVec2(halfW, 0.0f))) {
-                    vm.Dispatch(AnimPropsJumpToSelectedKeyIntent{});
-                }
-                ImGui::SameLine();
-                ImGui::BeginDisabled(state.keyframeChannelCount <= 1);
-                if (Syn::UI::BeveledButton(SYN_ICON_TRASH " Delete Key", ImVec2(halfW, 0.0f))) {
-                    vm.Dispatch(AnimPropsDeleteSelectedKeyIntent{});
-                }
-                ImGui::EndDisabled();
-            }
-        }
-        Syn::UI::EndCard();
+        });
     }
 
-    void AnimationPropertiesView::RenderNodeTransformCard(AnimationPropertiesViewModel& vm, const AnimationPropertiesState& state) {
-        const bool showPos   = MatchesFilter("Position") || MatchesFilter("Transform") || MatchesFilter("Bone");
-        const bool showRot   = MatchesFilter("Rotation") || MatchesFilter("Transform") || MatchesFilter("Bone");
-        const bool showScale = MatchesFilter("Scale")    || MatchesFilter("Transform") || MatchesFilter("Bone");
-
-        if (_searchBuffer[0] != '\0' && !showPos && !showRot && !showScale) return;
-
-        auto& open = _cardStates.try_emplace("BoneTransform", true).first->second;
-        if (Syn::UI::BeginCard("Bone Default Transform", SYN_ICON_ARROWS_ALT, open)) {
+    void AnimationPropertiesView::DrawNodeTransformCard(AnimationPropertiesViewModel& vm, const AnimationPropertiesState& state) {
+        UI::Card({
+            .title = keys.animation.properties.bone_transform_card,
+            .icon  = UI::Icon::ArrowsAlt,
+        }, [&] {
             glm::vec3 pos = state.nodePosition;
             glm::vec3 rot = state.nodeRotation;
             glm::vec3 scl = state.nodeScale;
             bool modified = false;
 
-            if (Syn::UI::BeginPropertyGrid("##AnimNodeTransformGrid")) {
-                bool deactivated = false;
+            UI::PropertyGrid({
+                .id      = keys.animation.properties.bone_transform_card.id,
+                .changed = &modified,
+            }, [&](UI::PropertyScope& g) {
+                g.Vec3({
+                    .label = keys.animation.properties.position,
+                    .bind  = &pos,
+                });
 
-                if (showPos) {
-                    Syn::UI::BeginProperty("Position");
-                    if (Syn::UI::DrawVec3Control("##AnimNodePos", pos, 0.0f, deactivated)) {
-                        modified = true;
-                    }
-                }
-                if (showRot) {
-                    Syn::UI::BeginProperty("Rotation");
-                    if (Syn::UI::DrawVec3Control("##AnimNodeRot", rot, 0.0f, deactivated)) {
-                        modified = true;
-                    }
-                }
-                if (showScale) {
-                    Syn::UI::BeginProperty("Scale");
-                    if (Syn::UI::DrawVec3Control("##AnimNodeScale", scl, 1.0f, deactivated)) {
-                        modified = true;
-                    }
-                }
+                g.Vec3({
+                    .label = keys.animation.properties.rotation,
+                    .bind  = &rot,
+                });
 
-                Syn::UI::EndPropertyGrid();
+                g.Vec3({
+                    .label      = keys.animation.properties.scale,
+                    .bind       = &scl,
+                    .resetValue = 1.0f,
+                });
+            });
+
+            if (modified) vm.Dispatch(AnimPropsSetNodeTransformIntent{ pos, rot, scl });
+
+            if (state.isAnimatedBone && !UI::GetContext().Search().IsActive()) {
+                UI::Space();
+                UI::Text({
+                    .text = UI::Fmt(keys.animation.properties.insert_key_fmt, state.currentFrame),
+                    .tone = UI::TextTone::Muted,
+                });
+                UI::Space();
+
+                const float thirdW = (UI::RemainingWidth(0.0f, 120.0f) - 12.0f) / 3.0f;
+
+                UI::Button({
+                    .label   = keys.animation.properties.pos_short,
+                    .icon    = UI::Icon::Plus,
+                    .width   = thirdW,
+                    .onClick = [&] { vm.Dispatch(AnimPropsInsertKeyAtPlayheadIntent{ AnimationChannelType::Position }); },
+                });
+
+                UI::SameLine(6.0f);
+
+                UI::Button({
+                    .label   = keys.animation.properties.rot_short,
+                    .icon    = UI::Icon::Plus,
+                    .width   = thirdW,
+                    .onClick = [&] { vm.Dispatch(AnimPropsInsertKeyAtPlayheadIntent{ AnimationChannelType::Rotation }); },
+                });
+
+                UI::SameLine(6.0f);
+
+                UI::Button({
+                    .label   = keys.animation.properties.scale_short,
+                    .icon    = UI::Icon::Plus,
+                    .width   = thirdW,
+                    .onClick = [&] { vm.Dispatch(AnimPropsInsertKeyAtPlayheadIntent{ AnimationChannelType::Scale }); },
+                });
             }
-
-            if (modified) {
-                vm.Dispatch(AnimPropsSetNodeTransformIntent{ pos, rot, scl });
-            }
-
-            if (state.isAnimatedBone && _searchBuffer[0] == '\0') {
-                const auto& p = Syn::UI::GetTheme().palette;
-                ImGui::Spacing();
-                ImGui::TextColored(p.textMuted, "Insert Key at Frame %u", state.currentFrame);
-                ImGui::Spacing();
-                const float gap = ImGui::GetStyle().ItemSpacing.x;
-                const float thirdW = (ImGui::GetContentRegionAvail().x - gap * 2.0f) / 3.0f;
-                if (Syn::UI::BeveledButton(SYN_ICON_PLUS " Pos", ImVec2(thirdW, 0.0f))) {
-                    vm.Dispatch(AnimPropsInsertKeyAtPlayheadIntent{ AnimationChannelType::Position });
-                }
-                ImGui::SameLine();
-                if (Syn::UI::BeveledButton(SYN_ICON_PLUS " Rot", ImVec2(thirdW, 0.0f))) {
-                    vm.Dispatch(AnimPropsInsertKeyAtPlayheadIntent{ AnimationChannelType::Rotation });
-                }
-                ImGui::SameLine();
-                if (Syn::UI::BeveledButton(SYN_ICON_PLUS " Scale", ImVec2(thirdW, 0.0f))) {
-                    vm.Dispatch(AnimPropsInsertKeyAtPlayheadIntent{ AnimationChannelType::Scale });
-                }
-            }
-        }
-        Syn::UI::EndCard();
+        });
     }
 
-    void AnimationPropertiesView::RenderSelectedNodeCard(const AnimationPropertiesState& state) {
-        const std::string kindStr = state.isAnimatedBone ? "Animated Bone" : "Static Skeleton Node";
-        const std::string nodeIdxStr = std::format("#{}", state.selectedNodeIndex);
-        const std::string trackIdxStr = state.isAnimatedBone ? std::format("#{}", state.trackIndex) : "None";
-        const std::string posKeysStr = std::format("{}", state.positionKeyCount);
-        const std::string rotKeysStr = std::format("{}", state.rotationKeyCount);
-        const std::string sclKeysStr = std::format("{}", state.scaleKeyCount);
+    void AnimationPropertiesView::DrawSelectedNodeCard(const AnimationPropertiesState& state) {
+        const TextKey kindKey = state.isAnimatedBone
+            ? keys.animation.hierarchy.tooltip.kind_animated_bone
+            : keys.animation.hierarchy.tooltip.kind_static_node;
 
-        const bool showName   = MatchesFilter("Node Name", state.nodeName);
-        const bool showKind   = MatchesFilter("Node Type", kindStr);
-        const bool showIdx    = MatchesFilter("Node Index", nodeIdxStr);
-        const bool showParent = MatchesFilter("Parent Node", state.parentNodeName);
-        const bool showTrack  = state.isAnimatedBone && MatchesFilter("Track Index", trackIdxStr);
-        const bool showKeys   = state.isAnimatedBone && (MatchesFilter("Position Keys") || MatchesFilter("Rotation Keys") || MatchesFilter("Scale Keys"));
+        UI::PropertyCard({
+            .title = keys.animation.properties.selected_node_card,
+            .icon  = state.isAnimatedBone ? UI::Icon::Bone : UI::Icon::ProjectDiagram,
+        }, [&](UI::PropertyScope& g) {
+            g.ReadOnly({
+                .label = keys.animation.properties.node_name,
+                .value = UI::Raw(state.nodeName),
+            });
 
-        if (_searchBuffer[0] != '\0' && !showName && !showKind && !showIdx && !showParent && !showTrack && !showKeys) {
-            return;
-        }
+            g.ReadOnly({
+                .label = keys.animation.properties.node_type,
+                .value = kindKey,
+            });
 
-        const char* icon = state.isAnimatedBone ? SYN_ICON_BONE : SYN_ICON_PROJECT_DIAGRAM;
-        auto& open = _cardStates.try_emplace("SelectedBone", true).first->second;
-        if (Syn::UI::BeginCard("Selected Bone / Node", icon, open)) {
-            if (Syn::UI::BeginPropertyGrid("##AnimNodeInfoGrid")) {
-                if (showName)   DrawReadOnlyRow("Node Name", state.nodeName, false, state.nodeName.c_str());
-                if (showKind)   DrawReadOnlyRow("Node Type", kindStr, false);
-                if (showIdx)    DrawReadOnlyRow("Node Index", nodeIdxStr, true);
-                if (showParent) DrawReadOnlyRow("Parent Node", state.parentNodeName, false, state.parentNodeName.c_str());
-                if (state.isAnimatedBone) {
-                    if (showTrack) DrawReadOnlyRow("Track Index", trackIdxStr, true);
-                    if (showKeys) {
-                        DrawReadOnlyRow("Position Keys", posKeysStr, true);
-                        DrawReadOnlyRow("Rotation Keys", rotKeysStr, true);
-                        DrawReadOnlyRow("Scale Keys", sclKeysStr, true);
-                    }
-                }
-                Syn::UI::EndPropertyGrid();
+            g.ReadOnly({
+                .label = keys.animation.properties.node_index,
+                .value = UI::Raw(std::format("#{}", state.selectedNodeIndex)),
+                .mono  = true,
+            });
+
+            g.ReadOnly({
+                .label = keys.animation.properties.parent_node,
+                .value = UI::Raw(state.parentNodeName),
+            });
+
+            if (state.isAnimatedBone) {
+                g.ReadOnly({
+                    .label = keys.animation.properties.track_index,
+                    .value = UI::Raw(std::format("#{}", state.trackIndex)),
+                    .mono  = true,
+                });
+
+                g.ReadOnly({
+                    .label = keys.animation.properties.position_keys,
+                    .value = UI::Raw(std::to_string(state.positionKeyCount)),
+                    .mono  = true,
+                });
+
+                g.ReadOnly({
+                    .label = keys.animation.properties.rotation_keys,
+                    .value = UI::Raw(std::to_string(state.rotationKeyCount)),
+                    .mono  = true,
+                });
+
+                g.ReadOnly({
+                    .label = keys.animation.properties.scale_keys,
+                    .value = UI::Raw(std::to_string(state.scaleKeyCount)),
+                    .mono  = true,
+                });
             }
-        }
-        Syn::UI::EndCard();
+        });
     }
 
-    void AnimationPropertiesView::RenderAnimationOverviewCard(AnimationPropertiesViewModel& vm, const AnimationPropertiesState& state) {
-        const std::string idStr = std::format("#{}", state.selectedAnimationId);
+    void AnimationPropertiesView::DrawAnimationOverviewCard(AnimationPropertiesViewModel& vm, const AnimationPropertiesState& state) {
         const std::string baseModelStr = !state.baseModelName.empty()
             ? std::format("{} (#{})", state.baseModelName, state.baseModelId)
-            : (state.baseModelId != 0xFFFFFFFF ? std::format("Model #{}", state.baseModelId) : "None");
-        const std::string durationStr = std::format("{:.2f} s", state.durationInSeconds);
-        const std::string framesStr = std::format("{}", state.frameCount);
-        const std::string rateStr = std::format("{:.0f} fps", state.sampleRate);
-        const std::string tpsStr = std::format("{:.1f} ticks/s", state.ticksPerSecond);
-        const std::string bonesStr = std::format("{} / {}", state.trackCount, state.nodeCount);
-        const std::string vramStr = FormatByteSize(state.gpuMemoryBytes);
-        const std::string boundsStr = FormatVec3Extent(state.globalAabbMin, state.globalAabbMax);
-        const std::string radiusStr = std::format("{:.2f}", state.globalRadius);
+            : (state.baseModelId != 0xFFFFFFFF ? std::format("Model #{}", state.baseModelId) : std::string(LanguageManager::Instance().Get(keys.common.none)));
 
-        const bool showName   = MatchesFilter("Animation Name", state.animationName);
-        const bool showId     = MatchesFilter("Animation ID", idStr);
-        const bool showPath   = !state.animationPath.empty() && MatchesFilter("Source Path", state.animationPath);
-        const bool showBase   = MatchesFilter("Base Model", baseModelStr);
-        const bool showDur    = MatchesFilter("Duration", durationStr);
-        const bool showFrames = MatchesFilter("Frames", framesStr);
-        const bool showRate   = MatchesFilter("Sample Rate", rateStr);
-        const bool showTps    = MatchesFilter("Tick Rate", tpsStr);
-        const bool showBones  = MatchesFilter("Animated Bones", bonesStr);
-        const bool showVram   = MatchesFilter("Allocated VRAM", vramStr);
-        const bool showBounds = MatchesFilter("Global Bounds", boundsStr);
-        const bool showRad    = MatchesFilter("Bound Radius", radiusStr);
+        UI::Card({
+            .title = keys.animation.properties.overview_card,
+            .icon  = UI::Icon::Film,
+        }, [&] {
+            UI::PropertyGrid({
+                .id = keys.animation.properties.overview_card.id,
+            }, [&](UI::PropertyScope& g) {
+                g.ReadOnly({
+                    .label = keys.animation.properties.animation_name,
+                    .value = UI::Raw(state.animationName),
+                });
 
-        if (_searchBuffer[0] != '\0' &&
-            !showName && !showId && !showPath && !showBase && !showDur && !showFrames &&
-            !showRate && !showTps && !showBones && !showVram && !showBounds && !showRad) {
-            return;
-        }
+                g.ReadOnly({
+                    .label = keys.animation.properties.animation_id,
+                    .value = UI::Raw(std::format("#{}", state.selectedAnimationId)),
+                    .mono  = true,
+                });
 
-        auto& open = _cardStates.try_emplace("AnimationOverview", true).first->second;
-        if (Syn::UI::BeginCard("Animation Overview", SYN_ICON_FILM, open)) {
-            const auto& theme = Syn::UI::GetTheme();
-            const auto& p = theme.palette;
-
-            if (Syn::UI::BeginPropertyGrid("##AnimOverviewGrid")) {
-                if (showName) DrawReadOnlyRow("Animation Name", state.animationName, false, state.animationName.c_str());
-                if (showId)   DrawReadOnlyRow("Animation ID", idStr, true);
-                if (showPath) {
-                    ImGui::TableNextRow();
-                    ImGui::TableSetColumnIndex(0);
-                    ImGui::AlignTextToFramePadding();
-                    ImGui::TextColored(p.textSecondary, "Source Path");
-
-                    ImGui::TableSetColumnIndex(1);
-                    const float btnW = ImGui::GetFrameHeight();
-                    const float availW = std::max(40.0f, ImGui::GetContentRegionAvail().x - btnW - 4.0f);
-                    const std::string shortPath = Syn::UI::EllipsizeText(state.animationPath, availW);
-                    ImGui::AlignTextToFramePadding();
-                    {
-                        Syn::UI::ScopedFont mono(theme.fonts.mono);
-                        ImGui::TextColored(p.textMuted, "%s", shortPath.c_str());
-                    }
-                    if (ImGui::IsItemHovered()) {
-                        ImGui::SetTooltip("%s", state.animationPath.c_str());
-                    }
-                    ImGui::SameLine(0.0f, 4.0f);
-                    if (Syn::UI::IconButton("##CopyAnimPath", SYN_ICON_COPY, "Copy full path", false, ImVec2(btnW, btnW))) {
-                        ImGui::SetClipboardText(state.animationPath.c_str());
-                    }
+                if (!state.animationPath.empty()) {
+                    g.ReadOnly({
+                        .label    = keys.animation.properties.source_path,
+                        .value    = UI::Raw(state.animationPath),
+                        .tone     = UI::TextTone::Muted,
+                        .mono     = true,
+                        .copyable = true,
+                    });
                 }
-                if (showBase)   DrawReadOnlyRow("Base Model", baseModelStr, false, baseModelStr.c_str());
-                if (showDur)    DrawReadOnlyRow("Duration", durationStr, true);
-                if (showFrames) DrawReadOnlyRow("Frames", framesStr, true);
-                if (showRate)   DrawReadOnlyRow("Sample Rate", rateStr, true);
-                if (showTps)    DrawReadOnlyRow("Tick Rate", tpsStr, true);
-                if (showBones)  DrawReadOnlyRow("Animated Bones", bonesStr, true);
-                if (showVram)   DrawReadOnlyRow("Allocated VRAM", vramStr, true, std::format("{} bytes", state.gpuMemoryBytes).c_str());
-                if (showBounds) DrawReadOnlyRow("Global Bounds", boundsStr, true);
-                if (showRad)    DrawReadOnlyRow("Bound Radius", radiusStr, true);
 
-                Syn::UI::EndPropertyGrid();
+                g.ReadOnly({
+                    .label = keys.animation.properties.base_model,
+                    .value = UI::Raw(baseModelStr),
+                });
+
+                g.ReadOnly({
+                    .label = keys.animation.properties.duration,
+                    .value = UI::Raw(std::format("{:.2f} s", state.durationInSeconds)),
+                    .mono  = true,
+                });
+
+                g.ReadOnly({
+                    .label = keys.animation.properties.frames,
+                    .value = UI::Raw(std::to_string(state.frameCount)),
+                    .mono  = true,
+                });
+
+                g.ReadOnly({
+                    .label = keys.animation.properties.sample_rate,
+                    .value = UI::Raw(std::format("{:.0f} fps", state.sampleRate)),
+                    .mono  = true,
+                });
+
+                g.ReadOnly({
+                    .label = keys.animation.properties.tick_rate,
+                    .value = UI::Raw(std::format("{:.1f} ticks/s", state.ticksPerSecond)),
+                    .mono  = true,
+                });
+
+                g.ReadOnly({
+                    .label = keys.animation.properties.animated_bones,
+                    .value = UI::Raw(std::format("{} / {}", state.trackCount, state.nodeCount)),
+                    .mono  = true,
+                });
+
+                g.ReadOnly({
+                    .label   = keys.animation.properties.allocated_vram,
+                    .value   = UI::Raw(UI::FormatBytes(state.gpuMemoryBytes)),
+                    .mono    = true,
+                    .tooltip = UI::Raw(UI::FormatExactBytes(state.gpuMemoryBytes)),
+                });
+
+                g.ReadOnly({
+                    .label = keys.animation.properties.global_bounds,
+                    .value = UI::Raw(UI::FormatVec3Extent(state.globalAabbMin, state.globalAabbMax)),
+                    .mono  = true,
+                });
+
+                g.ReadOnly({
+                    .label = keys.animation.properties.bound_radius,
+                    .value = UI::Raw(std::format("{:.2f}", state.globalRadius)),
+                    .mono  = true,
+                });
+            });
+
+            if (state.hasModifiedAnimation && !UI::GetContext().Search().IsActive()) {
+                UI::Space();
+                UI::Button({
+                    .label     = keys.animation.properties.reset_edits,
+                    .icon      = UI::Icon::Sync,
+                    .fullWidth = true,
+                    .onClick   = [&] { vm.Dispatch(AnimPropsResetAnimationIntent{}); },
+                });
             }
-
-            if (state.hasModifiedAnimation && _searchBuffer[0] == '\0') {
-                ImGui::Spacing();
-                if (Syn::UI::BeveledButton(SYN_ICON_SYNC " Reset Animation Edits", ImVec2(-1.0f, 0.0f))) {
-                    vm.Dispatch(AnimPropsResetAnimationIntent{});
-                }
-            }
-        }
-        Syn::UI::EndCard();
-    }
-
-    void AnimationPropertiesView::DrawReadOnlyRow(const char* label, const std::string& value, bool mono, const char* tooltip) const {
-        const auto& theme = Syn::UI::GetTheme();
-        const auto& p = theme.palette;
-
-        ImGui::TableNextRow();
-        ImGui::TableSetColumnIndex(0);
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextColored(p.textSecondary, "%s", label);
-
-        ImGui::TableSetColumnIndex(1);
-        ImGui::AlignTextToFramePadding();
-        const float availW = std::max(30.0f, ImGui::GetContentRegionAvail().x);
-        {
-            Syn::UI::ScopedFont font(mono ? theme.fonts.mono : theme.fonts.regular);
-            const std::string fitted = Syn::UI::EllipsizeText(value, availW);
-            ImGui::TextColored(p.textPrimary, "%s", fitted.c_str());
-        }
-        if (ImGui::IsItemHovered() && (tooltip || value.size() > 24)) {
-            ImGui::SetTooltip("%s", tooltip ? tooltip : value.c_str());
-        }
-    }
-
-    bool AnimationPropertiesView::MatchesFilter(std::string_view label, std::string_view value) const {
-        if (_searchBuffer[0] == '\0') return true;
-        const std::string q = ToLowerStr(_searchBuffer);
-        if (ToLowerStr(label).find(q) != std::string::npos) return true;
-        if (!value.empty() && ToLowerStr(value).find(q) != std::string::npos) return true;
-        return false;
+        });
     }
 }

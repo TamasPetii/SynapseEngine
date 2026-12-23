@@ -205,6 +205,24 @@ namespace Syn::UI
             }
 
             const auto& cell = props.cells[i];
+            if (cell.showThumbnailSlot) {
+                const float thumbSize = std::max(14.0f, props.height - 4.0f);
+                const float cellX = ImGui::GetCursorScreenPos().x;
+                const float thumbY = rowStart.y + (props.height - thumbSize) * 0.5f;
+                const ImVec2 tMin(cellX, thumbY);
+                const ImVec2 tMax(cellX + thumbSize, thumbY + thumbSize);
+                ImDrawList* dl = ImGui::GetWindowDrawList();
+
+                if (cell.thumbnail != 0) {
+                    dl->AddImageRounded(cell.thumbnail, tMin, tMax, cell.thumbUv0, cell.thumbUv1, IM_COL32_WHITE, 3.0f);
+                    dl->AddRect(tMin, tMax, ToU32(p.borderSubtle), 3.0f, 0, 1.0f);
+                } else {
+                    DrawInsetWell(dl, tMin, tMax, ToU32(p.bgInset), ToU32(p.borderDark), 3.0f);
+                }
+
+                ImGui::SetCursorScreenPos(ImVec2(cellX + thumbSize + 8.0f, rowStart.y + vOffset));
+            }
+
             if (cell.icon && cell.icon[0] != '\0') {
                 const float cellY = ImGui::GetCursorScreenPos().y;
                 ImGui::PushStyleColor(ImGuiCol_Text, cell.iconColor.value_or(ResolveToneColor(cell.tone)));

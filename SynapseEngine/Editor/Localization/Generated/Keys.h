@@ -7,6 +7,106 @@
 namespace Syn
 {
     struct LocalizationKeys {
+        struct AnimationKeys {
+            struct HierarchyKeys {
+                struct SortKeys {
+                    TextKey bones_desc { "animation.hierarchy.sort.bones_desc" };
+                    TextKey duration_desc { "animation.hierarchy.sort.duration_desc" };
+                    TextKey frames_desc { "animation.hierarchy.sort.frames_desc" };
+                    TextKey id_asc { "animation.hierarchy.sort.id_asc" };
+                    TextKey id_desc { "animation.hierarchy.sort.id_desc" };
+                    TextKey memory_desc { "animation.hierarchy.sort.memory_desc" };
+                    TextKey name_asc { "animation.hierarchy.sort.name_asc" };
+                    TextKey name_desc { "animation.hierarchy.sort.name_desc" };
+                } sort{};
+
+                struct TooltipKeys {
+                    TextKey animated_bones { "animation.hierarchy.tooltip.animated_bones" };
+                    TextKey duration { "animation.hierarchy.tooltip.duration" };
+                    TextKey frames { "animation.hierarchy.tooltip.frames" };
+                    TextKey id { "animation.hierarchy.tooltip.id" };
+                    TextKey kind_animated_bone { "animation.hierarchy.tooltip.kind_animated_bone" };
+                    TextKey kind_root { "animation.hierarchy.tooltip.kind_root" };
+                    TextKey kind_static_node { "animation.hierarchy.tooltip.kind_static_node" };
+                    TextKey node_index { "animation.hierarchy.tooltip.node_index" };
+                    TextKey path { "animation.hierarchy.tooltip.path" };
+                    TextKey position_keys { "animation.hierarchy.tooltip.position_keys" };
+                    TextKey rotation_keys { "animation.hierarchy.tooltip.rotation_keys" };
+                    TextKey sample_rate { "animation.hierarchy.tooltip.sample_rate" };
+                    TextKey scale_keys { "animation.hierarchy.tooltip.scale_keys" };
+                    TextKey skeleton_nodes { "animation.hierarchy.tooltip.skeleton_nodes" };
+                    TextKey track_index { "animation.hierarchy.tooltip.track_index" };
+                    TextKey type { "animation.hierarchy.tooltip.type" };
+                    TextKey vram { "animation.hierarchy.tooltip.vram" };
+                } tooltip{};
+
+                TextKey animations_card { "animation.hierarchy.animations_card" };
+                TextKey animations_window { "animation.hierarchy.animations_window" };
+                TextKey col_bones { "animation.hierarchy.col_bones" };
+                TextKey col_duration { "animation.hierarchy.col_duration" };
+                TextKey col_id { "animation.hierarchy.col_id" };
+                TextKey col_name { "animation.hierarchy.col_name" };
+                TextKey empty_filtered { "animation.hierarchy.empty_filtered" };
+                TextKey empty_loaded { "animation.hierarchy.empty_loaded" };
+                TextKey empty_no_anim { "animation.hierarchy.empty_no_anim" };
+                TextKey empty_no_nodes { "animation.hierarchy.empty_no_nodes" };
+                TextKey nodes_card { "animation.hierarchy.nodes_card" };
+                TextKey nodes_window { "animation.hierarchy.nodes_window" };
+                TextKey refresh_tip { "animation.hierarchy.refresh_tip" };
+                TextKey search_animations { "animation.hierarchy.search_animations" };
+                TextKey search_nodes { "animation.hierarchy.search_nodes" };
+                TextKey settings_tip { "animation.hierarchy.settings_tip" };
+                TextKey settings_title { "animation.hierarchy.settings_title" };
+                TextKey switch_grid_tip { "animation.hierarchy.switch_grid_tip" };
+                TextKey switch_list_tip { "animation.hierarchy.switch_list_tip" };
+            } hierarchy{};
+
+            struct PropertiesKeys {
+                TextKey allocated_vram { "animation.properties.allocated_vram" };
+                TextKey animated_bones { "animation.properties.animated_bones" };
+                TextKey animation_id { "animation.properties.animation_id" };
+                TextKey animation_name { "animation.properties.animation_name" };
+                TextKey base_model { "animation.properties.base_model" };
+                TextKey bone_transform_card { "animation.properties.bone_transform_card" };
+                TextKey bound_radius { "animation.properties.bound_radius" };
+                TextKey channel { "animation.properties.channel" };
+                TextKey delete_key { "animation.properties.delete_key" };
+                TextKey duration { "animation.properties.duration" };
+                TextKey frame { "animation.properties.frame" };
+                TextKey frames { "animation.properties.frames" };
+                TextKey global_bounds { "animation.properties.global_bounds" };
+                TextKey insert_key_fmt { "animation.properties.insert_key_fmt" };
+                TextKey jump_playhead { "animation.properties.jump_playhead" };
+                TextKey key_index { "animation.properties.key_index" };
+                TextKey keyframe_card { "animation.properties.keyframe_card" };
+                TextKey no_selection { "animation.properties.no_selection" };
+                TextKey node_index { "animation.properties.node_index" };
+                TextKey node_name { "animation.properties.node_name" };
+                TextKey node_type { "animation.properties.node_type" };
+                TextKey overview_card { "animation.properties.overview_card" };
+                TextKey parent_node { "animation.properties.parent_node" };
+                TextKey pos_short { "animation.properties.pos_short" };
+                TextKey position { "animation.properties.position" };
+                TextKey position_keys { "animation.properties.position_keys" };
+                TextKey reset_edits { "animation.properties.reset_edits" };
+                TextKey rot_short { "animation.properties.rot_short" };
+                TextKey rotation { "animation.properties.rotation" };
+                TextKey rotation_keys { "animation.properties.rotation_keys" };
+                TextKey sample_rate { "animation.properties.sample_rate" };
+                TextKey scale { "animation.properties.scale" };
+                TextKey scale_keys { "animation.properties.scale_keys" };
+                TextKey scale_short { "animation.properties.scale_short" };
+                TextKey search_placeholder { "animation.properties.search_placeholder" };
+                TextKey selected_node_card { "animation.properties.selected_node_card" };
+                TextKey source_path { "animation.properties.source_path" };
+                TextKey tick_rate { "animation.properties.tick_rate" };
+                TextKey time { "animation.properties.time" };
+                TextKey track { "animation.properties.track" };
+                TextKey track_index { "animation.properties.track_index" };
+                TextKey window { "animation.properties.window" };
+            } properties{};
+        } animation{};
+
         struct BenchmarkKeys {
             struct SettingsKeys {
                 TextKey copy_active_csv { "benchmark.settings.copy_active_csv" };
@@ -78,14 +178,19 @@ namespace Syn
             TextKey browse { "common.browse" };
             TextKey cancel { "common.cancel" };
             TextKey clear { "common.clear" };
+            TextKey clear_search { "common.clear_search" };
             TextKey collapse_all { "common.collapse_all" };
             TextKey copied { "common.copied" };
             TextKey copy { "common.copy" };
+            TextKey copy_name { "common.copy_name" };
+            TextKey copy_path { "common.copy_path" };
             TextKey delete_item { "common.delete_item" };
             TextKey empty { "common.empty" };
             TextKey expand_all { "common.expand_all" };
+            TextKey grid { "common.grid" };
             TextKey grid_view { "common.grid_view" };
             TextKey hide_item { "common.hide_item" };
+            TextKey list { "common.list" };
             TextKey list_view { "common.list_view" };
             TextKey lock_selection { "common.lock_selection" };
             TextKey loop { "common.loop" };
@@ -101,14 +206,18 @@ namespace Syn
             TextKey reset_axis_fmt { "common.reset_axis_fmt" };
             TextKey search { "common.search" };
             TextKey search_placeholder { "common.search_placeholder" };
+            TextKey select { "common.select" };
             TextKey settings { "common.settings" };
             TextKey show_item { "common.show_item" };
+            TextKey sort_by { "common.sort_by" };
             TextKey speed { "common.speed" };
             TextKey step_backward { "common.step_backward" };
             TextKey step_forward { "common.step_forward" };
             TextKey stop { "common.stop" };
+            TextKey thumbnail_size { "common.thumbnail_size" };
             TextKey unlock_selection { "common.unlock_selection" };
             TextKey unmute { "common.unmute" };
+            TextKey view_mode { "common.view_mode" };
             TextKey volume { "common.volume" };
         } common{};
 
@@ -517,6 +626,95 @@ namespace Syn
             TextKey vram_label { "memory.vram_label" };
             TextKey window { "memory.window" };
         } memory{};
+
+        struct ModelKeys {
+            struct HierarchyKeys {
+                struct SortKeys {
+                    TextKey id_asc { "model.hierarchy.sort.id_asc" };
+                    TextKey id_desc { "model.hierarchy.sort.id_desc" };
+                    TextKey memory_desc { "model.hierarchy.sort.memory_desc" };
+                    TextKey meshes_desc { "model.hierarchy.sort.meshes_desc" };
+                    TextKey name_asc { "model.hierarchy.sort.name_asc" };
+                    TextKey name_desc { "model.hierarchy.sort.name_desc" };
+                    TextKey triangles_desc { "model.hierarchy.sort.triangles_desc" };
+                } sort{};
+
+                struct TooltipKeys {
+                    TextKey id { "model.hierarchy.tooltip.id" };
+                    TextKey kind_group { "model.hierarchy.tooltip.kind_group" };
+                    TextKey kind_mesh { "model.hierarchy.tooltip.kind_mesh" };
+                    TextKey kind_root { "model.hierarchy.tooltip.kind_root" };
+                    TextKey mesh_index { "model.hierarchy.tooltip.mesh_index" };
+                    TextKey meshes { "model.hierarchy.tooltip.meshes" };
+                    TextKey node_index { "model.hierarchy.tooltip.node_index" };
+                    TextKey nodes { "model.hierarchy.tooltip.nodes" };
+                    TextKey path { "model.hierarchy.tooltip.path" };
+                    TextKey total_triangles { "model.hierarchy.tooltip.total_triangles" };
+                    TextKey total_vertices { "model.hierarchy.tooltip.total_vertices" };
+                    TextKey triangles { "model.hierarchy.tooltip.triangles" };
+                    TextKey type { "model.hierarchy.tooltip.type" };
+                    TextKey vertices { "model.hierarchy.tooltip.vertices" };
+                    TextKey vram { "model.hierarchy.tooltip.vram" };
+                } tooltip{};
+
+                TextKey col_id { "model.hierarchy.col_id" };
+                TextKey col_meshes { "model.hierarchy.col_meshes" };
+                TextKey col_name { "model.hierarchy.col_name" };
+                TextKey col_triangles { "model.hierarchy.col_triangles" };
+                TextKey empty_filtered { "model.hierarchy.empty_filtered" };
+                TextKey empty_loaded { "model.hierarchy.empty_loaded" };
+                TextKey empty_no_model { "model.hierarchy.empty_no_model" };
+                TextKey empty_no_nodes { "model.hierarchy.empty_no_nodes" };
+                TextKey internal_window { "model.hierarchy.internal_window" };
+                TextKey models_card { "model.hierarchy.models_card" };
+                TextKey models_window { "model.hierarchy.models_window" };
+                TextKey nodes_card { "model.hierarchy.nodes_card" };
+                TextKey refresh_tip { "model.hierarchy.refresh_tip" };
+                TextKey reset_all_transforms { "model.hierarchy.reset_all_transforms" };
+                TextKey reset_node_transform { "model.hierarchy.reset_node_transform" };
+                TextKey search_models { "model.hierarchy.search_models" };
+                TextKey search_nodes { "model.hierarchy.search_nodes" };
+                TextKey settings_tip { "model.hierarchy.settings_tip" };
+                TextKey settings_title { "model.hierarchy.settings_title" };
+                TextKey switch_grid_tip { "model.hierarchy.switch_grid_tip" };
+                TextKey switch_list_tip { "model.hierarchy.switch_list_tip" };
+            } hierarchy{};
+
+            struct PropertiesKeys {
+                TextKey allocated_vram { "model.properties.allocated_vram" };
+                TextKey bound_radius { "model.properties.bound_radius" };
+                TextKey global_bounds { "model.properties.global_bounds" };
+                TextKey local_bounds { "model.properties.local_bounds" };
+                TextKey lod_chain { "model.properties.lod_chain" };
+                TextKey lod_level_fmt { "model.properties.lod_level_fmt" };
+                TextKey material { "model.properties.material" };
+                TextKey mesh_index { "model.properties.mesh_index" };
+                TextKey meshlets_lod0 { "model.properties.meshlets_lod0" };
+                TextKey model_id { "model.properties.model_id" };
+                TextKey model_name { "model.properties.model_name" };
+                TextKey no_selection { "model.properties.no_selection" };
+                TextKey node_index { "model.properties.node_index" };
+                TextKey node_name { "model.properties.node_name" };
+                TextKey node_type { "model.properties.node_type" };
+                TextKey overview_card { "model.properties.overview_card" };
+                TextKey parent_node { "model.properties.parent_node" };
+                TextKey position { "model.properties.position" };
+                TextKey reset_all { "model.properties.reset_all" };
+                TextKey reset_all_node_transforms { "model.properties.reset_all_node_transforms" };
+                TextKey reset_node { "model.properties.reset_node" };
+                TextKey rotation { "model.properties.rotation" };
+                TextKey scale { "model.properties.scale" };
+                TextKey search_placeholder { "model.properties.search_placeholder" };
+                TextKey selected_node_card { "model.properties.selected_node_card" };
+                TextKey source_path { "model.properties.source_path" };
+                TextKey total_meshes { "model.properties.total_meshes" };
+                TextKey total_nodes { "model.properties.total_nodes" };
+                TextKey transform_card { "model.properties.transform_card" };
+                TextKey triangles_lod0 { "model.properties.triangles_lod0" };
+                TextKey vertices { "model.properties.vertices" };
+                TextKey window { "model.properties.window" };
+            } properties{};
+        } model{};
 
         struct SettingsKeys {
             struct CullingKeys {

@@ -21,6 +21,7 @@
 #include "Editor/Widgets/New/Containers/Card.h"
 #include "Editor/Widgets/New/Controls/Button.h"
 #include "Editor/Widgets/New/Core/UiContext.h"
+#include "Editor/Widgets/New/Core/UiDrawHelpers.h"
 #include "Editor/Widgets/New/Core/UiModifiers.h"
 #include <algorithm>
 #include <cfloat>
@@ -275,20 +276,19 @@ namespace Syn::UI
 
         if (props.copyable) {
             const float btnW = frameH + 2.0f;
-            const float textW = std::max(20.0f, ImGui::GetContentRegionAvail().x - btnW - 4.0f);
+            const float textW = std::max(30.0f, ImGui::GetContentRegionAvail().x - btnW - 4.0f);
 
             ImGui::AlignTextToFramePadding();
             {
                 ScopedFont font(props.mono ? theme.fonts.mono : nullptr);
+                const std::string fitted = TruncateWithEllipsis(valText, textW);
                 ImGui::PushStyleColor(ImGuiCol_Text, ResolveToneColor(props.tone));
-                ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + textW);
-                ImGui::TextUnformatted(valText.data(), valText.data() + valText.size());
-                ImGui::PopTextWrapPos();
+                ImGui::TextUnformatted(fitted.data(), fitted.data() + fitted.size());
                 ImGui::PopStyleColor();
             }
 
             if (props.onHover && ImGui::IsItemHovered()) props.onHover();
-            else ShowItemTooltip(props.tooltip);
+            else ShowItemTooltip(!props.tooltip.IsEmpty() ? props.tooltip : props.value);
 
             ImGui::SameLine(0.0f, 4.0f);
             const std::string_view copyId = props.label.StableId();
@@ -306,16 +306,21 @@ namespace Syn::UI
             return;
         }
 
+        const float availW = std::max(30.0f, ImGui::GetContentRegionAvail().x);
+        bool wasEllipsized = false;
         ImGui::AlignTextToFramePadding();
         {
             ScopedFont font(props.mono ? theme.fonts.mono : nullptr);
+            const std::string fitted = TruncateWithEllipsis(valText, availW);
+            wasEllipsized = (fitted.size() != valText.size());
             ImGui::PushStyleColor(ImGuiCol_Text, ResolveToneColor(props.tone));
-            ImGui::TextUnformatted(valText.data(), valText.data() + valText.size());
+            ImGui::TextUnformatted(fitted.data(), fitted.data() + fitted.size());
             ImGui::PopStyleColor();
         }
 
         if (props.onHover && ImGui::IsItemHovered()) props.onHover();
-        else ShowItemTooltip(props.tooltip);
+        else if (!props.tooltip.IsEmpty()) ShowItemTooltip(props.tooltip);
+        else if (wasEllipsized) ShowItemTooltip(props.value);
     }
 
     WidgetResult PropertyScope::Checkbox(const PropertyToggleProps& props) {

@@ -52,6 +52,7 @@ namespace Syn::UI
     void DragDropSource(std::string_view type, const void* payload, size_t size, UiAction previewBody = {});
     void AcceptDragDropPayload(std::string_view type, UiFn<void(const void*, size_t)> onDrop);
     void DragDropTarget(std::string_view type, UiFn<void(const void*, size_t)> onDrop);
+    float RemainingWidth(float reserveRight = 0.0f, float minWidth = 0.0f);
     float RemainingHeight(float bottomMargin = 12.0f, float minHeight = 80.0f);
     float FrameHeight();
 }
