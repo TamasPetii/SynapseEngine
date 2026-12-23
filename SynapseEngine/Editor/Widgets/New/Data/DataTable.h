@@ -20,6 +20,7 @@
 #include "Editor/Widgets/New/Core/UiText.h"
 #include "Editor/Widgets/New/Core/UiTypes.h"
 #include <imgui.h>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -40,15 +41,18 @@ namespace Syn::UI
         bool mono = false;
         bool semiBold = false;
         TextTone tone = TextTone::Secondary;
+        std::string badge{};
     };
 
     struct DataRowProps {
         std::string_view id{};
         bool selected = false;
         float height = 26.0f;
+        std::optional<ImVec4> rowTint{};
         UiSpan<TableCell> cells{};
         UiAction onClick{};
         UiAction onDoubleClick{};
+        UiAction onRightClick{};
         UiAction onHover{};
         UiAction onContextMenu{};
         UiAction onDragDropSource{};
@@ -58,11 +62,14 @@ namespace Syn::UI
         std::string_view id{};
         UiSpan<TableColumnDef> columns{};
         UiText emptyText = keys.common.empty;
+        UiAction emptyAction{};
         bool isEmpty = false;
         bool sortable = true;
         bool sortTristate = false;
         bool resizable = true;
         bool autoResizeY = false;
+        bool freezeHeader = false;
+        bool scrollToBottom = false;
         ImVec2 size = ImVec2(0.0f, 0.0f);
         UiFn<void(int colId, bool ascending, bool cleared)> onSort{};
     };
@@ -70,6 +77,7 @@ namespace Syn::UI
     class DataTableScope {
     public:
         WidgetResult Row(const DataRowProps& props);
+        void ClippedRows(int rowCount, UiFn<void(int)> drawRow);
         void BeginCustomRow(float minHeight = 0.0f);
         void NextColumn();
     };

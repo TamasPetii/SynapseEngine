@@ -23,14 +23,12 @@ namespace Syn
         AudioListenerState state = vm.GetState();
         if (!state.hasComponent) return;
 
-        const auto& listenerKeys = keys.inspector.audio_listener;
-
         UI::PropertyCard({
-            .title = listenerKeys.card,
+            .title = keys.inspector.audio_listener.card,
             .icon  = UI::Icon::Audio,
         }, [&](UI::PropertyScope& g) {
             g.Checkbox({
-                .label    = listenerKeys.active,
+                .label    = keys.inspector.audio_listener.active,
                 .value    = state.active,
                 .onChange = [&](bool active) { vm.Dispatch(SetAudioListenerActiveIntent{ active }); },
             });

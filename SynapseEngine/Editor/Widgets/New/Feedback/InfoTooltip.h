@@ -24,6 +24,9 @@ namespace Syn::UI
     struct InfoTooltipProps {
         UiText title{};
         UiText subtitle{};
+        TextTone titleTone = TextTone::Primary;
+        ImVec2 minSize = ImVec2(0.0f, 0.0f);
+        ImVec2 maxSize = ImVec2(0.0f, 0.0f);
     };
 
     struct TooltipRowProps {
@@ -53,6 +56,7 @@ namespace Syn::UI
         void Section(UiFn<void(TooltipTable&)> tableBody);
         void FourColumnSection(UiFn<void(TooltipTable&)> tableBody);
         void Text(const UiText& text, TextTone tone = TextTone::Secondary);
+        void MonoBlock(const UiText& text, float wrapWidth = 510.0f);
         void Footer(const UiText& text);
 
     private:

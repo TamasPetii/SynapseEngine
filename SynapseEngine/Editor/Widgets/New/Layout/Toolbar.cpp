@@ -18,6 +18,7 @@
 #include "Editor/Widgets/New/Controls/Button.h"
 #include "Editor/Widgets/New/Controls/Text.h"
 #include "Editor/Widgets/New/Core/UiContext.h"
+#include <algorithm>
 #include <imgui.h>
 #include <unordered_map>
 
@@ -65,6 +66,15 @@ namespace Syn::UI
         ImGui::SameLine(0.0f, _itemSpacing);
     }
 
+    float ToolbarScope::AvailableLeftWidth(float minWidth, float fallbackRightWidth) const {
+        const uint64_t key = HashTextKey(_id.empty() ? "toolbar.default" : _id);
+        const auto& widths = GetRightClusterWidths();
+        const auto it = widths.find(key);
+        const float rightW = (it != widths.end() && it->second > 0.0f) ? it->second : fallbackRightWidth;
+        const float avail = ImGui::GetContentRegionAvail().x - rightW - _itemSpacing - 4.0f;
+        return std::max(minWidth, avail);
+    }
+
     void ToolbarWidget::operator()(const ToolbarProps& props, UiFn<void(ToolbarScope&)> body) {
         ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(props.itemSpacing, ImGui::GetStyle().ItemSpacing.y));
 
@@ -103,6 +113,12 @@ namespace Syn::UI
         ImGui::SameLine(0.0f, 3.0f);
 
         if (IconButton({ .id = "collapse_all", .icon = Icon::CollapseAll, .tooltip = props.collapseTip })) cmd = ExpandCommand::CollapseAll;
+
+        if (props.afterExpand) {
+            ImGui::SameLine(0.0f, 3.0f);
+            props.afterExpand();
+        }
+
         ImGui::SameLine(0.0f, 5.0f);
 
         SearchBar({

@@ -23,14 +23,12 @@ namespace Syn
         CapsuleColliderState state = vm.GetState();
         if (!state.hasComponent) return;
 
-        const auto& capKeys = keys.inspector.capsule_collider;
-
         UI::PropertyCard({
-            .title = capKeys.card,
+            .title = keys.inspector.capsule_collider.card,
             .icon  = UI::Icon::CapsuleCollider,
         }, [&](UI::PropertyScope& g) {
             g.DragFloat({
-                .label         = capKeys.radius,
+                .label         = keys.inspector.capsule_collider.radius,
                 .value         = state.radius,
                 .speed         = 0.1f,
                 .min           = 0.0f,
@@ -41,7 +39,7 @@ namespace Syn
             });
 
             g.DragFloat({
-                .label         = capKeys.half_height,
+                .label         = keys.inspector.capsule_collider.half_height,
                 .value         = state.halfHeight,
                 .speed         = 0.1f,
                 .min           = 0.0f,
@@ -52,7 +50,7 @@ namespace Syn
             });
 
             g.DragVec3({
-                .label         = capKeys.local_offset,
+                .label         = keys.inspector.capsule_collider.local_offset,
                 .value         = state.localOffset,
                 .speed         = 0.1f,
                 .min           = -1000.0f,

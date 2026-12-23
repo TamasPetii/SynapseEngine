@@ -19,7 +19,9 @@
 #include "UiContext.h"
 #include "UiText.h"
 #include "UiTypes.h"
+#include <cstddef>
 #include <cstdint>
+#include <imgui.h>
 #include <string_view>
 
 namespace Syn::UI
@@ -44,4 +46,12 @@ namespace Syn::UI
     void PushId(int id, UiAction body);
     void PushId(uint64_t id, UiAction body);
     void OnHover(UiAction tooltipBody);
+    void OnEmptySpaceClick(UiAction onClick);
+    void ClippedList(int itemCount, float itemHeight, float rowSpacing, UiFn<void(int)> drawRow);
+    void ScrollChild(std::string_view id, ImVec2 size, UiAction body);
+    void DragDropSource(std::string_view type, const void* payload, size_t size, UiAction previewBody = {});
+    void AcceptDragDropPayload(std::string_view type, UiFn<void(const void*, size_t)> onDrop);
+    void DragDropTarget(std::string_view type, UiFn<void(const void*, size_t)> onDrop);
+    float RemainingHeight(float bottomMargin = 12.0f, float minHeight = 80.0f);
+    float FrameHeight();
 }

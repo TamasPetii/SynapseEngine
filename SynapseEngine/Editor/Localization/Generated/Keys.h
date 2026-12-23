@@ -7,6 +7,73 @@
 namespace Syn
 {
     struct LocalizationKeys {
+        struct BenchmarkKeys {
+            struct SettingsKeys {
+                TextKey copy_active_csv { "benchmark.settings.copy_active_csv" };
+                TextKey display_mode { "benchmark.settings.display_mode" };
+                TextKey every_frame { "benchmark.settings.every_frame" };
+                TextKey measured_frames { "benchmark.settings.measured_frames" };
+                TextKey print_terminal { "benchmark.settings.print_terminal" };
+                TextKey refresh_rate { "benchmark.settings.refresh_rate" };
+                TextKey research_capture { "benchmark.settings.research_capture" };
+                TextKey single_frame { "benchmark.settings.single_frame" };
+                TextKey statistics { "benchmark.settings.statistics" };
+                TextKey stats_window { "benchmark.settings.stats_window" };
+                TextKey terminal_export { "benchmark.settings.terminal_export" };
+                TextKey warmup_frames { "benchmark.settings.warmup_frames" };
+            } settings{};
+
+            struct TooltipKeys {
+                TextKey captured_frames_fmt { "benchmark.tooltip.captured_frames_fmt" };
+                TextKey last { "benchmark.tooltip.last" };
+                TextKey max_val { "benchmark.tooltip.max_val" };
+                TextKey mean { "benchmark.tooltip.mean" };
+                TextKey min_val { "benchmark.tooltip.min_val" };
+                TextKey p50 { "benchmark.tooltip.p50" };
+                TextKey p80 { "benchmark.tooltip.p80" };
+                TextKey p95 { "benchmark.tooltip.p95" };
+                TextKey p99 { "benchmark.tooltip.p99" };
+                TextKey pct_tot { "benchmark.tooltip.pct_tot" };
+                TextKey samples_frames_fmt { "benchmark.tooltip.samples_frames_fmt" };
+                TextKey stddev { "benchmark.tooltip.stddev" };
+                TextKey window_frames_fmt { "benchmark.tooltip.window_frames_fmt" };
+            } tooltip{};
+
+            TextKey capture_fmt { "benchmark.capture_fmt" };
+            TextKey capture_frozen_tip_fmt { "benchmark.capture_frozen_tip_fmt" };
+            TextKey capture_run_tip_fmt { "benchmark.capture_run_tip_fmt" };
+            TextKey captured_fmt { "benchmark.captured_fmt" };
+            TextKey capturing_fmt { "benchmark.capturing_fmt" };
+            TextKey col_cost_pct { "benchmark.col_cost_pct" };
+            TextKey col_mean_ms { "benchmark.col_mean_ms" };
+            TextKey col_pass { "benchmark.col_pass" };
+            TextKey col_time_ms { "benchmark.col_time_ms" };
+            TextKey collapse_groups { "benchmark.collapse_groups" };
+            TextKey copy_all_tip { "benchmark.copy_all_tip" };
+            TextKey cpu_label { "benchmark.cpu_label" };
+            TextKey empty_filtered { "benchmark.empty_filtered" };
+            TextKey expand_groups { "benchmark.expand_groups" };
+            TextKey filter_phases_tip { "benchmark.filter_phases_tip" };
+            TextKey filter_tasks { "benchmark.filter_tasks" };
+            TextKey gpu_label { "benchmark.gpu_label" };
+            TextKey group_summary { "benchmark.group_summary" };
+            TextKey overview_card { "benchmark.overview_card" };
+            TextKey pause_updates { "benchmark.pause_updates" };
+            TextKey phase_finish { "benchmark.phase_finish" };
+            TextKey phase_update { "benchmark.phase_update" };
+            TextKey phase_upload_gpu { "benchmark.phase_upload_gpu" };
+            TextKey reset_stats { "benchmark.reset_stats" };
+            TextKey resume_updates { "benchmark.resume_updates" };
+            TextKey settings_tip { "benchmark.settings_tip" };
+            TextKey tab_cpu { "benchmark.tab_cpu" };
+            TextKey tab_gpu { "benchmark.tab_gpu" };
+            TextKey tasks_card { "benchmark.tasks_card" };
+            TextKey total_cpu_title { "benchmark.total_cpu_title" };
+            TextKey total_gpu_title { "benchmark.total_gpu_title" };
+            TextKey warmup_fmt { "benchmark.warmup_fmt" };
+            TextKey window { "benchmark.window" };
+        } benchmark{};
+
         struct CommonKeys {
             TextKey browse { "common.browse" };
             TextKey cancel { "common.cancel" };
@@ -44,6 +111,46 @@ namespace Syn
             TextKey unmute { "common.unmute" };
             TextKey volume { "common.volume" };
         } common{};
+
+        struct HierarchyKeys {
+            struct MenuKeys {
+                TextKey animation { "hierarchy.menu.animation" };
+                TextKey box_collider { "hierarchy.menu.box_collider" };
+                TextKey camera { "hierarchy.menu.camera" };
+                TextKey capsule { "hierarchy.menu.capsule" };
+                TextKey capsule_collider { "hierarchy.menu.capsule_collider" };
+                TextKey collider { "hierarchy.menu.collider" };
+                TextKey cone { "hierarchy.menu.cone" };
+                TextKey convex_collider { "hierarchy.menu.convex_collider" };
+                TextKey copy { "hierarchy.menu.copy" };
+                TextKey cube { "hierarchy.menu.cube" };
+                TextKey cylinder { "hierarchy.menu.cylinder" };
+                TextKey delete_entity { "hierarchy.menu.delete_entity" };
+                TextKey delete_keep_children { "hierarchy.menu.delete_keep_children" };
+                TextKey directional_light { "hierarchy.menu.directional_light" };
+                TextKey empty_entity { "hierarchy.menu.empty_entity" };
+                TextKey full_copy { "hierarchy.menu.full_copy" };
+                TextKey grid { "hierarchy.menu.grid" };
+                TextKey hemisphere { "hierarchy.menu.hemisphere" };
+                TextKey lights { "hierarchy.menu.lights" };
+                TextKey mesh_collider { "hierarchy.menu.mesh_collider" };
+                TextKey model { "hierarchy.menu.model" };
+                TextKey point_light { "hierarchy.menu.point_light" };
+                TextKey pyramid { "hierarchy.menu.pyramid" };
+                TextKey quad { "hierarchy.menu.quad" };
+                TextKey shape { "hierarchy.menu.shape" };
+                TextKey sphere { "hierarchy.menu.sphere" };
+                TextKey sphere_collider { "hierarchy.menu.sphere_collider" };
+                TextKey spot_light { "hierarchy.menu.spot_light" };
+                TextKey torus { "hierarchy.menu.torus" };
+            } menu{};
+
+            TextKey add_entity { "hierarchy.add_entity" };
+            TextKey empty { "hierarchy.empty" };
+            TextKey entities_card { "hierarchy.entities_card" };
+            TextKey move_entity { "hierarchy.move_entity" };
+            TextKey window { "hierarchy.window" };
+        } hierarchy{};
 
         struct InspectorKeys {
             struct AnimationKeys {
@@ -208,6 +315,131 @@ namespace Syn
             TextKey no_selection { "inspector.no_selection" };
             TextKey window { "inspector.window" };
         } inspector{};
+
+        struct LoggerKeys {
+            struct MenuKeys {
+                TextKey clear_all { "logger.menu.clear_all" };
+                TextKey copy_full { "logger.menu.copy_full" };
+                TextKey copy_message { "logger.menu.copy_message" };
+                TextKey copy_source { "logger.menu.copy_source" };
+                TextKey filter_source { "logger.menu.filter_source" };
+            } menu{};
+
+            struct SettingsKeys {
+                TextKey auto_scroll { "logger.settings.auto_scroll" };
+                TextKey behavior_section { "logger.settings.behavior_section" };
+                TextKey case_sensitive { "logger.settings.case_sensitive" };
+                TextKey collapse_duplicates { "logger.settings.collapse_duplicates" };
+                TextKey columns_section { "logger.settings.columns_section" };
+                TextKey level { "logger.settings.level" };
+                TextKey pause_incoming { "logger.settings.pause_incoming" };
+                TextKey show_details { "logger.settings.show_details" };
+                TextKey source { "logger.settings.source" };
+                TextKey timestamp { "logger.settings.timestamp" };
+                TextKey title { "logger.settings.title" };
+            } settings{};
+
+            struct TooltipKeys {
+                TextKey occurrences { "logger.tooltip.occurrences" };
+                TextKey source { "logger.tooltip.source" };
+                TextKey time { "logger.tooltip.time" };
+            } tooltip{};
+
+            TextKey autoscroll_off { "logger.autoscroll_off" };
+            TextKey autoscroll_on { "logger.autoscroll_on" };
+            TextKey clear_tip { "logger.clear_tip" };
+            TextKey close_details_tip { "logger.close_details_tip" };
+            TextKey col_level { "logger.col_level" };
+            TextKey col_message { "logger.col_message" };
+            TextKey col_source { "logger.col_source" };
+            TextKey col_time { "logger.col_time" };
+            TextKey collapse_off { "logger.collapse_off" };
+            TextKey collapse_on { "logger.collapse_on" };
+            TextKey copied_tip { "logger.copied_tip" };
+            TextKey copy_all_tip { "logger.copy_all_tip" };
+            TextKey copy_message_tip { "logger.copy_message_tip" };
+            TextKey empty_filtered { "logger.empty_filtered" };
+            TextKey empty_none { "logger.empty_none" };
+            TextKey filter_placeholder { "logger.filter_placeholder" };
+            TextKey level_critical { "logger.level_critical" };
+            TextKey level_error { "logger.level_error" };
+            TextKey level_info { "logger.level_info" };
+            TextKey level_warning { "logger.level_warning" };
+            TextKey logs_card { "logger.logs_card" };
+            TextKey pause_tip { "logger.pause_tip" };
+            TextKey reset_filters { "logger.reset_filters" };
+            TextKey resume_tip { "logger.resume_tip" };
+            TextKey settings_tip { "logger.settings_tip" };
+            TextKey window { "logger.window" };
+        } logger{};
+
+        struct MemoryKeys {
+            struct SettingsKeys {
+                TextKey copy_active_csv { "memory.settings.copy_active_csv" };
+                TextKey display_filters { "memory.settings.display_filters" };
+                TextKey export_section { "memory.settings.export_section" };
+                TextKey hide_zero { "memory.settings.hide_zero" };
+                TextKey refresh_rate { "memory.settings.refresh_rate" };
+            } settings{};
+
+            struct TooltipKeys {
+                TextKey allocated { "memory.tooltip.allocated" };
+                TextKey allocations_copies { "memory.tooltip.allocations_copies" };
+                TextKey cpu_title { "memory.tooltip.cpu_title" };
+                TextKey dense_primary { "memory.tooltip.dense_primary" };
+                TextKey device_local_gpu { "memory.tooltip.device_local_gpu" };
+                TextKey ecs_registry { "memory.tooltip.ecs_registry" };
+                TextKey gpu_title { "memory.tooltip.gpu_title" };
+                TextKey host_mapped_mirror { "memory.tooltip.host_mapped_mirror" };
+                TextKey host_mapped_mirrors { "memory.tooltip.host_mapped_mirrors" };
+                TextKey items_entities { "memory.tooltip.items_entities" };
+                TextKey os_vram_budget { "memory.tooltip.os_vram_budget" };
+                TextKey os_vram_usage { "memory.tooltip.os_vram_usage" };
+                TextKey peak_working_set { "memory.tooltip.peak_working_set" };
+                TextKey physical_vram { "memory.tooltip.physical_vram" };
+                TextKey private_commit { "memory.tooltip.private_commit" };
+                TextKey resource_managers { "memory.tooltip.resource_managers" };
+                TextKey scene_staging { "memory.tooltip.scene_staging" };
+                TextKey share_domain { "memory.tooltip.share_domain" };
+                TextKey sparse_aux { "memory.tooltip.sparse_aux" };
+                TextKey system_ram { "memory.tooltip.system_ram" };
+                TextKey tracked_buffers { "memory.tooltip.tracked_buffers" };
+                TextKey tracked_engine_cpu { "memory.tooltip.tracked_engine_cpu" };
+                TextKey tracked_images { "memory.tooltip.tracked_images" };
+                TextKey vma_active { "memory.tooltip.vma_active" };
+                TextKey vma_blocks { "memory.tooltip.vma_blocks" };
+                TextKey vma_unused { "memory.tooltip.vma_unused" };
+                TextKey working_set { "memory.tooltip.working_set" };
+            } tooltip{};
+
+            TextKey breakdown_card { "memory.breakdown_card" };
+            TextKey col_resource { "memory.col_resource" };
+            TextKey col_share { "memory.col_share" };
+            TextKey col_size { "memory.col_size" };
+            TextKey collapse_groups { "memory.collapse_groups" };
+            TextKey copy_all_tip { "memory.copy_all_tip" };
+            TextKey cpu_tracked_section { "memory.cpu_tracked_section" };
+            TextKey ecs_registry { "memory.ecs_registry" };
+            TextKey empty_filtered { "memory.empty_filtered" };
+            TextKey expand_groups { "memory.expand_groups" };
+            TextKey filter_allocations { "memory.filter_allocations" };
+            TextKey gpu_allocations_section { "memory.gpu_allocations_section" };
+            TextKey gpu_buffers { "memory.gpu_buffers" };
+            TextKey images_targets { "memory.images_targets" };
+            TextKey overview_card { "memory.overview_card" };
+            TextKey pause_updates { "memory.pause_updates" };
+            TextKey ram_label { "memory.ram_label" };
+            TextKey refresh_tip { "memory.refresh_tip" };
+            TextKey resource_managers { "memory.resource_managers" };
+            TextKey resume_updates { "memory.resume_updates" };
+            TextKey scene_staging { "memory.scene_staging" };
+            TextKey settings_tip { "memory.settings_tip" };
+            TextKey tab_cpu { "memory.tab_cpu" };
+            TextKey tab_gpu { "memory.tab_gpu" };
+            TextKey vma_active_blocks { "memory.vma_active_blocks" };
+            TextKey vram_label { "memory.vram_label" };
+            TextKey window { "memory.window" };
+        } memory{};
 
         struct SettingsKeys {
             struct CullingKeys {
@@ -489,6 +721,117 @@ namespace Syn
 
             TextKey window { "settings.window" };
         } settings{};
+
+        struct StatisticsKeys {
+            struct ResourcesKeys {
+                TextKey draw_commands { "statistics.resources.draw_commands" };
+                TextKey draw_commands_tip { "statistics.resources.draw_commands_tip" };
+                TextKey fragment_shader { "statistics.resources.fragment_shader" };
+                TextKey fwplus_clusters { "statistics.resources.fwplus_clusters" };
+                TextKey fwplus_clusters_tip { "statistics.resources.fwplus_clusters_tip" };
+                TextKey lighting_section { "statistics.resources.lighting_section" };
+                TextKey lights_vis_tot { "statistics.resources.lights_vis_tot" };
+                TextKey max_triangles { "statistics.resources.max_triangles" };
+                TextKey max_vertices { "statistics.resources.max_vertices" };
+                TextKey mesh_dist_tip { "statistics.resources.mesh_dist_tip" };
+                TextKey mesh_shader { "statistics.resources.mesh_shader" };
+                TextKey mesh_shader_inv { "statistics.resources.mesh_shader_inv" };
+                TextKey mesh_shader_tip { "statistics.resources.mesh_shader_tip" };
+                TextKey opaque { "statistics.resources.opaque" };
+                TextKey opaque_off_tip { "statistics.resources.opaque_off_tip" };
+                TextKey scene_section { "statistics.resources.scene_section" };
+                TextKey shaders_section { "statistics.resources.shaders_section" };
+                TextKey shadow_casting { "statistics.resources.shadow_casting" };
+                TextKey shadow_casting_tip { "statistics.resources.shadow_casting_tip" };
+                TextKey shadow_views { "statistics.resources.shadow_views" };
+                TextKey shadow_views_tip { "statistics.resources.shadow_views_tip" };
+                TextKey task_dist_tip { "statistics.resources.task_dist_tip" };
+                TextKey task_shader { "statistics.resources.task_shader" };
+                TextKey traditional { "statistics.resources.traditional" };
+                TextKey traditional_tip { "statistics.resources.traditional_tip" };
+                TextKey transparent { "statistics.resources.transparent" };
+                TextKey transparent_off_tip { "statistics.resources.transparent_off_tip" };
+                TextKey transparent_shared_tip { "statistics.resources.transparent_shared_tip" };
+                TextKey unique_meshes { "statistics.resources.unique_meshes" };
+                TextKey unique_meshes_tip { "statistics.resources.unique_meshes_tip" };
+                TextKey unique_models { "statistics.resources.unique_models" };
+                TextKey unique_models_tip { "statistics.resources.unique_models_tip" };
+                TextKey vertex_shader { "statistics.resources.vertex_shader" };
+            } resources{};
+
+            struct TooltipKeys {
+                TextKey chunk_title { "statistics.tooltip.chunk_title" };
+                TextKey clipper_delta { "statistics.tooltip.clipper_delta" };
+                TextKey clipper_input { "statistics.tooltip.clipper_input" };
+                TextKey culled_backface { "statistics.tooltip.culled_backface" };
+                TextKey culled_frustum { "statistics.tooltip.culled_frustum" };
+                TextKey culled_hiz { "statistics.tooltip.culled_hiz" };
+                TextKey culled_parent { "statistics.tooltip.culled_parent" };
+                TextKey culled_subpixel { "statistics.tooltip.culled_subpixel" };
+                TextKey culled_total { "statistics.tooltip.culled_total" };
+                TextKey draw_commands { "statistics.tooltip.draw_commands" };
+                TextKey emitted_surviving { "statistics.tooltip.emitted_surviving" };
+                TextKey final_visible_tris { "statistics.tooltip.final_visible_tris" };
+                TextKey fs_invocations { "statistics.tooltip.fs_invocations" };
+                TextKey hw_subtitle { "statistics.tooltip.hw_subtitle" };
+                TextKey hw_title { "statistics.tooltip.hw_title" };
+                TextKey ia_primitives { "statistics.tooltip.ia_primitives" };
+                TextKey ia_vertices { "statistics.tooltip.ia_vertices" };
+                TextKey mesh_subtitle { "statistics.tooltip.mesh_subtitle" };
+                TextKey mesh_title { "statistics.tooltip.mesh_title" };
+                TextKey meshlet_sub_off { "statistics.tooltip.meshlet_sub_off" };
+                TextKey meshlet_sub_on { "statistics.tooltip.meshlet_sub_on" };
+                TextKey meshlet_title { "statistics.tooltip.meshlet_title" };
+                TextKey model_title { "statistics.tooltip.model_title" };
+                TextKey morton_bvh_chunks { "statistics.tooltip.morton_bvh_chunks" };
+                TextKey na_cpu { "statistics.tooltip.na_cpu" };
+                TextKey pass_group_summary { "statistics.tooltip.pass_group_summary" };
+                TextKey scene_lod0_meshlets { "statistics.tooltip.scene_lod0_meshlets" };
+                TextKey static_bvh_chunks { "statistics.tooltip.static_bvh_chunks" };
+                TextKey task_tested { "statistics.tooltip.task_tested" };
+                TextKey total_in_domain { "statistics.tooltip.total_in_domain" };
+                TextKey total_instances { "statistics.tooltip.total_instances" };
+                TextKey unique_assets { "statistics.tooltip.unique_assets" };
+                TextKey unique_submeshes { "statistics.tooltip.unique_submeshes" };
+                TextKey visible_meshes { "statistics.tooltip.visible_meshes" };
+                TextKey visible_models { "statistics.tooltip.visible_models" };
+                TextKey visible_surviving { "statistics.tooltip.visible_surviving" };
+                TextKey vs_invocations { "statistics.tooltip.vs_invocations" };
+            } tooltip{};
+
+            TextKey cat_all { "statistics.cat_all" };
+            TextKey cat_dir_shadow { "statistics.cat_dir_shadow" };
+            TextKey cat_point_shadow { "statistics.cat_point_shadow" };
+            TextKey cat_scene { "statistics.cat_scene" };
+            TextKey cat_spot_shadow { "statistics.cat_spot_shadow" };
+            TextKey col_culled { "statistics.col_culled" };
+            TextKey col_pass { "statistics.col_pass" };
+            TextKey col_share_pct { "statistics.col_share_pct" };
+            TextKey col_stage { "statistics.col_stage" };
+            TextKey col_tris { "statistics.col_tris" };
+            TextKey col_visible_total { "statistics.col_visible_total" };
+            TextKey collapse_groups { "statistics.collapse_groups" };
+            TextKey copy_csv_tip { "statistics.copy_csv_tip" };
+            TextKey disabled { "statistics.disabled" };
+            TextKey dist_off { "statistics.dist_off" };
+            TextKey empty_passes { "statistics.empty_passes" };
+            TextKey every_frame { "statistics.every_frame" };
+            TextKey expand_groups { "statistics.expand_groups" };
+            TextKey filter_passes { "statistics.filter_passes" };
+            TextKey off { "statistics.off" };
+            TextKey overview_card { "statistics.overview_card" };
+            TextKey passes_card { "statistics.passes_card" };
+            TextKey pause_tip { "statistics.pause_tip" };
+            TextKey refresh_rate { "statistics.refresh_rate" };
+            TextKey resume_tip { "statistics.resume_tip" };
+            TextKey settings_tip { "statistics.settings_tip" };
+            TextKey shared { "statistics.shared" };
+            TextKey stage_meshes { "statistics.stage_meshes" };
+            TextKey stage_meshlets { "statistics.stage_meshlets" };
+            TextKey stage_models { "statistics.stage_models" };
+            TextKey stage_triangles { "statistics.stage_triangles" };
+            TextKey window { "statistics.window" };
+        } statistics{};
     };
 
     inline constexpr LocalizationKeys keys{};

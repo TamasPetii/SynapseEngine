@@ -73,6 +73,17 @@ namespace Syn::UI
         UiFn<std::string()> onCopy{};
     };
 
+    struct FilterPillProps {
+        std::string_view id{};
+        const char* icon = Icon::None;
+        UiText tooltip{};
+        TextTone tone = TextTone::Primary;
+        std::optional<ImVec4> accentColor{};
+        uint32_t count = 0;
+        bool active = true;
+        UiAction onClick{};
+    };
+
     struct HelpButtonProps {
         std::string_view id{};
         UiText tooltip{};
@@ -102,6 +113,11 @@ namespace Syn::UI
         static WidgetResult operator()(const TimedCopyButtonProps& props);
     };
 
+    class FilterPillWidget {
+    public:
+        static WidgetResult operator()(const FilterPillProps& props);
+    };
+
     class HelpButtonWidget {
     public:
         static WidgetResult operator()(const HelpButtonProps& props);
@@ -111,5 +127,6 @@ namespace Syn::UI
     inline constexpr IconButtonWidget IconButton{};
     inline constexpr ToggleButtonWidget ToggleButton{};
     inline constexpr TimedCopyButtonWidget TimedCopyButton{};
+    inline constexpr FilterPillWidget FilterPill{};
     inline constexpr HelpButtonWidget HelpButton{};
 }

@@ -74,6 +74,17 @@ namespace Syn::UI
         static bool operator()(const ModalProps& props, UiAction body);
     };
 
+    struct SubMenuProps {
+        UiText label{};
+        const char* icon = Icon::None;
+        bool enabled = true;
+    };
+
+    class SubMenuWidget {
+    public:
+        static bool operator()(const SubMenuProps& props, UiAction body);
+    };
+
     class MenuItemWidget {
     public:
         static bool operator()(const MenuItemProps& props);
@@ -82,6 +93,7 @@ namespace Syn::UI
     inline constexpr PopupWidget Popup{};
     inline constexpr ContextMenuWidget ContextMenu{};
     inline constexpr ModalWidget Modal{};
+    inline constexpr SubMenuWidget SubMenu{};
     inline constexpr MenuItemWidget MenuItem{};
 
     void CloseCurrentPopup();

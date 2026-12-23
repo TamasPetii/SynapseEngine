@@ -37,6 +37,7 @@ namespace Syn::UI
         void Left(UiAction body);
         void Right(UiAction body);
         void NextItem();
+        float AvailableLeftWidth(float minWidth = 0.0f, float fallbackRightWidth = 140.0f) const;
 
     private:
         std::string_view _id;
@@ -59,6 +60,7 @@ namespace Syn::UI
         UiText collapseTip = keys.common.collapse_all;
         bool disabled = false;
         UiAction prefix{};
+        UiAction afterExpand{};
         UiFn<void(std::string)> onSearch{};
     };
 

@@ -23,14 +23,12 @@ namespace Syn
         BoxColliderState state = vm.GetState();
         if (!state.hasComponent) return;
 
-        const auto& boxKeys = keys.inspector.box_collider;
-
         UI::PropertyCard({
-            .title = boxKeys.card,
+            .title = keys.inspector.box_collider.card,
             .icon  = UI::Icon::BoxCollider,
         }, [&](UI::PropertyScope& g) {
             g.DragVec3({
-                .label         = boxKeys.half_extents,
+                .label         = keys.inspector.box_collider.half_extents,
                 .value         = state.halfExtents,
                 .speed         = 0.1f,
                 .min           = 0.0f,
@@ -41,7 +39,7 @@ namespace Syn
             });
 
             g.DragVec3({
-                .label         = boxKeys.local_offset,
+                .label         = keys.inspector.box_collider.local_offset,
                 .value         = state.localOffset,
                 .speed         = 0.1f,
                 .min           = -1000.0f,

@@ -117,6 +117,23 @@ namespace Syn::UI
         ImGui::PopStyleColor();
     }
 
+    void TooltipScope::MonoBlock(const UiText& text, float wrapWidth) {
+        const std::string_view resolved = text.Resolve();
+        if (resolved.empty()) return;
+
+        const auto& theme = GetTheme();
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::Spacing();
+
+        ScopedFont mono(theme.fonts.mono);
+        ImGui::PushTextWrapPos(wrapWidth);
+        ImGui::PushStyleColor(ImGuiCol_Text, theme.palette.textPrimary);
+        ImGui::TextUnformatted(resolved.data(), resolved.data() + resolved.size());
+        ImGui::PopStyleColor();
+        ImGui::PopTextWrapPos();
+    }
+
     void TooltipScope::Footer(const UiText& text) {
         const std::string_view resolved = text.Resolve();
         if (resolved.empty()) return;
@@ -145,12 +162,16 @@ namespace Syn::UI
         ImGui::PushStyleColor(ImGuiCol_PopupBg, p.bgPopup);
         ImGui::PushStyleColor(ImGuiCol_Border, p.borderControl);
 
+        if (props.maxSize.x > 0.0f || props.maxSize.y > 0.0f) {
+            ImGui::SetNextWindowSizeConstraints(props.minSize, props.maxSize);
+        }
+
         const bool opened = ImGui::BeginTooltip();
         if (opened) {
             const std::string_view title = props.title.Resolve();
             if (!title.empty()) {
                 ScopedFont titleFont(theme.fonts.semiBold);
-                ImGui::PushStyleColor(ImGuiCol_Text, p.textPrimary);
+                ImGui::PushStyleColor(ImGuiCol_Text, ResolveToneColor(props.titleTone));
                 ImGui::TextUnformatted(title.data(), title.data() + title.size());
                 ImGui::PopStyleColor();
             }

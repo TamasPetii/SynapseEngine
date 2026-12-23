@@ -236,6 +236,74 @@ namespace Syn::UI
         });
     }
 
+    WidgetResult FilterPillWidget::operator()(const FilterPillProps& props) {
+        WidgetResult res{};
+        if (GetContext().Search().IsDryRun()) return res;
+
+        const auto& theme = GetTheme();
+        const auto& p = theme.palette;
+        const float h = ImGui::GetFrameHeight();
+        const float rounding = theme.metrics.controlRounding;
+
+        const std::string countStr = (props.count > 9999u) ? "9999+" : std::to_string(props.count);
+        constexpr float iconSlotW = 16.0f;
+        constexpr float padX = 7.0f;
+        constexpr float iconGap = 5.0f;
+
+        float countW = 0.0f;
+        {
+            ScopedFont mono(theme.fonts.mono);
+            countW = ImGui::CalcTextSize(countStr.c_str(), countStr.c_str() + countStr.size()).x;
+        }
+
+        const float totalW = padX + iconSlotW + iconGap + countW + padX;
+        const ImVec2 min = ImGui::GetCursorScreenPos();
+        const ImVec2 max(min.x + totalW, min.y + h);
+
+        if (!props.id.empty()) ImGui::PushID(props.id.data(), props.id.data() + props.id.size());
+        else ImGui::PushID("##FilterPill");
+
+        res.clicked = ImGui::InvisibleButton("##FilterPill", ImVec2(totalW, h));
+        res.changed = res.clicked;
+        res.hovered = ImGui::IsItemHovered();
+        const bool held = ImGui::IsItemActive();
+
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        const ImVec4 levelCol = props.accentColor.value_or(ResolveToneColor(props.tone));
+        const bool isNeutral = (!props.accentColor.has_value() && props.tone == TextTone::Primary);
+        const ImVec4 activeIconCol = isNeutral ? p.accentText : levelCol;
+
+        if (props.active) {
+            const ImVec4 bgTop = held ? p.bgControlActive : (res.hovered ? p.bgControlHover : p.bgControl);
+            const ImVec4 bgBot = held ? p.bgInset : p.bgSurface;
+            const ImVec4 borderBase = isNeutral ? p.accentText : levelCol;
+            const ImVec4 borderCol = WithAlpha(borderBase, res.hovered ? 0.65f : 0.42f);
+
+            DrawBeveledPanel(dl, min, max, ToU32(bgTop), ToU32(bgBot), ToU32(borderCol), rounding, ImDrawFlags_RoundCornersAll, !held);
+        } else {
+            DrawInsetWell(dl, min, max, ToU32(res.hovered ? p.bgInsetHover : p.bgInset), ToU32(res.hovered ? p.borderControl : p.borderDark), rounding);
+        }
+
+        const float iconStartX = min.x + padX;
+        const ImVec4 iconCol = props.active ? activeIconCol : WithAlpha(p.textMuted, 0.55f);
+        DrawCenteredGlyph(dl, ImVec2(iconStartX, min.y), ImVec2(iconStartX + iconSlotW, max.y), props.icon, ToU32(iconCol));
+
+        {
+            ScopedFont mono(theme.fonts.mono);
+            const ImVec2 cSize = ImGui::CalcTextSize(countStr.c_str(), countStr.c_str() + countStr.size());
+            const ImVec4 textCol = props.active
+                ? ((props.count > 0u) ? p.textPrimary : p.textSecondary)
+                : WithAlpha(p.textMuted, 0.60f);
+            dl->AddText(ImGui::GetFont(), ImGui::GetFontSize(), ImVec2(std::floor(iconStartX + iconSlotW + iconGap), std::floor(min.y + (h - cSize.y) * 0.5f)), ToU32(textCol), countStr.c_str(), countStr.c_str() + countStr.size());
+        }
+
+        ShowItemTooltip(props.tooltip);
+        ImGui::PopID();
+
+        if (res.clicked && props.onClick) props.onClick();
+        return res;
+    }
+
     WidgetResult HelpButtonWidget::operator()(const HelpButtonProps& props) {
         return IconButton({
             .id        = props.id.empty() ? "help" : props.id,

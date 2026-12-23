@@ -23,21 +23,19 @@ namespace Syn
         PointLightState state = vm.GetState();
         if (!state.hasComponent) return;
 
-        const auto& lightKeys = keys.inspector.point_light;
-
         UI::PropertyCard({
-            .title = lightKeys.card,
+            .title = keys.inspector.point_light.card,
             .icon  = UI::Icon::Lightbulb,
         }, [&](UI::PropertyScope& g) {
             g.Color3({
-                .label         = lightKeys.color,
+                .label         = keys.inspector.point_light.color,
                 .value         = state.color,
                 .onChange      = [&](glm::vec3 v) { vm.Dispatch(SetPointLightColorIntent{ v, true }); },
                 .onDeactivated = [&](glm::vec3 v) { vm.Dispatch(SetPointLightColorIntent{ v, false }); },
             });
 
             g.DragFloat({
-                .label         = lightKeys.strength,
+                .label         = keys.inspector.point_light.strength,
                 .value         = state.strength,
                 .speed         = 0.05f,
                 .min           = 0.0f,
@@ -48,7 +46,7 @@ namespace Syn
             });
 
             g.DragFloat({
-                .label         = lightKeys.radius,
+                .label         = keys.inspector.point_light.radius,
                 .value         = state.radius,
                 .speed         = 0.1f,
                 .min           = 0.0f,
@@ -59,7 +57,7 @@ namespace Syn
             });
 
             g.DragFloat({
-                .label         = lightKeys.weaken_dist,
+                .label         = keys.inspector.point_light.weaken_dist,
                 .value         = state.weakenDistance,
                 .speed         = 0.1f,
                 .min           = 0.0f,
@@ -72,7 +70,7 @@ namespace Syn
             g.Separator();
 
             g.Checkbox({
-                .label    = lightKeys.cast_shadows,
+                .label    = keys.inspector.point_light.cast_shadows,
                 .value    = state.useShadow,
                 .onChange = [&](bool v) { vm.Dispatch(SetPointLightUseShadowIntent{ v }); },
             });
@@ -80,7 +78,7 @@ namespace Syn
             if (state.useShadow) {
                 g.Indent([&] {
                     g.DragFloat({
-                        .label         = lightKeys.near_plane,
+                        .label         = keys.inspector.point_light.near_plane,
                         .value         = state.shadowNearPlane,
                         .speed         = 0.01f,
                         .min           = 0.01f,
@@ -91,7 +89,7 @@ namespace Syn
                     });
 
                     g.DragFloat({
-                        .label         = lightKeys.far_plane,
+                        .label         = keys.inspector.point_light.far_plane,
                         .value         = state.shadowFarPlane,
                         .speed         = 1.0f,
                         .min           = 1.0f,

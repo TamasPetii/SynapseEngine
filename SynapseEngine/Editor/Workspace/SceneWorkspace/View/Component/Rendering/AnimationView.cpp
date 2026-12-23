@@ -23,14 +23,12 @@ namespace Syn
         AnimationState state = vm.GetState();
         if (!state.hasComponent) return;
 
-        const auto& animKeys = keys.inspector.animation;
-
         UI::PropertyCard({
-            .title = animKeys.card,
+            .title = keys.inspector.animation.card,
             .icon  = UI::Icon::Animation,
         }, [&](UI::PropertyScope& g) {
             g.DragFloat({
-                .label         = animKeys.speed,
+                .label         = keys.inspector.animation.speed,
                 .value         = state.speed,
                 .speed         = 0.05f,
                 .min           = 0.0f,
@@ -41,7 +39,7 @@ namespace Syn
             });
 
             g.SelectPair<uint32_t>({
-                .label     = animKeys.clip,
+                .label     = keys.inspector.animation.clip,
                 .value     = state.animationIndex,
                 .items     = state.availableAnimations,
                 .noneValue = UINT32_MAX,

@@ -89,6 +89,9 @@ namespace Syn::UI
         const float headerHeight = m.cardHeaderHeight;
         const float rounding = m.cardRounding;
 
+        const float parentBottomY = ImGui::GetWindowPos().y + ImGui::GetWindowContentRegionMax().y;
+        ctx.PushCardBottomY(parentBottomY);
+
         ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
         ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
         ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, rounding);
@@ -170,6 +173,7 @@ namespace Syn::UI
         }
 
         ImGui::EndChild();
+        GetContext().PopCardBottomY();
 
         DrawSoftShadow(ImGui::GetWindowDrawList(), ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), m.cardRounding, m.shadowSpread, m.shadowOffsetY, 1.25f);
 
