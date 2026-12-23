@@ -47,6 +47,7 @@ namespace Syn::UI
     void PushId(uint64_t id, UiAction body);
     void OnHover(UiAction tooltipBody);
     void OnEmptySpaceClick(UiAction onClick);
+    void OnWindowShortcut(ImGuiKey key, UiAction onPress);
     void ClippedList(int itemCount, float itemHeight, float rowSpacing, UiFn<void(int)> drawRow);
     void ScrollChild(std::string_view id, ImVec2 size, UiAction body);
     void DragDropSource(std::string_view type, const void* payload, size_t size, UiAction previewBody = {});

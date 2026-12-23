@@ -30,6 +30,7 @@ namespace Syn::UI
         T value{};
         UiText label{};
         const char* icon = Icon::None;
+        bool disabled = false;
     };
 
     template <typename T>
@@ -74,11 +75,12 @@ namespace Syn::UI
 
             ImGui::PushID(static_cast<int>(i));
             const auto res = ToggleButton({
-                .label  = opt.label,
-                .icon   = opt.icon,
-                .active = active,
-                .width  = tabW,
-                .height = props.height,
+                .label    = opt.label,
+                .icon     = opt.icon,
+                .active   = active,
+                .disabled = opt.disabled,
+                .width    = tabW,
+                .height   = props.height,
             });
             ImGui::PopID();
 

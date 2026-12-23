@@ -19,31 +19,25 @@
 #include "EditorCore/ViewModels/VideoWorkspace/VideoViewport/VideoViewportViewModel.h"
 #include <cstdint>
 
-namespace Syn {
+namespace Syn
+{
     enum class VideoDisplayFitMode : uint8_t {
         AspectFit,
         FillViewport
     };
 
-    class VideoViewportView : public IView<VideoViewportViewModel> {
+    class VideoViewportView : public IView<VideoViewportViewModel>
+    {
     public:
         void Draw(VideoViewportViewModel& vm) override;
 
     private:
-        void RenderHeaderBar(VideoViewportViewModel& vm, const VideoViewportState& state);
-        void RenderSettingsPopup();
-        void RenderVideoStage(VideoViewportViewModel& vm, const VideoViewportState& state, float height);
-        void RenderScrubberBar(VideoViewportViewModel& vm, const VideoViewportState& state, float leftX, float width, float topY, float height);
+        void DrawSettingsPopup();
 
     private:
-        bool _cardState = true;
-        uint32_t _lastVideoId = INVALID_VIDEO_ID;
-
         VideoDisplayFitMode _fitMode = VideoDisplayFitMode::AspectFit;
         bool _showSafeGuides = false;
         bool _showFrameHud = true;
         float _skipStepSeconds = 5.0f;
-
-        bool _isScrubbing = false;
     };
 }

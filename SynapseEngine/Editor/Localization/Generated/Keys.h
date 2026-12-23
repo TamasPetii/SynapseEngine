@@ -145,6 +145,33 @@ namespace Syn
                 TextKey window { "audio.hierarchy.window" };
             } hierarchy{};
 
+            struct PlayerKeys {
+                TextKey db_guides { "audio.player.db_guides" };
+                TextKey default_title { "audio.player.default_title" };
+                TextKey empty { "audio.player.empty" };
+                TextKey fit_tip { "audio.player.fit_tip" };
+                TextKey jump_end_tip { "audio.player.jump_end_tip" };
+                TextKey jump_start_tip { "audio.player.jump_start_tip" };
+                TextKey live_level_meter { "audio.player.live_level_meter" };
+                TextKey loop_off_tip { "audio.player.loop_off_tip" };
+                TextKey loop_on_tip { "audio.player.loop_on_tip" };
+                TextKey mirrored { "audio.player.mirrored" };
+                TextKey no_selection { "audio.player.no_selection" };
+                TextKey pause_tip { "audio.player.pause_tip" };
+                TextKey play_tip { "audio.player.play_tip" };
+                TextKey settings_tip { "audio.player.settings_tip" };
+                TextKey settings_title { "audio.player.settings_title" };
+                TextKey skip_back_fmt { "audio.player.skip_back_fmt" };
+                TextKey skip_forward_fmt { "audio.player.skip_forward_fmt" };
+                TextKey skip_step { "audio.player.skip_step" };
+                TextKey speed_tip { "audio.player.speed_tip" };
+                TextKey stereo_lr { "audio.player.stereo_lr" };
+                TextKey stop_tip { "audio.player.stop_tip" };
+                TextKey waveform_card { "audio.player.waveform_card" };
+                TextKey waveform_display { "audio.player.waveform_display" };
+                TextKey window { "audio.player.window" };
+            } player{};
+
             struct PropertiesKeys {
                 TextKey asset_name { "audio.properties.asset_name" };
                 TextKey audio_id { "audio.properties.audio_id" };
@@ -1390,6 +1417,35 @@ namespace Syn
                 TextKey switch_list_tip { "video.hierarchy.switch_list_tip" };
                 TextKey window { "video.hierarchy.window" };
             } hierarchy{};
+
+            struct PlayerKeys {
+                TextKey aspect_fit { "video.player.aspect_fit" };
+                TextKey decoding { "video.player.decoding" };
+                TextKey default_title { "video.player.default_title" };
+                TextKey empty { "video.player.empty" };
+                TextKey fill { "video.player.fill" };
+                TextKey frame_hud { "video.player.frame_hud" };
+                TextKey jump_start_tip { "video.player.jump_start_tip" };
+                TextKey loop_off_tip { "video.player.loop_off_tip" };
+                TextKey loop_on_tip { "video.player.loop_on_tip" };
+                TextKey no_selection { "video.player.no_selection" };
+                TextKey pause_tip { "video.player.pause_tip" };
+                TextKey play_tip { "video.player.play_tip" };
+                TextKey playback_card { "video.player.playback_card" };
+                TextKey safe_guides { "video.player.safe_guides" };
+                TextKey settings_tip { "video.player.settings_tip" };
+                TextKey settings_title { "video.player.settings_title" };
+                TextKey skip_back_fmt { "video.player.skip_back_fmt" };
+                TextKey skip_forward_fmt { "video.player.skip_forward_fmt" };
+                TextKey skip_step { "video.player.skip_step" };
+                TextKey speed_tip { "video.player.speed_tip" };
+                TextKey step_frame_tip { "video.player.step_frame_tip" };
+                TextKey stop_tip { "video.player.stop_tip" };
+                TextKey switch_aspect_fit_tip { "video.player.switch_aspect_fit_tip" };
+                TextKey switch_fill_tip { "video.player.switch_fill_tip" };
+                TextKey viewport_scaling { "video.player.viewport_scaling" };
+                TextKey window { "video.player.window" };
+            } player{};
 
             struct PropertiesKeys {
                 TextKey active_frame_vram { "video.properties.active_frame_vram" };

@@ -1310,6 +1310,32 @@
       "spatialization": "Spatialization",
       "spatialized_3d": "3D Spatialized",
       "non_spatialized_2d": "2D Non-Spatialized"
+    },
+    "player": {
+      "window": "Audio Player",
+      "waveform_card": "Waveform",
+      "empty": "Select an audio clip from Audio Resources to inspect and play.",
+      "no_selection": "No audio selected",
+      "default_title": "Audio Clip",
+      "jump_start_tip": "Jump to Start",
+      "skip_back_fmt": "Skip Back {:.0f}s",
+      "play_tip": "Play (Space)",
+      "pause_tip": "Pause (Space)",
+      "stop_tip": "Stop & Rewind",
+      "skip_forward_fmt": "Skip Forward {:.0f}s",
+      "jump_end_tip": "Jump to End",
+      "loop_on_tip": "Loop Playback (On)",
+      "loop_off_tip": "Loop Playback (Off)",
+      "speed_tip": "Playback speed / pitch",
+      "fit_tip": "Fit Waveform Range",
+      "settings_tip": "Audio Player Settings",
+      "settings_title": "Audio Player Settings",
+      "waveform_display": "Waveform Display",
+      "mirrored": "Mirrored",
+      "stereo_lr": "Stereo L/R",
+      "skip_step": "Skip Step",
+      "live_level_meter": "Live Level Meter",
+      "db_guides": "dB Reference Guides"
     }
   },
   "video": {
@@ -1397,6 +1423,34 @@
       "source_type": "Source Type",
       "network_stream": "Network Stream",
       "local_file": "Local File"
+    },
+    "player": {
+      "window": "Video Player",
+      "playback_card": "Playback",
+      "empty": "Select a video clip from Video Resources to preview and play.",
+      "no_selection": "No video selected",
+      "default_title": "Video Clip",
+      "decoding": "Decoding video stream...",
+      "jump_start_tip": "Jump to Start",
+      "skip_back_fmt": "Skip Back {:.0f}s",
+      "play_tip": "Play (Space)",
+      "pause_tip": "Pause (Space)",
+      "stop_tip": "Stop & Rewind",
+      "skip_forward_fmt": "Skip Forward {:.0f}s",
+      "step_frame_tip": "Step +1 Frame (Right Arrow)",
+      "loop_on_tip": "Loop Playback (On)",
+      "loop_off_tip": "Loop Playback (Off)",
+      "speed_tip": "Playback speed",
+      "switch_aspect_fit_tip": "Switch to Aspect Fit",
+      "switch_fill_tip": "Switch to Fill Viewport",
+      "settings_tip": "Video Player Settings",
+      "settings_title": "Video Player Settings",
+      "viewport_scaling": "Viewport Scaling",
+      "aspect_fit": "Aspect Fit",
+      "fill": "Fill",
+      "skip_step": "Skip Step",
+      "frame_hud": "Frame Info Overlay",
+      "safe_guides": "Safe Area Guides"
     }
   }
 }
