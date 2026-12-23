@@ -65,6 +65,7 @@
 // Data
 #include "Data/DataTable.h"
 #include "Data/ItemCardGrid.h"
+#include "Data/ResourceBrowser.h"
 #include "Data/TreeTable.h"
 #include "Data/TreeView.h"
 

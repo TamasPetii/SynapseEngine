@@ -235,19 +235,25 @@ namespace Syn::UI
         if (props.itemCount <= 0 || !drawItem) return;
 
         const float availW = std::max(1.0f, ImGui::GetContentRegionAvail().x);
-        const float cellW = ItemCardWidget::Width(props.thumbnailSize) + props.spacing;
-        const int cols = std::max(1, static_cast<int>(std::floor((availW + props.spacing) / std::max(1.0f, cellW))));
+        const float cardW = ItemCardWidget::Width(props.thumbnailSize);
+        const float cardH = ItemCardWidget::Height(props.thumbnailSize);
+        const float stepW = cardW + props.spacing;
+        const int cols = std::max(1, static_cast<int>(std::floor((availW + props.spacing) / std::max(1.0f, stepW))));
+        const int rows = (props.itemCount + cols - 1) / cols;
 
-        ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(props.spacing * 0.5f, props.spacing * 0.5f));
-        std::string tableId("##CardGrid_");
-        tableId.append(props.id.empty() ? "default" : props.id);
+        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(props.spacing, props.spacing));
+        ImGuiListClipper clipper;
+        clipper.Begin(rows, cardH + props.spacing);
 
-        if (ImGui::BeginTable(tableId.c_str(), cols, ImGuiTableFlags_NoSavedSettings)) {
-            for (int i = 0; i < props.itemCount; ++i) {
-                ImGui::TableNextColumn();
-                drawItem(i);
+        while (clipper.Step()) {
+            for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; ++row) {
+                const int startIdx = row * cols;
+                const int endIdx = std::min(startIdx + cols, props.itemCount);
+                for (int i = startIdx; i < endIdx; ++i) {
+                    if (i > startIdx) ImGui::SameLine(0.0f, props.spacing);
+                    drawItem(i);
+                }
             }
-            ImGui::EndTable();
         }
 
         ImGui::PopStyleVar();

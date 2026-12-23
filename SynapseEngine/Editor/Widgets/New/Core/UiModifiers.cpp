@@ -271,6 +271,11 @@ namespace Syn::UI
         }
     }
 
+    float RemainingWidth(float reserveRight, float minWidth) {
+        const float avail = ImGui::GetContentRegionAvail().x - reserveRight;
+        return std::max(minWidth, avail);
+    }
+
     float RemainingHeight(float bottomMargin, float minHeight) {
         const auto& ctx = GetContext();
         if (ctx.HasCardBottomY()) {

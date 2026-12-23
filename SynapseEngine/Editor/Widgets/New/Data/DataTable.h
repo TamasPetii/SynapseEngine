@@ -40,6 +40,10 @@ namespace Syn::UI
         std::string text{};
         const char* icon = Icon::None;
         std::optional<ImVec4> iconColor{};
+        ImTextureID thumbnail = 0;
+        ImVec2 thumbUv0 = ImVec2(0.0f, 0.0f);
+        ImVec2 thumbUv1 = ImVec2(1.0f, 1.0f);
+        bool showThumbnailSlot = false;
         bool mono = false;
         bool semiBold = false;
         TextTone tone = TextTone::Secondary;

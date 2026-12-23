@@ -16,29 +16,19 @@
 
 #pragma once
 #include "Editor/Workspace/IView.h"
-#include "Editor/Widgets/CardWidget.h"
 #include "EditorCore/ViewModels/AnimationWorkspace/AnimationProperties/AnimationPropertiesViewModel.h"
-#include <unordered_map>
-#include <string>
-#include <string_view>
 
-namespace Syn {
-    class AnimationPropertiesView : public IView<AnimationPropertiesViewModel> {
+namespace Syn
+{
+    class AnimationPropertiesView : public IView<AnimationPropertiesViewModel>
+    {
     public:
         void Draw(AnimationPropertiesViewModel& vm) override;
 
     private:
-        void RenderTopBar(UI::CardExpandCommand& outExpandCmd);
-        void RenderKeyframeTransformCard(AnimationPropertiesViewModel& vm, const AnimationPropertiesState& state);
-        void RenderNodeTransformCard(AnimationPropertiesViewModel& vm, const AnimationPropertiesState& state);
-        void RenderSelectedNodeCard(const AnimationPropertiesState& state);
-        void RenderAnimationOverviewCard(AnimationPropertiesViewModel& vm, const AnimationPropertiesState& state);
-
-        void DrawReadOnlyRow(const char* label, const std::string& value, bool mono = false, const char* tooltip = nullptr) const;
-        bool MatchesFilter(std::string_view label, std::string_view value = {}) const;
-
-    private:
-        std::unordered_map<std::string, bool> _cardStates;
-        char _searchBuffer[128] = "";
+        void DrawKeyframeTransformCard(AnimationPropertiesViewModel& vm, const AnimationPropertiesState& state);
+        void DrawNodeTransformCard(AnimationPropertiesViewModel& vm, const AnimationPropertiesState& state);
+        void DrawSelectedNodeCard(const AnimationPropertiesState& state);
+        void DrawAnimationOverviewCard(AnimationPropertiesViewModel& vm, const AnimationPropertiesState& state);
     };
 }

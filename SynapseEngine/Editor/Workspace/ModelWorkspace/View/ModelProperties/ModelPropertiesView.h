@@ -16,28 +16,18 @@
 
 #pragma once
 #include "Editor/Workspace/IView.h"
-#include "Editor/Widgets/CardWidget.h"
 #include "EditorCore/ViewModels/ModelWorkspace/ModelProperties/ModelPropertiesViewModel.h"
-#include <unordered_map>
-#include <string>
-#include <string_view>
 
-namespace Syn {
-    class ModelPropertiesView : public IView<ModelPropertiesViewModel> {
+namespace Syn
+{
+    class ModelPropertiesView : public IView<ModelPropertiesViewModel>
+    {
     public:
         void Draw(ModelPropertiesViewModel& vm) override;
 
     private:
-        void RenderTopBar(UI::CardExpandCommand& outExpandCmd);
-        void RenderNodeTransformCard(ModelPropertiesViewModel& vm, const ModelPropertiesState& state);
-        void RenderSelectedNodeCard(const ModelPropertiesState& state);
-        void RenderModelOverviewCard(ModelPropertiesViewModel& vm, const ModelPropertiesState& state);
-
-        void DrawReadOnlyRow(const char* label, const std::string& value, bool mono = true, const char* tooltip = nullptr) const;
-        bool MatchesFilter(std::string_view label, std::string_view value = {}) const;
-
-    private:
-        std::unordered_map<std::string, bool> _cardStates;
-        char _searchBuffer[128] = {};
+        void DrawNodeTransformCard(ModelPropertiesViewModel& vm, const ModelPropertiesState& state);
+        void DrawSelectedNodeCard(const ModelPropertiesState& state);
+        void DrawModelOverviewCard(ModelPropertiesViewModel& vm, const ModelPropertiesState& state);
     };
 }
