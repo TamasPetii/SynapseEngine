@@ -44,6 +44,7 @@ namespace Syn::UI
         bool readOnly = false;
         bool disabled = false;
         bool selectAllOnFocus = false;
+        bool autoFocus = false;
         ImGuiInputTextFlags flags = ImGuiInputTextFlags_None;
         UiFn<void(std::string)> onChange{};
         UiFn<void(std::string)> onSubmit{};

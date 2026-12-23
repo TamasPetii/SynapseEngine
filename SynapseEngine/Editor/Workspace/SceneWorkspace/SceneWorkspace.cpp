@@ -17,14 +17,15 @@
 #include "SceneWorkspace.h"
 #include "Editor/Manager/EditorIcons.h"
 
+#include "Editor/Localization/Generated/Keys.h"
 #include "Editor/Workspace/Common/ContentBrowser/ContentBrowserView.h"
 #include "EditorCore/ViewModels/Common/ContentBrowser/ContentBrowserViewModel.h"
 
+#include "Editor/Workspace/Common/Viewport/ViewportView.h"
+#include "EditorCore/ViewModels/Common/Viewport/ViewportViewModel.h"
+
 #include "View/Component/ComponentView.h"
 #include "EditorCore/ViewModels/SceneWorkspace/Component/ComponentViewModel.h"
-
-#include "View/Viewport/ViewportView.h"
-#include "EditorCore/ViewModels/SceneWorkspace/Viewport/ViewportViewModel.h"
 
 #include "View/Settings/SettingsView.h"
 #include "EditorCore/ViewModels/SceneWorkspace/Settings/SettingsViewModel.h"
@@ -64,7 +65,7 @@ namespace Syn {
     {
         using ContentBrowserWin = EditorWindow<ContentBrowserView, ContentBrowserViewModel>;
         AddWindow<ContentBrowserWin>(
-            ContentBrowserView{ _iconManager, SYN_ICON_FOLDER_OPEN " Content Browser###Content_Scene" },
+            ContentBrowserView{ _iconManager, "Content_Scene" },
             ContentBrowserViewModel{ _context->GetApi<IFileSystemApi>(), _assetPath }
         );
 
@@ -97,14 +98,22 @@ namespace Syn {
 
         using ViewportWin = EditorWindow<ViewportView, ViewportViewModel>;
         AddWindow<ViewportWin>(
-            ViewportView{},
-            ViewportViewModel{
-                _context->GetApi<IRenderApi>(),
-                _context->GetApi<ISelectionApi>(),
-                _context->GetApi<ITransformApi>(),
-                _context->GetApi<ISettingsApi>(),
-                _context->GetApi<IHierarchyApi>()
-            }
+            ViewportView({
+                .title                 = keys.viewport.title_scene,
+                .id                    = "Viewport_Scene",
+                .icon                  = UI::Icon::Gamepad,
+                .enablePicking         = true,
+                .enableGizmo           = true,
+                .showSimulationToolbar = true,
+                .showSettingsToolbar   = true,
+            }),
+            ViewportViewModel({
+                .renderApi    = _context->GetApi<IRenderApi>(),
+                .selectionApi = _context->GetApi<ISelectionApi>(),
+                .transformApi = _context->GetApi<ITransformApi>(),
+                .settingsApi  = _context->GetApi<ISettingsApi>(),
+                .hierarchyApi = _context->GetApi<IHierarchyApi>(),
+            })
         );
 
         using SettingsWin = EditorWindow<SettingsView, SettingsViewModel>;

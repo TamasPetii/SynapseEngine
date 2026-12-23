@@ -38,6 +38,8 @@ namespace Syn::UI
 
     struct TableCell {
         std::string text{};
+        const char* icon = Icon::None;
+        std::optional<ImVec4> iconColor{};
         bool mono = false;
         bool semiBold = false;
         TextTone tone = TextTone::Secondary;

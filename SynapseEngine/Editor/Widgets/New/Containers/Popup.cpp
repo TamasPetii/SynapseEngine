@@ -38,6 +38,11 @@ namespace Syn::UI
     bool PopupWidget::operator()(const PopupProps& props, UiAction body) {
         PushStyle(props.padding, GetTheme().metrics.popupRounding);
 
+        if (props.width > 0.0f) {
+            const float outerW = props.width + props.padding.x * 2.0f;
+            ImGui::SetNextWindowSizeConstraints(ImVec2(outerW, 0.0f), ImVec2(outerW, FLT_MAX));
+        }
+
         const ImGuiID rootId = ImGui::GetCurrentWindow()->RootWindow->ID;
         ImGui::PushOverrideID(rootId);
 
@@ -89,16 +94,24 @@ namespace Syn::UI
         ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
         if (props.width > 0.0f) ImGui::SetNextWindowSizeConstraints(ImVec2(props.width, 0.0f), ImVec2(props.width * 2.0f, FLT_MAX));
 
-        const std::string label = props.title.ToImGuiLabel(props.id);
+        const ImGuiID rootId = ImGui::GetCurrentWindow()->RootWindow->ID;
+        ImGui::PushOverrideID(rootId);
+
+        const bool noTitle = (props.flags & ImGuiWindowFlags_NoTitleBar) != 0;
+        const std::string label = (noTitle && !props.id.empty())
+            ? std::string(props.id)
+            : props.title.ToImGuiLabel(props.id);
         const bool opened = ImGui::BeginPopupModal(label.c_str(), props.open, props.flags);
 
         if (opened) {
             if (props.width > 0.0f) ImGui::PushItemWidth(props.width - props.padding.x * 2.0f);
             if (body) body();
             if (props.width > 0.0f) ImGui::PopItemWidth();
+            if (props.closeOnEscape && ImGui::IsKeyPressed(ImGuiKey_Escape)) ImGui::CloseCurrentPopup();
             ImGui::EndPopup();
         }
 
+        ImGui::PopID();
         ImGui::PopStyleColor(2);
         ImGui::PopStyleVar(2);
         return opened;

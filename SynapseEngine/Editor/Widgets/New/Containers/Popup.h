@@ -42,6 +42,7 @@ namespace Syn::UI
         float width = 360.0f;
         ImVec2 padding = ImVec2(14.0f, 12.0f);
         bool* open = nullptr;
+        bool closeOnEscape = true;
         ImGuiWindowFlags flags = ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings;
     };
 

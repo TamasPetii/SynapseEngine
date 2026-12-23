@@ -47,7 +47,7 @@ namespace Syn {
     {
         using ContentBrowserWin = EditorWindow<ContentBrowserView, ContentBrowserViewModel>;
         AddWindow<ContentBrowserWin>(
-            ContentBrowserView{ _iconManager, SYN_ICON_FOLDER_OPEN " Content Browser###Content_Texture" },
+            ContentBrowserView{ _iconManager, "Content_Texture" },
             ContentBrowserViewModel{ _context->GetApi<IFileSystemApi>(), _assetPath }
         );
 

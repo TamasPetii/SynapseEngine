@@ -43,7 +43,7 @@ namespace Syn {
     void VideoWorkspace::Initialize() {
         using ContentBrowserWin = EditorWindow<ContentBrowserView, ContentBrowserViewModel>;
         AddWindow<ContentBrowserWin>(
-            ContentBrowserView{ _iconManager, SYN_ICON_FOLDER_OPEN " Content Browser###Content_Video" },
+            ContentBrowserView{ _iconManager, "Content_Video" },
             ContentBrowserViewModel{ _context->GetApi<IFileSystemApi>(), _assetPath }
         );
 

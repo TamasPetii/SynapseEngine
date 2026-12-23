@@ -30,6 +30,8 @@ namespace Syn::UI
     struct BreadcrumbBarProps {
         std::string_view id{};
         UiSpan<BreadcrumbItem> items{};
+        float width = 0.0f;
+        UiText overflowTooltip{};
         UiFn<void(size_t index)> onSelect{};
     };
 
