@@ -24,6 +24,7 @@ namespace Syn::UI
         _expandStack.clear();
         _indentStack.clear();
         _disabledStack.clear();
+        _cardBottomStack.clear();
     }
 
     void UiContext::PushExpandCommand(ExpandCommand cmd) {
@@ -60,6 +61,22 @@ namespace Syn::UI
 
     bool UiContext::IsDisabled() const noexcept {
         return !_disabledStack.empty() && _disabledStack.back();
+    }
+
+    void UiContext::PushCardBottomY(float bottomY) {
+        _cardBottomStack.push_back(bottomY);
+    }
+
+    void UiContext::PopCardBottomY() {
+        if (!_cardBottomStack.empty()) _cardBottomStack.pop_back();
+    }
+
+    bool UiContext::HasCardBottomY() const noexcept {
+        return !_cardBottomStack.empty();
+    }
+
+    float UiContext::CurrentCardBottomY() const noexcept {
+        return _cardBottomStack.empty() ? 0.0f : _cardBottomStack.back();
     }
 
     UiContext& GetContext() {

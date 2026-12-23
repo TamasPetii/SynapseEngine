@@ -23,14 +23,12 @@ namespace Syn
         ConvexColliderState state = vm.GetState();
         if (!state.hasComponent) return;
 
-        const auto& convKeys = keys.inspector.convex_collider;
-
         UI::PropertyCard({
-            .title = convKeys.card,
+            .title = keys.inspector.convex_collider.card,
             .icon  = UI::Icon::ConvexCollider,
         }, [&](UI::PropertyScope& g) {
             g.SliderInt({
-                .label    = convKeys.target_lod,
+                .label    = keys.inspector.convex_collider.target_lod,
                 .value    = static_cast<int>(state.targetLodLevel),
                 .min      = 0,
                 .max      = 3,
@@ -40,7 +38,7 @@ namespace Syn
             g.Separator();
 
             g.DragVec3({
-                .label         = convKeys.local_offset,
+                .label         = keys.inspector.convex_collider.local_offset,
                 .value         = state.localOffset,
                 .speed         = 0.1f,
                 .min           = -1000.0f,

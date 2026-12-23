@@ -20,15 +20,14 @@
 namespace Syn
 {
     void TransformView::Draw(TransformViewModel& vm) {
-        const auto& trKeys = keys.inspector.transform;
         TransformState state = vm.GetState();
 
         UI::PropertyCard({
-            .title = trKeys.card,
+            .title = keys.inspector.transform.card,
             .icon  = UI::Icon::ArrowsAlt,
         }, [&](UI::PropertyScope& g) {
             g.Vec3({
-                .label         = trKeys.position,
+                .label         = keys.inspector.transform.position,
                 .value         = state.position,
                 .resetValue    = 0.0f,
                 .onChange      = [&](glm::vec3 v) { vm.Dispatch(SetPositionIntent{ v, true }); },
@@ -36,7 +35,7 @@ namespace Syn
             });
 
             g.Vec3({
-                .label         = trKeys.rotation,
+                .label         = keys.inspector.transform.rotation,
                 .value         = state.rotation,
                 .resetValue    = 0.0f,
                 .onChange      = [&](glm::vec3 v) { vm.Dispatch(SetRotationIntent{ v, true }); },
@@ -44,7 +43,7 @@ namespace Syn
             });
 
             g.Vec3({
-                .label         = trKeys.scale,
+                .label         = keys.inspector.transform.scale,
                 .value         = state.scale,
                 .resetValue    = 1.0f,
                 .onChange      = [&](glm::vec3 v) { vm.Dispatch(SetScaleIntent{ v, true }); },

@@ -44,12 +44,18 @@ namespace Syn::UI
         void PopDisabled();
         bool IsDisabled() const noexcept;
 
+        void PushCardBottomY(float bottomY);
+        void PopCardBottomY();
+        bool HasCardBottomY() const noexcept;
+        float CurrentCardBottomY() const noexcept;
+
     private:
         UiStateStore _state;
         UiSearchState _search;
         std::vector<int> _indentStack;
         std::vector<bool> _disabledStack;
         std::vector<ExpandCommand> _expandStack;
+        std::vector<float> _cardBottomStack;
     };
 
     UiContext& GetContext();

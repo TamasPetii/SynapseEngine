@@ -15,728 +15,582 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #include "LoggerView.h"
-#include "Editor/Manager/EditorIcons.h"
 #include "Editor/Style/EditorTheme.h"
-#include "Editor/Style/DrawPrimitives.h"
-#include "Editor/Widgets/CardWidget.h"
-#include "Editor/Widgets/SurfaceWidgets.h"
-#include "Editor/Widgets/Controls.h"
+#include "Editor/Widgets/New/UiWidgets.h"
 #include "Engine/Logger/LogUtils.h"
-
-#include <imgui.h>
-#include <imgui_internal.h>
 #include <algorithm>
-#include <cmath>
-#include <cstring>
+#include <array>
 #include <format>
+#include <span>
+#include <string>
+#include <vector>
 
-namespace Syn {
-
-    namespace {
-        void BeginStyledPopup() {
-            const auto& p = Syn::UI::GetTheme().palette;
-            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(10.0f, 8.0f));
-            ImGui::PushStyleVar(ImGuiStyleVar_PopupRounding, 7.0f);
-            ImGui::PushStyleColor(ImGuiCol_PopupBg, p.bgPopup);
-            ImGui::PushStyleColor(ImGuiCol_Border, p.borderControl);
-        }
-
-        void EndStyledPopup() {
-            ImGui::PopStyleColor(2);
-            ImGui::PopStyleVar(2);
-        }
-
-        void AddTooltipRow(const char* label, const std::string& value, const ImVec4* customColor = nullptr) {
-            const auto& theme = Syn::UI::GetTheme();
-            const auto& p = theme.palette;
-            ImGui::TableNextRow();
-            ImGui::TableSetColumnIndex(0);
-            ImGui::TextColored(p.textMuted, "%s", label);
-            ImGui::TableSetColumnIndex(1);
-            {
-                Syn::UI::ScopedFont mono(theme.fonts.mono);
-                ImGui::TextColored(customColor ? *customColor : p.textSecondary, "%s", value.c_str());
-            }
-        }
-    }
-
+namespace Syn
+{
     void LoggerView::Draw(LoggerViewModel& vm) {
         const LoggerState& state = vm.GetState();
 
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f, 8.0f));
-        const ImGuiWindowFlags windowFlags = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse;
+        UI::Window({
+            .title   = keys.logger.window,
+            .icon    = UI::Icon::Terminal,
+            .padding = ImVec2(8.0f, 8.0f),
+            .flags   = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse,
+        }, [&] {
+            DrawTopBar(vm, state);
 
-        if (ImGui::Begin(SYN_ICON_TERMINAL " Output Log", nullptr, windowFlags)) {
-            auto getCardState = [this](const char* name) -> bool& {
-                std::string key(name);
-                if (_cardStates.find(key) == _cardStates.end()) _cardStates[key] = true;
-                return _cardStates[key];
-            };
+            UI::Space();
 
-            const float mainContentBottomY = ImGui::GetWindowPos().y + ImGui::GetWindowContentRegionMax().y;
-
-            RenderTopBar(vm, state);
-
-            ImGui::Spacing();
-
-            constexpr const char* CardLogTitle = "Engine Logs";
-            if (Syn::UI::BeginCard(CardLogTitle, SYN_ICON_TERMINAL, getCardState(CardLogTitle))) {
+            UI::Card({
+                .title = keys.logger.logs_card,
+                .icon  = UI::Icon::Terminal,
+            }, [&] {
                 const LoggerEntry* selectedEntry = state.settings.showDetailPane ? vm.FindSelectedEntry() : nullptr;
-                const float availH = std::max(80.0f, mainContentBottomY - ImGui::GetCursorScreenPos().y - 12.0f);
+                const float availH = UI::RemainingHeight(12.0f, 80.0f);
 
                 if (selectedEntry && availH > 160.0f) {
                     const float detailH = std::clamp(availH * 0.30f, 76.0f, 130.0f);
                     const float tableH = std::max(72.0f, availH - detailH - 6.0f);
-                    RenderLogTable(vm, state, tableH);
-                    ImGui::Spacing();
-                    RenderDetailPane(vm, *selectedEntry, detailH);
+                    DrawLogTable(vm, state, tableH);
+                    UI::Space();
+                    DrawDetailPane(vm, *selectedEntry, detailH);
                 } else {
-                    RenderLogTable(vm, state, availH);
+                    DrawLogTable(vm, state, availH);
                 }
-            }
-            Syn::UI::EndCard();
-        }
-        ImGui::End();
-        ImGui::PopStyleVar();
+            });
+        });
     }
 
-    void LoggerView::RenderTopBar(LoggerViewModel& vm, const LoggerState& state) {
-        const float barH = ImGui::GetFrameHeight();
-        const ImVec2 btnSize(barH + 2.0f, barH);
-        constexpr float kGap = 3.0f;
+    void LoggerView::DrawTopBar(LoggerViewModel& vm, const LoggerState& state) {
+        const float barH = UI::FrameHeight();
+        const float btnW = barH + 2.0f;
 
-        ImGui::BeginChild("##LoggerTopBar", ImVec2(0.0f, barH), false,
-            ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+        auto drawLevelPill = [&](TextKey levelKey, LogLevel level, bool active, uint32_t count) {
+            const std::string_view levelName = LanguageManager::Instance().Get(levelKey);
+            UI::FilterPill({
+                .id      = levelKey.id,
+                .icon    = GetIconForLevel(level),
+                .tooltip = UI::Raw(std::format("{} {} logs ({})", active ? "Hide" : "Show", levelName, count)),
+                .tone    = GetToneForLevel(level),
+                .count   = count,
+                .active  = active,
+                .onClick = [&] { vm.Dispatch(LoggerToggleLevelIntent{ level, !active }); },
+            });
+        };
 
-        // 1. Severity filter pills with live counts
-        DrawLevelFilterPill(vm, "##LogInfo", SYN_ICON_INFO_CIRCLE, "Info",
-            LogLevel::Info, state.filters.showInfo, state.counts.info);
-        ImGui::SameLine(0.0f, kGap);
+        UI::Toolbar({
+            .id          = keys.logger.window.id,
+            .itemSpacing = 3.0f,
+        }, [&](UI::ToolbarScope& t) {
+            t.Left([&] {
+                drawLevelPill(keys.logger.level_info, LogLevel::Info, state.filters.showInfo, state.counts.info);
+                t.NextItem();
 
-        DrawLevelFilterPill(vm, "##LogWarn", SYN_ICON_EXCLAMATION_TRIANGLE, "Warning",
-            LogLevel::Warning, state.filters.showWarning, state.counts.warning);
-        ImGui::SameLine(0.0f, kGap);
+                drawLevelPill(keys.logger.level_warning, LogLevel::Warning, state.filters.showWarning, state.counts.warning);
+                t.NextItem();
 
-        DrawLevelFilterPill(vm, "##LogErr", SYN_ICON_TIMES_CIRCLE, "Error",
-            LogLevel::Error, state.filters.showError, state.counts.error);
-        ImGui::SameLine(0.0f, kGap);
+                drawLevelPill(keys.logger.level_error, LogLevel::Error, state.filters.showError, state.counts.error);
+                t.NextItem();
 
-        DrawLevelFilterPill(vm, "##LogCrit", SYN_ICON_BUG, "Critical",
-            LogLevel::Critical, state.filters.showCritical, state.counts.critical);
+                drawLevelPill(keys.logger.level_critical, LogLevel::Critical, state.filters.showCritical, state.counts.critical);
 
-        ImGui::SameLine(0.0f, 8.0f);
+                UI::SameLine(8.0f);
 
-        // 2. Search bar sharing space with right-side toolbar icon buttons
-        const float rightButtonsW = (btnSize.x * 6.0f) + (kGap * 5.0f);
-        const float availForSearch = ImGui::GetContentRegionAvail().x - rightButtonsW - 8.0f;
-
-        if (availForSearch >= 64.0f) {
-            char searchBuffer[256];
-            std::strncpy(searchBuffer, state.filters.searchQuery.c_str(), sizeof(searchBuffer));
-            searchBuffer[sizeof(searchBuffer) - 1] = '\0';
-
-            if (Syn::UI::SearchInput("##LogSearch", "Filter logs by message or source...",
-                searchBuffer, sizeof(searchBuffer), availForSearch)) {
-                vm.Dispatch(LoggerSetSearchQueryIntent{ std::string(searchBuffer) });
-            }
-            ImGui::SameLine(0.0f, 8.0f);
-        }
-
-        // 3. Action icons (Collapse, Auto-Scroll, Pause, Copy, Clear, Settings)
-        if (Syn::UI::IconButton("##LogCollapse", SYN_ICON_LAYER_GROUP,
-            state.settings.collapseDuplicates ? "Collapse Duplicates: ON" : "Collapse Duplicate Messages",
-            state.settings.collapseDuplicates, btnSize)) {
-            vm.Dispatch(LoggerSetCollapseDuplicatesIntent{ !state.settings.collapseDuplicates });
-        }
-
-        ImGui::SameLine(0.0f, kGap);
-        if (Syn::UI::IconButton("##LogAutoScroll", SYN_ICON_ARROW_DOWN,
-            state.settings.autoScroll ? "Auto-Scroll: ON" : "Auto-Scroll: OFF",
-            state.settings.autoScroll, btnSize)) {
-            vm.Dispatch(LoggerSetAutoScrollIntent{ !state.settings.autoScroll });
-        }
-
-        ImGui::SameLine(0.0f, kGap);
-        const bool isPaused = state.settings.pauseUpdates;
-        if (Syn::UI::IconButton("##LogPause", isPaused ? SYN_ICON_PLAY : SYN_ICON_PAUSE,
-            isPaused ? "Resume incoming logs" : "Pause incoming logs",
-            isPaused, btnSize)) {
-            vm.Dispatch(LoggerSetPauseIntent{ !isPaused });
-        }
-
-        ImGui::SameLine(0.0f, kGap);
-        const bool showCopied = (ImGui::GetTime() < _copiedFeedbackUntil);
-        if (Syn::UI::IconButton("##LogCopyAll",
-            showCopied ? SYN_ICON_CHECK : SYN_ICON_COPY,
-            showCopied ? "Copied filtered logs!" : "Copy all filtered logs",
-            showCopied, btnSize)) {
-            const std::string text = vm.GenerateClipboardExport();
-            ImGui::SetClipboardText(text.c_str());
-            _copiedFeedbackUntil = ImGui::GetTime() + 1.6;
-        }
-
-        ImGui::SameLine(0.0f, kGap);
-        if (Syn::UI::IconButton("##LogClear", SYN_ICON_TRASH, "Clear logs", false, btnSize)) {
-            vm.Dispatch(LoggerClearIntent{});
-            _lastScrolledVersion = 0;
-        }
-
-        ImGui::SameLine(0.0f, kGap);
-        if (Syn::UI::IconButton("##LogSettings", SYN_ICON_COG, "Output Log Settings", false, btnSize)) {
-            ImGui::OpenPopup("LoggerSettingsPopup");
-        }
-        RenderSettingsPopup(vm, state);
-
-        ImGui::EndChild();
-    }
-
-    void LoggerView::DrawLevelFilterPill(LoggerViewModel& vm, const char* id, const char* icon,
-        const char* name, LogLevel level, bool active, uint32_t count)
-    {
-        const auto& theme = Syn::UI::GetTheme();
-        const auto& p = theme.palette;
-        const float h = ImGui::GetFrameHeight();
-        const float rounding = theme.metrics.controlRounding;
-
-        const std::string countStr = (count > 9999) ? "9999+" : std::to_string(count);
-        const float iconSlotW = 16.0f;
-        float countW = 0.0f;
-        {
-            Syn::UI::ScopedFont mono(theme.fonts.mono);
-            countW = ImGui::CalcTextSize(countStr.c_str()).x;
-        }
-
-        constexpr float kPadX = 7.0f;
-        constexpr float kIconGap = 5.0f;
-        const float totalW = kPadX + iconSlotW + kIconGap + countW + kPadX;
-
-        const ImVec2 min = ImGui::GetCursorScreenPos();
-        const ImVec2 max(min.x + totalW, min.y + h);
-
-        const bool clicked = ImGui::InvisibleButton(id, ImVec2(totalW, h));
-        const bool hovered = ImGui::IsItemHovered();
-        const bool held = ImGui::IsItemActive();
-
-        ImDrawList* dl = ImGui::GetWindowDrawList();
-        const ImVec4 levelCol = GetColorForLevel(level);
-        const ImVec4 activeIconCol = (level == LogLevel::Info) ? p.accentText : levelCol;
-
-        if (active) {
-            const ImVec4 bgTop = held ? p.bgControlActive : (hovered ? p.bgControlHover : p.bgControl);
-            const ImVec4 bgBot = held ? p.bgInset : p.bgSurface;
-            const ImVec4 borderCol = (level == LogLevel::Info)
-                ? (hovered ? p.borderControl : p.borderDark)
-                : Syn::UI::WithAlpha(levelCol, hovered ? 0.65f : 0.42f);
-
-            Syn::UI::DrawBeveledPanel(dl, min, max,
-                Syn::UI::ToU32(bgTop), Syn::UI::ToU32(bgBot), Syn::UI::ToU32(borderCol),
-                rounding, ImDrawFlags_RoundCornersAll, !held);
-        } else {
-            Syn::UI::DrawInsetWell(dl, min, max,
-                Syn::UI::ToU32(hovered ? p.bgInsetHover : p.bgInset),
-                Syn::UI::ToU32(hovered ? p.borderControl : p.borderDark),
-                rounding);
-        }
-
-        // Ink-centered severity icon
-        const float iconStartX = min.x + kPadX;
-        const ImVec2 rawIconSize = ImGui::CalcTextSize(icon);
-        ImVec2 iconPos(
-            iconStartX + (iconSlotW - rawIconSize.x) * 0.5f,
-            min.y + (h - rawIconSize.y) * 0.5f
-        );
-        unsigned int cp = 0;
-        const int bytes = ImTextCharFromUtf8(&cp, icon, nullptr);
-        if (bytes > 0 && icon[bytes] == '\0' && cp != 0) {
-            if (ImFontBaked* baked = ImGui::GetFontBaked()) {
-                if (const ImFontGlyph* g = baked->FindGlyphNoFallback(static_cast<ImWchar>(cp))) {
-                    iconPos.x = std::floor(iconStartX + iconSlotW * 0.5f - (g->X0 + g->X1) * 0.5f);
-                    iconPos.y = std::floor(min.y + h * 0.5f - (g->Y0 + g->Y1) * 0.5f);
+                const float fallbackRightW = (btnW * 6.0f) + (3.0f * 5.0f) + 8.0f;
+                const float searchW = t.AvailableLeftWidth(0.0f, fallbackRightW);
+                if (searchW >= 64.0f) {
+                    UI::SearchBar({
+                        .id          = keys.logger.filter_placeholder.id,
+                        .value       = state.filters.searchQuery,
+                        .placeholder = keys.logger.filter_placeholder,
+                        .width       = searchW,
+                        .onChange    = [&](std::string query) { vm.Dispatch(LoggerSetSearchQueryIntent{ std::move(query) }); },
+                    });
                 }
-            }
-        }
+            });
 
-        const ImVec4 iconCol = active ? activeIconCol : Syn::UI::WithAlpha(p.textMuted, 0.55f);
-        dl->AddText(ImGui::GetFont(), ImGui::GetFontSize(), iconPos, Syn::UI::ToU32(iconCol), icon);
+            t.Right([&] {
+                UI::IconButton({
+                    .id      = keys.logger.collapse_on.id,
+                    .icon    = UI::Icon::LayerGroup,
+                    .tooltip = state.settings.collapseDuplicates ? keys.logger.collapse_on : keys.logger.collapse_off,
+                    .active  = state.settings.collapseDuplicates,
+                    .width   = btnW,
+                    .height  = barH,
+                    .onClick = [&] { vm.Dispatch(LoggerSetCollapseDuplicatesIntent{ !state.settings.collapseDuplicates }); },
+                });
 
-        // Monospace count
-        {
-            Syn::UI::ScopedFont mono(theme.fonts.mono);
-            const ImVec2 cSize = ImGui::CalcTextSize(countStr.c_str());
-            const ImVec4 textCol = active
-                ? ((count > 0) ? p.textPrimary : p.textSecondary)
-                : Syn::UI::WithAlpha(p.textMuted, 0.60f);
-            dl->AddText(
-                ImGui::GetFont(),
-                ImGui::GetFontSize(),
-                ImVec2(std::floor(iconStartX + iconSlotW + kIconGap), std::floor(min.y + (h - cSize.y) * 0.5f)),
-                Syn::UI::ToU32(textCol),
-                countStr.c_str()
-            );
-        }
+                t.NextItem();
 
-        if (hovered) {
-            ImGui::SetTooltip("%s %s logs (%u)", active ? "Hide" : "Show", name, count);
-        }
+                UI::IconButton({
+                    .id      = keys.logger.autoscroll_on.id,
+                    .icon    = UI::Icon::ArrowDown,
+                    .tooltip = state.settings.autoScroll ? keys.logger.autoscroll_on : keys.logger.autoscroll_off,
+                    .active  = state.settings.autoScroll,
+                    .width   = btnW,
+                    .height  = barH,
+                    .onClick = [&] { vm.Dispatch(LoggerSetAutoScrollIntent{ !state.settings.autoScroll }); },
+                });
 
-        if (clicked) {
-            vm.Dispatch(LoggerToggleLevelIntent{ level, !active });
-        }
+                t.NextItem();
+
+                const bool isPaused = state.settings.pauseUpdates;
+                UI::IconButton({
+                    .id      = keys.logger.pause_tip.id,
+                    .icon    = isPaused ? UI::Icon::Play : UI::Icon::Pause,
+                    .tooltip = isPaused ? keys.logger.resume_tip : keys.logger.pause_tip,
+                    .active  = isPaused,
+                    .width   = btnW,
+                    .height  = barH,
+                    .onClick = [&] { vm.Dispatch(LoggerSetPauseIntent{ !isPaused }); },
+                });
+
+                t.NextItem();
+
+                const bool showCopied = UI::GetContext().State().IsCopyFeedbackActive(keys.logger.copy_all_tip.id);
+                UI::IconButton({
+                    .id      = keys.logger.copy_all_tip.id,
+                    .icon    = showCopied ? UI::Icon::Check : UI::Icon::Copy,
+                    .tooltip = showCopied ? keys.logger.copied_tip : keys.logger.copy_all_tip,
+                    .active  = showCopied,
+                    .width   = btnW,
+                    .height  = barH,
+                    .onClick = [&] { UI::CopyToClipboard(vm.GenerateClipboardExport(), keys.logger.copy_all_tip.id); },
+                });
+
+                t.NextItem();
+
+                UI::IconButton({
+                    .id      = keys.logger.clear_tip.id,
+                    .icon    = UI::Icon::Trash,
+                    .tooltip = keys.logger.clear_tip,
+                    .width   = btnW,
+                    .height  = barH,
+                    .onClick = [&] {
+                        vm.Dispatch(LoggerClearIntent{});
+                        _lastScrolledVersion = 0;
+                    },
+                });
+
+                t.NextItem();
+
+                UI::IconButton({
+                    .id      = keys.logger.settings_tip.id,
+                    .icon    = UI::Icon::Cog,
+                    .tooltip = keys.logger.settings_tip,
+                    .width   = btnW,
+                    .height  = barH,
+                    .onClick = [&] { UI::OpenPopup(keys.logger.settings_tip.id); },
+                });
+            });
+        });
+
+        DrawSettingsPopup(vm, state);
     }
 
-    void LoggerView::RenderSettingsPopup(LoggerViewModel& vm, const LoggerState& state) {
-        const auto& theme = Syn::UI::GetTheme();
-        const auto& p = theme.palette;
+    void LoggerView::DrawSettingsPopup(LoggerViewModel& vm, const LoggerState& state) {
 
-        BeginStyledPopup();
-        ImGui::SetNextWindowSizeConstraints(ImVec2(250.0f, 0.0f), ImVec2(320.0f, 440.0f));
-        if (ImGui::BeginPopup("LoggerSettingsPopup")) {
-            {
-                Syn::UI::ScopedFont titleFont(theme.fonts.semiBold);
-                ImGui::TextColored(p.textPrimary, "Output Log Settings");
-            }
-            ImGui::Spacing();
-            ImGui::Separator();
-            ImGui::Spacing();
+        UI::Popup({
+            .id      = keys.logger.settings_tip.id,
+            .width   = 250.0f,
+            .padding = ImVec2(10.0f, 8.0f),
+        }, [&] {
+            UI::Text({
+                .text     = keys.logger.settings.title,
+                .tone     = UI::TextTone::Primary,
+                .semiBold = true,
+            });
+            UI::Divider();
 
-            ImGui::TextColored(p.textMuted, "Visible Columns");
-            ImGui::Spacing();
+            UI::Text({
+                .text = keys.logger.settings.columns_section,
+                .tone = UI::TextTone::Muted,
+            });
+            UI::Space();
 
-            bool showTime = state.settings.showTimestamp;
-            if (Syn::UI::Checkbox("Timestamp", &showTime)) {
-                vm.Dispatch(LoggerSetShowTimestampIntent{ showTime });
-            }
+            UI::Checkbox({
+                .label    = keys.logger.settings.timestamp,
+                .value    = state.settings.showTimestamp,
+                .onChange = [&](bool v) { vm.Dispatch(LoggerSetShowTimestampIntent{ v }); },
+            });
 
-            bool showLevel = state.settings.showLevel;
-            if (Syn::UI::Checkbox("Level", &showLevel)) {
-                vm.Dispatch(LoggerSetShowLevelIntent{ showLevel });
-            }
+            UI::Checkbox({
+                .label    = keys.logger.settings.level,
+                .value    = state.settings.showLevel,
+                .onChange = [&](bool v) { vm.Dispatch(LoggerSetShowLevelIntent{ v }); },
+            });
 
-            bool showSource = state.settings.showSource;
-            if (Syn::UI::Checkbox("Source (File:Line)", &showSource)) {
-                vm.Dispatch(LoggerSetShowSourceIntent{ showSource });
-            }
+            UI::Checkbox({
+                .label    = keys.logger.settings.source,
+                .value    = state.settings.showSource,
+                .onChange = [&](bool v) { vm.Dispatch(LoggerSetShowSourceIntent{ v }); },
+            });
 
-            ImGui::Spacing();
-            ImGui::Separator();
-            ImGui::Spacing();
+            UI::Divider();
 
-            ImGui::TextColored(p.textMuted, "Behavior");
-            ImGui::Spacing();
+            UI::Text({
+                .text = keys.logger.settings.behavior_section,
+                .tone = UI::TextTone::Muted,
+            });
+            UI::Space();
 
-            bool collapse = state.settings.collapseDuplicates;
-            if (Syn::UI::Checkbox("Collapse Duplicate Messages", &collapse)) {
-                vm.Dispatch(LoggerSetCollapseDuplicatesIntent{ collapse });
-            }
+            UI::Checkbox({
+                .label    = keys.logger.settings.collapse_duplicates,
+                .value    = state.settings.collapseDuplicates,
+                .onChange = [&](bool v) { vm.Dispatch(LoggerSetCollapseDuplicatesIntent{ v }); },
+            });
 
-            bool autoScroll = state.settings.autoScroll;
-            if (Syn::UI::Checkbox("Auto-Scroll to Latest", &autoScroll)) {
-                vm.Dispatch(LoggerSetAutoScrollIntent{ autoScroll });
-            }
+            UI::Checkbox({
+                .label    = keys.logger.settings.auto_scroll,
+                .value    = state.settings.autoScroll,
+                .onChange = [&](bool v) { vm.Dispatch(LoggerSetAutoScrollIntent{ v }); },
+            });
 
-            bool showDetails = state.settings.showDetailPane;
-            if (Syn::UI::Checkbox("Show Selected Log Details", &showDetails)) {
-                vm.Dispatch(LoggerSetShowDetailPaneIntent{ showDetails });
-            }
+            UI::Checkbox({
+                .label    = keys.logger.settings.show_details,
+                .value    = state.settings.showDetailPane,
+                .onChange = [&](bool v) { vm.Dispatch(LoggerSetShowDetailPaneIntent{ v }); },
+            });
 
-            bool pauseUpdates = state.settings.pauseUpdates;
-            if (Syn::UI::Checkbox("Pause Incoming Logs", &pauseUpdates)) {
-                vm.Dispatch(LoggerSetPauseIntent{ pauseUpdates });
-            }
+            UI::Checkbox({
+                .label    = keys.logger.settings.pause_incoming,
+                .value    = state.settings.pauseUpdates,
+                .onChange = [&](bool v) { vm.Dispatch(LoggerSetPauseIntent{ v }); },
+            });
 
-            bool caseSens = state.filters.caseSensitive;
-            if (Syn::UI::Checkbox("Case-Sensitive Search", &caseSens)) {
-                vm.Dispatch(LoggerSetCaseSensitiveIntent{ caseSens });
-            }
-
-            ImGui::EndPopup();
-        }
-        EndStyledPopup();
+            UI::Checkbox({
+                .label    = keys.logger.settings.case_sensitive,
+                .value    = state.filters.caseSensitive,
+                .onChange = [&](bool v) { vm.Dispatch(LoggerSetCaseSensitiveIntent{ v }); },
+            });
+        });
     }
 
-    void LoggerView::RenderLogTable(LoggerViewModel& vm, const LoggerState& state, float tableHeight) {
-        const auto& theme = Syn::UI::GetTheme();
-        const auto& p = theme.palette;
-
+    void LoggerView::DrawLogTable(LoggerViewModel& vm, const LoggerState& state, float tableHeight) {
         const bool showTime = state.settings.showTimestamp;
         const bool showLevel = state.settings.showLevel;
         const bool showSource = state.settings.showSource;
-        const int columnCount = (showTime ? 1 : 0) + (showLevel ? 1 : 0) + (showSource ? 1 : 0) + 1;
 
-        const ImGuiWindowFlags insetFlags = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse;
-        if (Syn::UI::BeginInsetPanel("LogTableContainer", ImVec2(0.0f, tableHeight), ImVec2(6.0f, 6.0f), insetFlags)) {
-            if (state.filteredLogs.empty()) {
-                const bool hasFilters = !state.filters.searchQuery.empty() ||
-                    !state.filters.showInfo || !state.filters.showWarning ||
-                    !state.filters.showError || !state.filters.showCritical;
-                const char* msg = (state.counts.total == 0)
-                    ? "No engine logs recorded."
-                    : "No logs match the current filters.";
+        std::vector<UI::TableColumnDef> columns;
+        columns.reserve(4);
+        int colId = 0;
 
-                const ImVec2 textSize = ImGui::CalcTextSize(msg);
-                const ImVec2 avail = ImGui::GetContentRegionAvail();
-                ImGui::SetCursorPos(ImVec2(
-                    std::max(12.0f, (avail.x - textSize.x) * 0.5f),
-                    std::max(16.0f, (avail.y - textSize.y) * 0.42f)
-                ));
-                ImGui::TextColored(p.textMuted, "%s", msg);
+        if (showTime) {
+            columns.push_back({
+                .id       = colId++,
+                .label    = keys.logger.col_time,
+                .width    = 108.0f,
+                .sortable = false,
+            });
+        }
+        if (showLevel) {
+            columns.push_back({
+                .id       = colId++,
+                .label    = keys.logger.col_level,
+                .width    = 68.0f,
+                .sortable = false,
+            });
+        }
+        if (showSource) {
+            columns.push_back({
+                .id       = colId++,
+                .label    = keys.logger.col_source,
+                .width    = 175.0f,
+                .sortable = false,
+            });
+        }
+        columns.push_back({
+            .id       = colId++,
+            .label    = keys.logger.col_message,
+            .width    = 1.0f,
+            .stretch  = true,
+            .sortable = false,
+        });
 
-                if (hasFilters && state.counts.total > 0) {
-                    const char* resetLbl = "Reset Filters";
-                    const float btnW = ImGui::CalcTextSize(resetLbl).x + 24.0f;
-                    ImGui::SetCursorPosX(std::max(12.0f, (avail.x - btnW) * 0.5f));
-                    if (Syn::UI::BeveledButton(resetLbl, ImVec2(btnW, 0.0f))) {
+        const bool hasFilters = !state.filters.searchQuery.empty()
+            || !state.filters.showInfo
+            || !state.filters.showWarning
+            || !state.filters.showError
+            || !state.filters.showCritical;
+
+        const std::string tableId = std::format("logger.table_{}{}{}",
+            showTime ? 1 : 0, showLevel ? 1 : 0, showSource ? 1 : 0);
+
+        const bool shouldScroll = !state.filteredLogs.empty()
+            && state.settings.autoScroll
+            && state.version != _lastScrolledVersion;
+
+        if (shouldScroll) _lastScrolledVersion = state.version;
+
+        UI::DataTable({
+            .id             = tableId,
+            .columns        = columns,
+            .emptyText      = (state.counts.total == 0) ? keys.logger.empty_none : keys.logger.empty_filtered,
+            .emptyAction    = [&] {
+                if (!hasFilters || state.counts.total == 0) return;
+
+                UI::Button({
+                    .label   = keys.logger.reset_filters,
+                    .onClick = [&] {
                         vm.Dispatch(LoggerSetSearchQueryIntent{ "" });
                         vm.Dispatch(LoggerToggleLevelIntent{ LogLevel::Info, true });
                         vm.Dispatch(LoggerToggleLevelIntent{ LogLevel::Warning, true });
                         vm.Dispatch(LoggerToggleLevelIntent{ LogLevel::Error, true });
                         vm.Dispatch(LoggerToggleLevelIntent{ LogLevel::Critical, true });
-                    }
-                }
-            } else {
-                const ImGuiTableFlags flags =
-                    ImGuiTableFlags_BordersInnerV |
-                    ImGuiTableFlags_PadOuterX |
-                    ImGuiTableFlags_Resizable |
-                    ImGuiTableFlags_ScrollY |
-                    ImGuiTableFlags_SizingStretchProp |
-                    ImGuiTableFlags_NoSavedSettings;
+                    },
+                });
+            },
+            .isEmpty        = state.filteredLogs.empty(),
+            .sortable       = false,
+            .resizable      = true,
+            .autoResizeY    = false,
+            .freezeHeader   = true,
+            .scrollToBottom = shouldScroll,
+            .size           = ImVec2(0.0f, tableHeight),
+        }, [&](UI::DataTableScope& t) {
+            const auto& logs = state.filteredLogs;
 
-                ImGui::PushStyleColor(ImGuiCol_TableHeaderBg, p.bgInset);
-                ImGui::PushStyleColor(ImGuiCol_TableBorderLight, p.borderSubtle);
-                ImGui::PushStyleColor(ImGuiCol_TableBorderStrong, p.borderDark);
-                ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(8.0f, 3.0f));
+            t.ClippedRows(static_cast<int>(logs.size()), [&](int row) {
+                const LoggerEntry& entry = logs[static_cast<size_t>(row)];
+                const bool isSelected = (state.selectedEntryId == entry.id);
+                const UI::TextTone levelTone = GetToneForLevel(entry.level);
 
-                // Unique table ID per column layout so ImGui column metrics stay clean when toggling columns
-                const std::string tableId = std::format("##LogTable_{}{}{}",
-                    showTime ? 1 : 0, showLevel ? 1 : 0, showSource ? 1 : 0);
+                std::array<UI::TableCell, 4> cells{};
+                size_t cellCount = 0;
 
-                const ImVec2 tableOuterSize(0.0f, std::max(40.0f, ImGui::GetContentRegionAvail().y));
-                if (ImGui::BeginTable(tableId.c_str(), columnCount, flags, tableOuterSize)) {
-                    ImGui::TableSetupScrollFreeze(0, 1);
-
-                    if (showTime)   ImGui::TableSetupColumn("Time", ImGuiTableColumnFlags_WidthFixed, 108.0f);
-                    if (showLevel)  ImGui::TableSetupColumn("Level", ImGuiTableColumnFlags_WidthFixed, 68.0f);
-                    if (showSource) ImGui::TableSetupColumn("Source", ImGuiTableColumnFlags_WidthFixed, 175.0f);
-                    ImGui::TableSetupColumn("Message", ImGuiTableColumnFlags_WidthStretch, 1.0f);
-
-                    ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
-                    for (int col = 0; col < columnCount; ++col) {
-                        ImGui::TableSetColumnIndex(col);
-                        Syn::UI::ScopedFont headerFont(theme.fonts.semiBold);
-                        ImGui::PushStyleColor(ImGuiCol_Text, p.textSecondary);
-                        ImGui::TableHeader(ImGui::TableGetColumnName(col));
-                        ImGui::PopStyleColor();
-                    }
-
-                    const auto& logs = state.filteredLogs;
-                    constexpr float kRowH = 22.0f;
-
-                    ImGuiListClipper clipper;
-                    clipper.Begin(static_cast<int>(logs.size()));
-                    while (clipper.Step()) {
-                        for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; ++row) {
-                            const LoggerEntry& entry = logs[row];
-                            const bool isSelected = (state.selectedEntryId == entry.id);
-                            const ImVec4 levelCol = GetColorForLevel(entry.level);
-
-                            ImGui::TableNextRow(ImGuiTableRowFlags_None, kRowH);
-                            ImGui::PushID(row);
-
-                            int colIdx = 0;
-                            ImGui::TableSetColumnIndex(colIdx);
-                            const float firstColX = ImGui::GetCursorPosX();
-                            const float rowStartY = ImGui::GetCursorPosY();
-                            const float textOffsetY = std::max(0.0f, (kRowH - ImGui::GetTextLineHeight()) * 0.5f);
-
-                            // Subtle level-tinted row highlight for warnings / errors / criticals
-                            if (!isSelected && entry.level != LogLevel::Info) {
-                                const float alpha = (entry.level == LogLevel::Critical) ? 0.12f
-                                    : (entry.level == LogLevel::Error ? 0.08f : 0.05f);
-                                ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg0, Syn::UI::WithAlphaU32(levelCol, alpha));
-                            }
-
-                            ImGui::PushStyleColor(ImGuiCol_Header, Syn::UI::WithAlpha(p.accent, 0.24f));
-                            ImGui::PushStyleColor(ImGuiCol_HeaderHovered, p.bgSurfaceHover);
-                            ImGui::PushStyleColor(ImGuiCol_HeaderActive, Syn::UI::WithAlpha(p.accentActive, 0.30f));
-
-                            const bool clicked = ImGui::Selectable("##LogRowSel", isSelected,
-                                ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowOverlap,
-                                ImVec2(0.0f, kRowH));
-                            const bool hovered = ImGui::IsItemHovered();
-                            const bool rightClicked = hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Right);
-
-                            ImGui::PopStyleColor(3);
-
-                            if (clicked || rightClicked) {
-                                const uint64_t nextSel = (clicked && isSelected) ? 0 : entry.id;
-                                vm.Dispatch(LoggerSelectEntryIntent{ rightClicked ? entry.id : nextSel });
-                            }
-
-                            BeginStyledPopup();
-                            if (ImGui::BeginPopupContextItem("##LogRowCtx")) {
-                                DrawEntryContextMenu(vm, entry);
-                                ImGui::EndPopup();
-                            }
-                            EndStyledPopup();
-
-                            if (hovered) {
-                                DrawEntryTooltip(entry);
-                            }
-
-                            // Render columns in order
-                            bool isFirstCol = true;
-                            auto moveToCol = [&]() {
-                                if (isFirstCol) {
-                                    ImGui::SetCursorPos(ImVec2(firstColX, rowStartY + textOffsetY));
-                                    isFirstCol = false;
-                                } else {
-                                    ImGui::TableSetColumnIndex(++colIdx);
-                                    ImGui::SetCursorPosY(rowStartY + textOffsetY);
-                                }
-                            };
-
-                            if (showTime) {
-                                moveToCol();
-                                Syn::UI::ScopedFont mono(theme.fonts.mono);
-                                ImGui::TextColored(p.textMuted, "%s", entry.timeShort.c_str());
-                            }
-
-                            if (showLevel) {
-                                moveToCol();
-                                const ImVec4 tagCol = (entry.level == LogLevel::Info) ? p.textSecondary : levelCol;
-                                Syn::UI::ScopedFont mono(theme.fonts.mono);
-                                ImGui::TextColored(tagCol, "%s", GetShortLevelTag(entry.level));
-                            }
-
-                            if (showSource) {
-                                moveToCol();
-                                Syn::UI::ScopedFont mono(theme.fonts.mono);
-                                ImGui::TextColored(p.textMuted, "%s", entry.sourceShort.c_str());
-                            }
-
-                            // Message column (always visible)
-                            moveToCol();
-                            if (entry.duplicateCount > 1) {
-                                const std::string badge = std::format("x{}", entry.duplicateCount);
-                                ImDrawList* dl = ImGui::GetWindowDrawList();
-                                const ImVec2 bPos = ImGui::GetCursorScreenPos();
-                                float pillW = 0.0f;
-                                float pillH = ImGui::GetTextLineHeight();
-                                {
-                                    Syn::UI::ScopedFont mono(theme.fonts.mono);
-                                    const ImVec2 ts = ImGui::CalcTextSize(badge.c_str());
-                                    pillW = ts.x + 10.0f;
-                                    const ImVec2 pMin(bPos.x, bPos.y);
-                                    const ImVec2 pMax(bPos.x + pillW, bPos.y + pillH);
-                                    dl->AddRectFilled(pMin, pMax, Syn::UI::ToU32(p.bgControl), 4.0f);
-                                    dl->AddRect(pMin, pMax, Syn::UI::ToU32(p.borderSubtle), 4.0f, 0, 1.0f);
-                                    dl->AddText(ImGui::GetFont(), ImGui::GetFontSize(),
-                                        ImVec2(std::floor(pMin.x + 5.0f), std::floor(pMin.y + (pillH - ts.y) * 0.5f)),
-                                        Syn::UI::ToU32(p.textPrimary), badge.c_str());
-                                }
-                                ImGui::Dummy(ImVec2(pillW, pillH));
-                                ImGui::SameLine(0.0f, 6.0f);
-                                ImGui::SetCursorPosY(rowStartY + textOffsetY);
-                            }
-
-                            {
-                                Syn::UI::ScopedFont mono(theme.fonts.mono);
-                                const ImVec4 msgCol = (entry.level == LogLevel::Info)
-                                    ? (isSelected || hovered ? p.textPrimary : ImVec4(0.865f, 0.850f, 0.830f, 1.0f))
-                                    : levelCol;
-                                ImGui::TextColored(msgCol, "%s", entry.singleLineMessage.c_str());
-                            }
-
-                            ImGui::PopID();
-                        }
-                    }
-
-                    // Reliable auto-scroll whenever new log entries arrive
-                    if (state.settings.autoScroll && state.version != _lastScrolledVersion) {
-                        ImGui::SetScrollHereY(1.0f);
-                        _lastScrolledVersion = state.version;
-                    }
-
-                    ImGui::EndTable();
+                if (showTime) {
+                    cells[cellCount++] = {
+                        .text = entry.timeShort,
+                        .mono = true,
+                        .tone = UI::TextTone::Muted,
+                    };
                 }
 
-                ImGui::PopStyleVar();
-                ImGui::PopStyleColor(3);
-            }
-        }
-        Syn::UI::EndInsetPanel();
+                if (showLevel) {
+                    cells[cellCount++] = {
+                        .text = GetShortLevelTag(entry.level),
+                        .mono = true,
+                        .tone = (entry.level == LogLevel::Info) ? UI::TextTone::Secondary : levelTone,
+                    };
+                }
+
+                if (showSource) {
+                    cells[cellCount++] = {
+                        .text = entry.sourceShort,
+                        .mono = true,
+                        .tone = UI::TextTone::Muted,
+                    };
+                }
+
+                cells[cellCount++] = {
+                    .text  = entry.singleLineMessage,
+                    .mono  = true,
+                    .tone  = (entry.level == LogLevel::Info) ? UI::TextTone::Primary : levelTone,
+                    .badge = (entry.duplicateCount > 1) ? std::format("x{}", entry.duplicateCount) : std::string{},
+                };
+
+                t.Row({
+                    .selected      = isSelected,
+                    .height        = 22.0f,
+                    .rowTint       = GetRowTintForLevel(entry.level),
+                    .cells         = std::span<const UI::TableCell>(cells.data(), cellCount),
+                    .onClick       = [&] { vm.Dispatch(LoggerSelectEntryIntent{ isSelected ? 0 : entry.id }); },
+                    .onRightClick  = [&] { vm.Dispatch(LoggerSelectEntryIntent{ entry.id }); },
+                    .onHover       = [&] { DrawEntryTooltip(entry); },
+                    .onContextMenu = [&] { DrawEntryContextMenu(vm, entry); },
+                });
+            });
+        });
     }
 
-    void LoggerView::RenderDetailPane(LoggerViewModel& vm, const LoggerEntry& entry, float detailHeight) {
-        const auto& theme = Syn::UI::GetTheme();
-        const auto& p = theme.palette;
-        const ImVec4 levelCol = GetColorForLevel(entry.level);
+    void LoggerView::DrawDetailPane(LoggerViewModel& vm, const LoggerEntry& entry, float detailHeight) {
+        const UI::TextTone levelTone = GetToneForLevel(entry.level);
+        constexpr float headerBtnSize = 22.0f;
 
-        const ImGuiWindowFlags insetFlags = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse;
-        if (Syn::UI::BeginInsetPanel("LogDetailPane", ImVec2(0.0f, detailHeight), ImVec2(10.0f, 7.0f), insetFlags)) {
-            constexpr float kHeaderH = 22.0f;
-            constexpr float kIconSlotW = 16.0f;
-            const ImVec2 headerMin = ImGui::GetCursorScreenPos();
-            const float headerStartY = ImGui::GetCursorPosY();
-            ImDrawList* dl = ImGui::GetWindowDrawList();
+        UI::InsetPanel({
+            .id      = "logger.detail",
+            .size    = ImVec2(0.0f, detailHeight),
+            .padding = ImVec2(10.0f, 7.0f),
+            .flags   = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse,
+        }, [&] {
+            UI::Toolbar({
+                .id          = "logger.detail.header",
+                .itemSpacing = 4.0f,
+            }, [&](UI::ToolbarScope& t) {
+                t.Left([&] {
+                    UI::Text({
+                        .text     = UI::Raw(std::format("{}  {}", GetIconForLevel(entry.level), GetShortLevelTag(entry.level))),
+                        .tone     = levelTone,
+                        .semiBold = true,
+                    });
 
-            // Ink-centered severity icon aligned dead-center with header midline
-            const char* icon = GetIconForLevel(entry.level);
-            const ImVec2 rawIconSize = ImGui::CalcTextSize(icon);
-            ImVec2 iconPos(
-                headerMin.x + (kIconSlotW - rawIconSize.x) * 0.5f,
-                headerMin.y + (kHeaderH - rawIconSize.y) * 0.5f
-            );
-            unsigned int cp = 0;
-            const int bytes = ImTextCharFromUtf8(&cp, icon, nullptr);
-            if (bytes > 0 && icon[bytes] == '\0' && cp != 0) {
-                if (ImFontBaked* baked = ImGui::GetFontBaked()) {
-                    if (const ImFontGlyph* g = baked->FindGlyphNoFallback(static_cast<ImWchar>(cp))) {
-                        iconPos.x = std::floor(headerMin.x + kIconSlotW * 0.5f - (g->X0 + g->X1) * 0.5f);
-                        iconPos.y = std::floor(headerMin.y + kHeaderH * 0.5f - (g->Y0 + g->Y1) * 0.5f);
+                    UI::SameLine(10.0f);
+
+                    UI::Text({
+                        .text = UI::Raw(entry.timeFull),
+                        .tone = UI::TextTone::Muted,
+                        .mono = true,
+                    });
+
+                    UI::SameLine(10.0f);
+
+                    UI::Text({
+                        .text = UI::Raw(entry.sourceShort),
+                        .tone = UI::TextTone::Secondary,
+                        .mono = true,
+                    });
+
+                    if (entry.duplicateCount > 1) {
+                        UI::SameLine(8.0f);
+                        UI::Text({
+                            .text = UI::Raw(std::format("(x{})", entry.duplicateCount)),
+                            .tone = UI::TextTone::Accent,
+                            .mono = true,
+                        });
                     }
-                }
-            }
-            dl->AddText(ImGui::GetFont(), ImGui::GetFontSize(), iconPos, Syn::UI::ToU32(levelCol), icon);
-            ImGui::Dummy(ImVec2(kIconSlotW, kHeaderH));
+                });
 
-            ImGui::SameLine(0.0f, 6.0f);
-            {
-                Syn::UI::ScopedFont mono(theme.fonts.mono);
-                const float monoOffsetY = std::max(0.0f, (kHeaderH - ImGui::GetTextLineHeight()) * 0.5f);
+                t.Right([&] {
+                    UI::IconButton({
+                        .id      = keys.logger.copy_message_tip.id,
+                        .icon    = UI::Icon::Copy,
+                        .tooltip = keys.logger.copy_message_tip,
+                        .width   = headerBtnSize,
+                        .height  = headerBtnSize,
+                        .onClick = [&] { UI::CopyToClipboard(entry.fullMessage); },
+                    });
 
-                ImGui::SetCursorPosY(headerStartY + monoOffsetY);
-                ImGui::TextColored(levelCol, "%s", GetShortLevelTag(entry.level));
-                ImGui::SameLine(0.0f, 10.0f);
-                ImGui::SetCursorPosY(headerStartY + monoOffsetY);
-                ImGui::TextColored(p.textMuted, "%s", entry.timeFull.c_str());
-                ImGui::SameLine(0.0f, 10.0f);
-                ImGui::SetCursorPosY(headerStartY + monoOffsetY);
-                ImGui::TextColored(p.textSecondary, "%s", entry.sourceShort.c_str());
-                if (entry.duplicateCount > 1) {
-                    ImGui::SameLine(0.0f, 8.0f);
-                    ImGui::SetCursorPosY(headerStartY + monoOffsetY);
-                    ImGui::TextColored(p.accentText, "(x%u)", entry.duplicateCount);
-                }
-            }
+                    t.NextItem();
 
-            const ImVec2 smallBtn(kHeaderH, kHeaderH);
-            const float rightX = ImGui::GetWindowContentRegionMax().x - (smallBtn.x * 2.0f + 4.0f);
-            if (rightX > ImGui::GetCursorPosX() + 8.0f) {
-                ImGui::SameLine();
-                ImGui::SetCursorPosX(rightX);
-            } else {
-                ImGui::SameLine(0.0f, 6.0f);
-            }
-            ImGui::SetCursorPosY(headerStartY);
+                    UI::IconButton({
+                        .id      = keys.logger.close_details_tip.id,
+                        .icon    = UI::Icon::Times,
+                        .tooltip = keys.logger.close_details_tip,
+                        .width   = headerBtnSize,
+                        .height  = headerBtnSize,
+                        .onClick = [&] { vm.Dispatch(LoggerSelectEntryIntent{ 0 }); },
+                    });
+                });
+            });
 
-            if (Syn::UI::IconButton("##DetailCopy", SYN_ICON_COPY, "Copy message", false, smallBtn)) {
-                ImGui::SetClipboardText(entry.fullMessage.c_str());
-            }
-            ImGui::SameLine(0.0f, 4.0f);
-            ImGui::SetCursorPosY(headerStartY);
-            if (Syn::UI::IconButton("##DetailClose", SYN_ICON_TIMES, "Close details", false, smallBtn)) {
-                vm.Dispatch(LoggerSelectEntryIntent{ 0 });
-            }
+            UI::Divider();
 
-            ImGui::Separator();
-
-            const float bodyH = std::max(24.0f, ImGui::GetContentRegionAvail().y);
-            if (ImGui::BeginChild("##LogDetailBody", ImVec2(0.0f, bodyH), false)) {
-                Syn::UI::ScopedFont mono(theme.fonts.mono);
-                ImGui::PushTextWrapPos(0.0f);
-                ImGui::TextColored(p.textPrimary, "%s", entry.fullMessage.c_str());
-                ImGui::PopTextWrapPos();
-            }
-            ImGui::EndChild();
-        }
-        Syn::UI::EndInsetPanel();
+            UI::ScrollChild("logger.detail.body", ImVec2(0.0f, 0.0f), [&] {
+                UI::Text({
+                    .text = UI::Raw(entry.fullMessage),
+                    .tone = UI::TextTone::Primary,
+                    .mono = true,
+                    .wrap = true,
+                });
+            });
+        });
     }
 
     void LoggerView::DrawEntryTooltip(const LoggerEntry& entry) const {
-        const auto& theme = Syn::UI::GetTheme();
-        const auto& p = theme.palette;
-        const ImVec4 levelCol = GetColorForLevel(entry.level);
 
-        BeginStyledPopup();
-        ImGui::SetNextWindowSizeConstraints(ImVec2(240.0f, 0.0f), ImVec2(540.0f, 360.0f));
-        if (ImGui::BeginTooltip()) {
-            {
-                Syn::UI::ScopedFont titleFont(theme.fonts.semiBold);
-                ImGui::TextColored(levelCol, "%s  %s", GetIconForLevel(entry.level), GetShortLevelTag(entry.level));
-            }
-            ImGui::Spacing();
-            ImGui::Separator();
-            ImGui::Spacing();
+        UI::InfoTooltip({
+            .title     = UI::Raw(std::format("{}  {}", GetIconForLevel(entry.level), GetShortLevelTag(entry.level))),
+            .titleTone = GetToneForLevel(entry.level),
+            .minSize   = ImVec2(240.0f, 0.0f),
+            .maxSize   = ImVec2(540.0f, 360.0f),
+        }, [&](UI::TooltipScope& tt) {
+            tt.Section([&](UI::TooltipTable& tbl) {
+                tbl.Row({
+                    .label = keys.logger.tooltip.time,
+                    .value = UI::Raw(entry.timeFull),
+                });
 
-            if (ImGui::BeginTable("##LogTipMeta", 2, ImGuiTableFlags_SizingFixedFit)) {
-                AddTooltipRow("Time", entry.timeFull);
-                AddTooltipRow("Source", entry.sourceShort, &p.textPrimary);
+                tbl.Row({
+                    .label     = keys.logger.tooltip.source,
+                    .value     = UI::Raw(entry.sourceShort),
+                    .highlight = true,
+                });
+
                 if (entry.duplicateCount > 1) {
-                    AddTooltipRow("Occurrences", std::to_string(entry.duplicateCount), &p.accentText);
+                    tbl.Row({
+                        .label     = keys.logger.tooltip.occurrences,
+                        .value     = UI::Raw(std::to_string(entry.duplicateCount)),
+                        .valueTone = UI::TextTone::Accent,
+                    });
                 }
-                ImGui::EndTable();
-            }
+            });
 
-            ImGui::Spacing();
-            ImGui::Separator();
-            ImGui::Spacing();
-
-            {
-                Syn::UI::ScopedFont mono(theme.fonts.mono);
-                ImGui::PushTextWrapPos(510.0f);
-                ImGui::TextColored(p.textPrimary, "%s", entry.fullMessage.c_str());
-                ImGui::PopTextWrapPos();
-            }
-
-            ImGui::EndTooltip();
-        }
-        EndStyledPopup();
+            tt.MonoBlock(UI::Raw(entry.fullMessage), 510.0f);
+        });
     }
 
     void LoggerView::DrawEntryContextMenu(LoggerViewModel& vm, const LoggerEntry& entry) const {
-        if (ImGui::MenuItem(SYN_ICON_COPY "  Copy Message")) {
-            ImGui::SetClipboardText(entry.fullMessage.c_str());
-        }
-        if (ImGui::MenuItem(SYN_ICON_COPY "  Copy Full Entry")) {
-            const std::string full = std::format("[{}] [{}] [{}] {}",
-                entry.timeFull, LogUtils::LevelToString(entry.level), entry.sourceShort, entry.fullMessage);
-            ImGui::SetClipboardText(full.c_str());
-        }
-        if (ImGui::MenuItem(SYN_ICON_COPY "  Copy Source")) {
-            ImGui::SetClipboardText(entry.sourceShort.c_str());
-        }
-        ImGui::Separator();
-        if (ImGui::MenuItem(SYN_ICON_FILTER "  Filter by Source")) {
-            const size_t colon = entry.sourceShort.find(':');
-            const std::string fileOnly = (colon == std::string::npos) ? entry.sourceShort : entry.sourceShort.substr(0, colon);
-            vm.Dispatch(LoggerSetSearchQueryIntent{ fileOnly });
-        }
-        ImGui::Separator();
-        if (ImGui::MenuItem(SYN_ICON_TRASH "  Clear All Logs")) {
-            vm.Dispatch(LoggerClearIntent{});
+
+        UI::MenuItem({
+            .label   = keys.logger.menu.copy_message,
+            .icon    = UI::Icon::Copy,
+            .onClick = [&] { UI::CopyToClipboard(entry.fullMessage); },
+        });
+
+        UI::MenuItem({
+            .label   = keys.logger.menu.copy_full,
+            .icon    = UI::Icon::Copy,
+            .onClick = [&] {
+                const std::string full = std::format("[{}] [{}] [{}] {}",
+                    entry.timeFull, LogUtils::LevelToString(entry.level), entry.sourceShort, entry.fullMessage);
+                UI::CopyToClipboard(full);
+            },
+        });
+
+        UI::MenuItem({
+            .label   = keys.logger.menu.copy_source,
+            .icon    = UI::Icon::Copy,
+            .onClick = [&] { UI::CopyToClipboard(entry.sourceShort); },
+        });
+
+        UI::Divider();
+
+        UI::MenuItem({
+            .label   = keys.logger.menu.filter_source,
+            .icon    = UI::Icon::Filter,
+            .onClick = [&] {
+                const size_t colon = entry.sourceShort.find(':');
+                const std::string fileOnly = (colon == std::string::npos) ? entry.sourceShort : entry.sourceShort.substr(0, colon);
+                vm.Dispatch(LoggerSetSearchQueryIntent{ fileOnly });
+            },
+        });
+
+        UI::Divider();
+
+        UI::MenuItem({
+            .label   = keys.logger.menu.clear_all,
+            .icon    = UI::Icon::Trash,
+            .danger  = true,
+            .onClick = [&] { vm.Dispatch(LoggerClearIntent{}); },
+        });
+    }
+
+    UI::TextTone LoggerView::GetToneForLevel(LogLevel level) {
+        switch (level) {
+            case LogLevel::Info:     return UI::TextTone::Primary;
+            case LogLevel::Warning:  return UI::TextTone::Warning;
+            case LogLevel::Error:    return UI::TextTone::Error;
+            case LogLevel::Critical: return UI::TextTone::Critical;
+            default:                 return UI::TextTone::Primary;
         }
     }
 
-    ImVec4 LoggerView::GetColorForLevel(LogLevel level) {
-        const auto& p = Syn::UI::GetTheme().palette;
+    std::optional<ImVec4> LoggerView::GetRowTintForLevel(LogLevel level) {
+        const auto& p = UI::GetTheme().palette;
         switch (level) {
-            case LogLevel::Info:     return p.textPrimary;
-            case LogLevel::Warning:  return p.warning;
-            case LogLevel::Error:    return p.error;
-            case LogLevel::Critical: return p.critical;
-            default:                 return p.textPrimary;
+            case LogLevel::Warning:  return UI::WithAlpha(p.warning, 0.05f);
+            case LogLevel::Error:    return UI::WithAlpha(p.error, 0.08f);
+            case LogLevel::Critical: return UI::WithAlpha(p.critical, 0.12f);
+            default:                 return std::nullopt;
         }
     }
 
     const char* LoggerView::GetIconForLevel(LogLevel level) {
         switch (level) {
-            case LogLevel::Info:     return SYN_ICON_INFO_CIRCLE;
-            case LogLevel::Warning:  return SYN_ICON_EXCLAMATION_TRIANGLE;
-            case LogLevel::Error:    return SYN_ICON_TIMES_CIRCLE;
-            case LogLevel::Critical: return SYN_ICON_BUG;
-            default:                 return SYN_ICON_INFO_CIRCLE;
+            case LogLevel::Info:     return UI::Icon::InfoCircle;
+            case LogLevel::Warning:  return UI::Icon::WarningTriangle;
+            case LogLevel::Error:    return UI::Icon::TimesCircle;
+            case LogLevel::Critical: return UI::Icon::Bug;
+            default:                 return UI::Icon::InfoCircle;
         }
     }
 

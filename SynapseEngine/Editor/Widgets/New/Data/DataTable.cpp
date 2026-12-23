@@ -21,6 +21,8 @@
 #include "Editor/Widgets/New/Containers/Popup.h"
 #include "Editor/Widgets/New/Core/UiContext.h"
 #include <algorithm>
+#include <cmath>
+#include <unordered_map>
 
 namespace Syn::UI
 {
@@ -31,9 +33,7 @@ namespace Syn::UI
         ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(8.0f, 3.0f));
         ImGui::PushStyleColor(ImGuiCol_TableHeaderBg, p.bgInset);
 
-        const ImGuiWindowFlags insetFlags = props.autoResizeY
-            ? (ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)
-            : ImGuiWindowFlags_None;
+        const ImGuiWindowFlags insetFlags = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse;
 
         std::string panelId("##DTInset_");
         panelId.append(props.id.empty() ? "default" : props.id);
@@ -58,11 +58,37 @@ namespace Syn::UI
 
         if (props.isEmpty || props.columns.empty()) {
             const std::string_view emptyMsg = props.emptyText.Resolve();
-            ImGui::SetCursorPos(ImVec2(10.0f, 10.0f));
+            const ImVec2 avail = ImGui::GetContentRegionAvail();
+            const ImVec2 textSize = ImGui::CalcTextSize(emptyMsg.data(), emptyMsg.data() + emptyMsg.size());
+
+            if (!props.autoResizeY && avail.y > 48.0f) {
+                ImGui::SetCursorPos(ImVec2(std::max(12.0f, (avail.x - textSize.x) * 0.5f), std::max(16.0f, (avail.y - textSize.y) * 0.42f)));
+            } else {
+                ImGui::SetCursorPos(ImVec2(10.0f, 10.0f));
+            }
+
             ImGui::PushStyleColor(ImGuiCol_Text, p.textMuted);
             ImGui::TextUnformatted(emptyMsg.data(), emptyMsg.data() + emptyMsg.size());
             ImGui::PopStyleColor();
-            ImGui::Dummy(ImVec2(0.0f, 8.0f));
+
+            if (props.emptyAction) {
+                ImGui::Spacing();
+                if (!props.autoResizeY && avail.y > 48.0f) {
+                    static std::unordered_map<uint64_t, float> s_actionWidths;
+                    const uint64_t key = HashTextKey(props.id.empty() ? "dt.empty" : props.id);
+                    const auto it = s_actionWidths.find(key);
+                    const float cachedW = (it != s_actionWidths.end()) ? it->second : 100.0f;
+                    ImGui::SetCursorPosX(std::max(12.0f, (avail.x - cachedW) * 0.5f));
+                    ImGui::BeginGroup();
+                    props.emptyAction();
+                    ImGui::EndGroup();
+                    s_actionWidths[key] = ImGui::GetItemRectSize().x;
+                } else {
+                    props.emptyAction();
+                }
+            } else if (props.autoResizeY) {
+                ImGui::Dummy(ImVec2(0.0f, 8.0f));
+            }
             return;
         }
 
@@ -75,7 +101,10 @@ namespace Syn::UI
         std::string tableId("##DTable_");
         tableId.append(props.id.empty() ? "default" : props.id);
 
-        if (!ImGui::BeginTable(tableId.c_str(), static_cast<int>(props.columns.size()), flags)) return;
+        const ImVec2 outerSize = props.autoResizeY ? ImVec2(0.0f, 0.0f) : ImVec2(0.0f, std::max(40.0f, ImGui::GetContentRegionAvail().y));
+        if (!ImGui::BeginTable(tableId.c_str(), static_cast<int>(props.columns.size()), flags, outerSize)) return;
+
+        if (props.freezeHeader) ImGui::TableSetupScrollFreeze(0, 1);
 
         for (const auto& col : props.columns) {
             ImGuiTableColumnFlags colFlags = col.stretch ? ImGuiTableColumnFlags_WidthStretch : ImGuiTableColumnFlags_WidthFixed;
@@ -111,9 +140,9 @@ namespace Syn::UI
             ImGui::PopStyleColor();
         }
 
-        ImGui::TableNextRow();
-        ImGui::TableSetColumnIndex(0);
-        {
+        if (!props.freezeHeader) {
+            ImGui::TableNextRow();
+            ImGui::TableSetColumnIndex(0);
             const ImVec2 p0 = ImGui::GetCursorScreenPos();
             const float fullW = ImGui::GetWindowWidth() - 12.0f;
             DrawEtchedSeparator(ImGui::GetWindowDrawList(), p0.x - 4.0f, p0.x - 4.0f + fullW, p0.y + 1.0f);
@@ -123,32 +152,46 @@ namespace Syn::UI
         DataTableScope scope;
         if (body) body(scope);
 
+        if (props.scrollToBottom) ImGui::SetScrollHereY(1.0f);
+
         ImGui::EndTable();
     }
 
     WidgetResult DataTableScope::Row(const DataRowProps& props) {
         WidgetResult res{};
         const auto& theme = GetTheme();
+        const auto& p = theme.palette;
         const float vOffset = std::max(0.0f, (props.height - ImGui::GetTextLineHeight()) * 0.5f);
 
         ImGui::TableNextRow(ImGuiTableRowFlags_None, props.height);
         ImGui::TableSetColumnIndex(0);
 
-        std::string rowId("##Row_");
-        rowId.append(props.id);
-        ImGui::PushID(rowId.c_str());
+        if (!props.selected && props.rowTint.has_value()) {
+            ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg0, ToU32(*props.rowTint));
+        }
+
+        if (!props.id.empty()) ImGui::PushID(props.id.data(), props.id.data() + props.id.size());
+        else ImGui::PushID("##Row");
+
+        ImGui::PushStyleColor(ImGuiCol_Header, WithAlpha(p.accent, 0.24f));
+        ImGui::PushStyleColor(ImGuiCol_HeaderHovered, p.bgSurfaceHover);
+        ImGui::PushStyleColor(ImGuiCol_HeaderActive, WithAlpha(p.accentActive, 0.30f));
 
         const ImGuiSelectableFlags selFlags = ImGuiSelectableFlags_SpanAllColumns | ImGuiSelectableFlags_AllowOverlap;
         res.clicked = ImGui::Selectable("##RowSel", props.selected, selFlags, ImVec2(0.0f, props.height));
         res.changed = res.clicked;
         res.hovered = ImGui::IsItemHovered();
         res.doubleClicked = res.hovered && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left);
+        const bool rightClicked = res.hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Right);
+
+        ImGui::PopStyleColor(3);
 
         if (props.onDragDropSource && ImGui::BeginDragDropSource()) {
             props.onDragDropSource();
             ImGui::EndDragDropSource();
         }
 
+        if (rightClicked && props.onRightClick) props.onRightClick();
         if (props.onContextMenu) ContextMenu({ .id = "##RowCtx" }, props.onContextMenu);
         if (res.hovered && props.onHover) props.onHover();
 
@@ -162,6 +205,26 @@ namespace Syn::UI
             }
 
             const auto& cell = props.cells[i];
+            if (!cell.badge.empty()) {
+                ImDrawList* dl = ImGui::GetWindowDrawList();
+                const ImVec2 bPos = ImGui::GetCursorScreenPos();
+                const float pillH = ImGui::GetTextLineHeight();
+                float pillW = 0.0f;
+                {
+                    ScopedFont mono(theme.fonts.mono);
+                    const ImVec2 ts = ImGui::CalcTextSize(cell.badge.c_str(), cell.badge.c_str() + cell.badge.size());
+                    pillW = ts.x + 10.0f;
+                    const ImVec2 pMin(bPos.x, bPos.y);
+                    const ImVec2 pMax(bPos.x + pillW, bPos.y + pillH);
+                    dl->AddRectFilled(pMin, pMax, ToU32(p.bgControl), 4.0f);
+                    dl->AddRect(pMin, pMax, ToU32(p.borderSubtle), 4.0f, 0, 1.0f);
+                    dl->AddText(ImGui::GetFont(), ImGui::GetFontSize(), ImVec2(std::floor(pMin.x + 5.0f), std::floor(pMin.y + (pillH - ts.y) * 0.5f)), ToU32(p.textPrimary), cell.badge.c_str(), cell.badge.c_str() + cell.badge.size());
+                }
+                ImGui::Dummy(ImVec2(pillW, pillH));
+                ImGui::SameLine(0.0f, 6.0f);
+                ImGui::SetCursorScreenPos(ImVec2(bPos.x + pillW + 6.0f, bPos.y));
+            }
+
             ScopedFont scoped(cell.mono ? theme.fonts.mono : (cell.semiBold ? theme.fonts.semiBold : nullptr));
             ImGui::PushStyleColor(ImGuiCol_Text, ResolveToneColor(cell.tone));
             ImGui::TextUnformatted(cell.text.data(), cell.text.data() + cell.text.size());
@@ -174,6 +237,20 @@ namespace Syn::UI
         else if (res.clicked && props.onClick) props.onClick();
 
         return res;
+    }
+
+    void DataTableScope::ClippedRows(int rowCount, UiFn<void(int)> drawRow) {
+        if (rowCount <= 0 || !drawRow) return;
+
+        ImGuiListClipper clipper;
+        clipper.Begin(rowCount);
+        while (clipper.Step()) {
+            for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; ++row) {
+                ImGui::PushID(row);
+                drawRow(row);
+                ImGui::PopID();
+            }
+        }
     }
 
     void DataTableScope::BeginCustomRow(float minHeight) {

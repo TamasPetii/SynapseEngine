@@ -23,21 +23,19 @@ namespace Syn
         DirectionLightState state = vm.GetState();
         if (!state.hasComponent) return;
 
-        const auto& lightKeys = keys.inspector.direction_light;
-
         UI::PropertyCard({
-            .title = lightKeys.card,
+            .title = keys.inspector.direction_light.card,
             .icon  = UI::Icon::Sun,
         }, [&](UI::PropertyScope& g) {
             g.Color3({
-                .label         = lightKeys.color,
+                .label         = keys.inspector.direction_light.color,
                 .value         = state.color,
                 .onChange      = [&](glm::vec3 v) { vm.Dispatch(SetLightColorIntent{ v, true }); },
                 .onDeactivated = [&](glm::vec3 v) { vm.Dispatch(SetLightColorIntent{ v, false }); },
             });
 
             g.DragFloat({
-                .label         = lightKeys.strength,
+                .label         = keys.inspector.direction_light.strength,
                 .value         = state.strength,
                 .speed         = 0.05f,
                 .min           = 0.0f,
@@ -50,7 +48,7 @@ namespace Syn
             g.Separator();
 
             g.Checkbox({
-                .label    = lightKeys.cast_shadows,
+                .label    = keys.inspector.direction_light.cast_shadows,
                 .value    = state.useShadow,
                 .onChange = [&](bool v) { vm.Dispatch(SetLightUseShadowIntent{ v }); },
             });
@@ -58,7 +56,7 @@ namespace Syn
             if (state.useShadow) {
                 g.Indent([&] {
                     g.DragFloat({
-                        .label         = lightKeys.shadow_distance,
+                        .label         = keys.inspector.direction_light.shadow_distance,
                         .value         = state.shadowFarPlane,
                         .speed         = 1.0f,
                         .min           = 10.0f,
@@ -69,7 +67,7 @@ namespace Syn
                     });
 
                     g.DragVec4({
-                        .label         = lightKeys.cascade_splits,
+                        .label         = keys.inspector.direction_light.cascade_splits,
                         .value         = state.cascadeSplits,
                         .speed         = 0.01f,
                         .min           = 0.0f,

@@ -23,14 +23,12 @@ namespace Syn
         MaterialOverrideState state = vm.GetState();
         if (!state.hasComponent) return;
 
-        const auto& matKeys = keys.inspector.material_override;
-
         UI::PropertyCard({
-            .title = matKeys.card,
+            .title = keys.inspector.material_override.card,
             .icon  = UI::Icon::Magic,
         }, [&](UI::PropertyScope& g) {
             g.SelectPair<EntityID>({
-                .label            = matKeys.shared_entity,
+                .label            = keys.inspector.material_override.shared_entity,
                 .value            = state.sharedMaterialEntity,
                 .items            = state.compatibleSharedEntities,
                 .includeNoneEntry = true,
@@ -43,15 +41,15 @@ namespace Syn
 
             if (state.expectedSlotCount == 0) {
                 g.ReadOnly({
-                    .label = matKeys.info,
-                    .value = matKeys.no_model_info,
+                    .label = keys.inspector.material_override.info,
+                    .value = keys.inspector.material_override.no_model_info,
                     .tone  = UI::TextTone::Muted,
                 });
             } else {
                 for (uint32_t i = 0; i < state.expectedSlotCount; ++i) {
                     UI::PushId(static_cast<int>(i), [&] {
                         g.SelectPair<uint32_t>({
-                            .label            = UI::Fmt(matKeys.slot_fmt, i),
+                            .label            = UI::Fmt(keys.inspector.material_override.slot_fmt, i),
                             .value            = state.overrides[i],
                             .items            = state.availableMaterials,
                             .includeNoneEntry = true,

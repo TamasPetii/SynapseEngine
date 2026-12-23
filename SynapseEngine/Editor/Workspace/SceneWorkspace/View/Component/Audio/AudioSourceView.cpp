@@ -23,14 +23,12 @@ namespace Syn
         AudioSourceState state = vm.GetState();
         if (!state.hasComponent) return;
 
-        const auto& srcKeys = keys.inspector.audio_source;
-
         UI::PropertyCard({
-            .title = srcKeys.card,
+            .title = keys.inspector.audio_source.card,
             .icon  = UI::Icon::Audio,
         }, [&](UI::PropertyScope& g) {
             g.DragInt({
-                .label    = srcKeys.sound_index,
+                .label    = keys.inspector.audio_source.sound_index,
                 .value    = static_cast<int>(state.soundIndex),
                 .speed    = 1.0f,
                 .min      = 0,
@@ -41,19 +39,19 @@ namespace Syn
             g.Separator();
 
             g.Checkbox({
-                .label    = srcKeys.play,
+                .label    = keys.inspector.audio_source.play,
                 .value    = state.play,
                 .onChange = [&](bool v) { vm.Dispatch(SetAudioSourcePlayIntent{ v }); },
             });
 
             g.Checkbox({
-                .label    = srcKeys.loop,
+                .label    = keys.inspector.audio_source.loop,
                 .value    = state.loop,
                 .onChange = [&](bool v) { vm.Dispatch(SetAudioSourceLoopIntent{ v }); },
             });
 
             g.Checkbox({
-                .label    = srcKeys.spatialized,
+                .label    = keys.inspector.audio_source.spatialized,
                 .value    = state.isSpatialized,
                 .onChange = [&](bool v) { vm.Dispatch(SetAudioSourceIsSpatializedIntent{ v }); },
             });
@@ -61,7 +59,7 @@ namespace Syn
             g.Separator();
 
             g.DragFloat({
-                .label         = srcKeys.volume,
+                .label         = keys.inspector.audio_source.volume,
                 .value         = state.volume,
                 .speed         = 0.01f,
                 .min           = 0.0f,
@@ -72,7 +70,7 @@ namespace Syn
             });
 
             g.DragFloat({
-                .label         = srcKeys.pitch,
+                .label         = keys.inspector.audio_source.pitch,
                 .value         = state.pitch,
                 .speed         = 0.01f,
                 .min           = 0.1f,
@@ -83,7 +81,7 @@ namespace Syn
             });
 
             g.DragFloat({
-                .label         = srcKeys.min_distance,
+                .label         = keys.inspector.audio_source.min_distance,
                 .value         = state.minDistance,
                 .speed         = 0.1f,
                 .min           = 0.0f,
@@ -94,7 +92,7 @@ namespace Syn
             });
 
             g.DragFloat({
-                .label         = srcKeys.max_distance,
+                .label         = keys.inspector.audio_source.max_distance,
                 .value         = state.maxDistance,
                 .speed         = 0.1f,
                 .min           = 0.0f,

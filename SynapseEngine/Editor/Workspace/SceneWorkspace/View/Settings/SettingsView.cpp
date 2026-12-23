@@ -43,68 +43,66 @@ namespace Syn
     }
 
     void SettingsView::DrawGlobalPipelineCard(SceneSettings& settings, bool& changed) {
-        const auto& pipe = keys.settings.pipeline;
-        const auto& fw = pipe.fwplus;
 
         static const std::array<UI::SelectOption<RenderResolutionPreset>, 5> resolutionOptions{{
-            { RenderResolutionPreset::Viewport, pipe.resolution.viewport },
-            { RenderResolutionPreset::FullHD,   pipe.resolution.full_hd  },
-            { RenderResolutionPreset::QHD_2K,   pipe.resolution.qhd_2k   },
-            { RenderResolutionPreset::UHD_4K,   pipe.resolution.uhd_4k   },
-            { RenderResolutionPreset::UHD_8K,   pipe.resolution.uhd_8k   },
+            { RenderResolutionPreset::Viewport, keys.settings.pipeline.resolution.viewport },
+            { RenderResolutionPreset::FullHD,   keys.settings.pipeline.resolution.full_hd  },
+            { RenderResolutionPreset::QHD_2K,   keys.settings.pipeline.resolution.qhd_2k   },
+            { RenderResolutionPreset::UHD_4K,   keys.settings.pipeline.resolution.uhd_4k   },
+            { RenderResolutionPreset::UHD_8K,   keys.settings.pipeline.resolution.uhd_8k   },
         }};
 
         static const std::array<UI::SelectOption<ViewportDisplayMode>, 2> displayModeOptions{{
-            { ViewportDisplayMode::AspectFit,    pipe.scaling.aspect_fit },
-            { ViewportDisplayMode::FillViewport, pipe.scaling.fill       },
+            { ViewportDisplayMode::AspectFit,    keys.settings.pipeline.scaling.aspect_fit },
+            { ViewportDisplayMode::FillViewport, keys.settings.pipeline.scaling.fill       },
         }};
 
         static const std::array<UI::SelectOption<PipelineType>, 2> pipelineOptions{{
-            { PipelineType::Deferred,    pipe.deferred     },
-            { PipelineType::ForwardPlus, pipe.forward_plus },
+            { PipelineType::Deferred,    keys.settings.pipeline.deferred     },
+            { PipelineType::ForwardPlus, keys.settings.pipeline.forward_plus },
         }};
 
         static const std::array<UI::SelectOption<uint32_t>, 4> msaaOptions{{
-            { 1u, pipe.msaa_1x },
+            { 1u, keys.settings.pipeline.msaa_1x },
             { 2u, UI::Raw("2x") },
             { 4u, UI::Raw("4x") },
             { 8u, UI::Raw("8x") },
         }};
 
         static const std::array<UI::SelectOption<ForwardPlusTechnique>, 6> techniqueOptions{{
-            { ForwardPlusTechnique::DHBAC, fw.tech.dhbac },
-            { ForwardPlusTechnique::DHAC,  fw.tech.dhac  },
-            { ForwardPlusTechnique::DBAC,  fw.tech.dbac  },
-            { ForwardPlusTechnique::DBBC,  fw.tech.dbbc  },
-            { ForwardPlusTechnique::DBC,   fw.tech.dbc   },
-            { ForwardPlusTechnique::VFC,   fw.tech.vfc   },
+            { ForwardPlusTechnique::DHBAC, keys.settings.pipeline.fwplus.tech.dhbac },
+            { ForwardPlusTechnique::DHAC,  keys.settings.pipeline.fwplus.tech.dhac  },
+            { ForwardPlusTechnique::DBAC,  keys.settings.pipeline.fwplus.tech.dbac  },
+            { ForwardPlusTechnique::DBBC,  keys.settings.pipeline.fwplus.tech.dbbc  },
+            { ForwardPlusTechnique::DBC,   keys.settings.pipeline.fwplus.tech.dbc   },
+            { ForwardPlusTechnique::VFC,   keys.settings.pipeline.fwplus.tech.vfc   },
         }};
 
         static const std::array<UI::SelectOption<ClusterLightCullingAlgorithm>, 4> cullingAlgoOptions{{
-            { ClusterLightCullingAlgorithm::DoubleCulling, fw.algo.double_culling },
-            { ClusterLightCullingAlgorithm::RadixSort,     fw.algo.radix_sort     },
-            { ClusterLightCullingAlgorithm::Bitmatrix,     fw.algo.bitmatrix      },
-            { ClusterLightCullingAlgorithm::LinkedList,    fw.algo.linked_list    },
+            { ClusterLightCullingAlgorithm::DoubleCulling, keys.settings.pipeline.fwplus.algo.double_culling },
+            { ClusterLightCullingAlgorithm::RadixSort,     keys.settings.pipeline.fwplus.algo.radix_sort     },
+            { ClusterLightCullingAlgorithm::Bitmatrix,     keys.settings.pipeline.fwplus.algo.bitmatrix      },
+            { ClusterLightCullingAlgorithm::LinkedList,    keys.settings.pipeline.fwplus.algo.linked_list    },
         }};
 
         static const std::array<UI::SelectOption<ClusterLightCullingShape>, 2> cullingShapeOptions{{
-            { ClusterLightCullingShape::Volume,  fw.shape.volume  },
-            { ClusterLightCullingShape::Frustum, fw.shape.frustum },
+            { ClusterLightCullingShape::Volume,  keys.settings.pipeline.fwplus.shape.volume  },
+            { ClusterLightCullingShape::Frustum, keys.settings.pipeline.fwplus.shape.frustum },
         }};
 
         static const std::array<UI::SelectOption<ClusterLightDispatchMode>, 2> dispatchModeOptions{{
-            { ClusterLightDispatchMode::Collaborative, fw.dispatch.collaborative },
-            { ClusterLightDispatchMode::Native,        fw.dispatch.native        },
+            { ClusterLightDispatchMode::Collaborative, keys.settings.pipeline.fwplus.dispatch.collaborative },
+            { ClusterLightDispatchMode::Native,        keys.settings.pipeline.fwplus.dispatch.native        },
         }};
 
         static const std::array<UI::SelectOption<ClusterCollaborativeThreadCount>, 2> collabThreadOptions{{
-            { ClusterCollaborativeThreadCount::Threads32, fw.threads.threads_32 },
-            { ClusterCollaborativeThreadCount::Threads64, fw.threads.threads_64 },
+            { ClusterCollaborativeThreadCount::Threads32, keys.settings.pipeline.fwplus.threads.threads_32 },
+            { ClusterCollaborativeThreadCount::Threads64, keys.settings.pipeline.fwplus.threads.threads_64 },
         }};
 
         static const std::array<UI::SelectOption<ClusterSlicingMode>, 2> slicingModeOptions{{
-            { ClusterSlicingMode::Logarithmic, fw.slicing.logarithmic },
-            { ClusterSlicingMode::Linear,      fw.slicing.linear      },
+            { ClusterSlicingMode::Logarithmic, keys.settings.pipeline.fwplus.slicing.logarithmic },
+            { ClusterSlicingMode::Linear,      keys.settings.pipeline.fwplus.slicing.linear      },
         }};
 
         static const std::array<UI::SelectOption<uint32_t>, 7> tileSizeOptions{{
@@ -145,32 +143,32 @@ namespace Syn
         auto& lighting = settings.lighting;
 
         UI::PropertyCard({
-            .title   = pipe.card,
+            .title   = keys.settings.pipeline.card,
             .icon    = UI::Icon::Globe,
             .changed = &changed,
         }, [&](UI::PropertyScope& g) {
-            g.Section(pipe.output_section, [&] {
+            g.Section(keys.settings.pipeline.output_section, [&] {
                 g.Select<RenderResolutionPreset>({
-                    .label   = pipe.render_resolution,
+                    .label   = keys.settings.pipeline.render_resolution,
                     .bind    = &lighting.renderResolution,
                     .options = resolutionOptions,
                 });
 
                 g.Select<ViewportDisplayMode>({
-                    .label   = pipe.viewport_scaling,
+                    .label   = keys.settings.pipeline.viewport_scaling,
                     .bind    = &lighting.viewportDisplayMode,
                     .options = displayModeOptions,
                 });
 
                 g.Select<PipelineType>({
-                    .label   = pipe.architecture,
+                    .label   = keys.settings.pipeline.architecture,
                     .bind    = &lighting.pipelineType,
                     .options = pipelineOptions,
                 });
 
                 if (lighting.pipelineType == PipelineType::ForwardPlus) {
                     g.Select<uint32_t>({
-                        .label   = pipe.msaa,
+                        .label   = keys.settings.pipeline.msaa,
                         .bind    = &lighting.msaaSamples,
                         .options = msaaOptions,
                     });
@@ -180,13 +178,13 @@ namespace Syn
             g.Separator();
 
             if (lighting.pipelineType == PipelineType::ForwardPlus) {
-                g.Section(fw.section, [&] {
+                g.Section(keys.settings.pipeline.fwplus.section, [&] {
                     g.Indent([&] {
-                        g.Custom(fw.technique, [&] {
+                        g.Custom(keys.settings.pipeline.fwplus.technique, [&] {
                             UI::IconButton({
                                 .icon      = "?",
                                 .iconColor = UI::ResolveToneColor(UI::TextTone::Error),
-                                .onClick   = [&] { UI::OpenPopup(fw.help.title.id); },
+                                .onClick   = [&] { UI::OpenPopup(keys.settings.pipeline.fwplus.help.title.id); },
                             });
 
                             UI::OnHover([&] {
@@ -202,50 +200,50 @@ namespace Syn
                             }));
 
                             UI::Popup({
-                                .id = fw.help.title.id,
+                                .id = keys.settings.pipeline.fwplus.help.title.id,
                             }, [&] {
                                 DrawForwardPlusHelpContent();
                             });
                         });
 
                         g.Select<ClusterLightCullingAlgorithm>({
-                            .label   = fw.culling_path,
+                            .label   = keys.settings.pipeline.fwplus.culling_path,
                             .bind    = &lighting.clusterLightCullingAlgorithm,
                             .options = cullingAlgoOptions,
                         });
 
                         g.Select<ClusterLightCullingShape>({
-                            .label   = fw.culling_shape,
+                            .label   = keys.settings.pipeline.fwplus.culling_shape,
                             .bind    = &lighting.clusterLightCullingShape,
                             .options = cullingShapeOptions,
                         });
 
                         g.Select<ClusterLightDispatchMode>({
-                            .label   = fw.dispatch_mode,
+                            .label   = keys.settings.pipeline.fwplus.dispatch_mode,
                             .bind    = &lighting.clusterLightDispatchMode,
                             .options = dispatchModeOptions,
                         });
 
                         g.Select<ClusterCollaborativeThreadCount>({
-                            .label   = fw.collab_threads,
+                            .label   = keys.settings.pipeline.fwplus.collab_threads,
                             .bind    = &lighting.clusterCollaborativeThreadCount,
                             .options = collabThreadOptions,
                         });
 
                         g.Select<ClusterSlicingMode>({
-                            .label   = fw.slicing_mode,
+                            .label   = keys.settings.pipeline.fwplus.slicing_mode,
                             .bind    = &lighting.clusterSlicingMode,
                             .options = slicingModeOptions,
                         });
 
                         g.Select<uint32_t>({
-                            .label   = fw.tile_size,
+                            .label   = keys.settings.pipeline.fwplus.tile_size,
                             .bind    = &lighting.tileSize,
                             .options = tileSizeOptions,
                         });
 
                         g.Select<uint32_t>({
-                            .label   = fw.max_slices,
+                            .label   = keys.settings.pipeline.fwplus.max_slices,
                             .bind    = &lighting.maxSlicesPerTile,
                             .options = maxSliceOptions,
                         });
@@ -267,29 +265,29 @@ namespace Syn
                             const auto availableMips = std::span<const UI::SelectOption<uint32_t>>(hizSampleMipOptions).first(static_cast<size_t>(maxAllowedMip + 1));
 
                             g.Select<uint32_t>({
-                                .label   = fw.dhbac_hiz_mip,
+                                .label   = keys.settings.pipeline.fwplus.dhbac_hiz_mip,
                                 .bind    = &lighting.dhbacHizSampleMip,
                                 .options = availableMips,
                             });
                         }
 
                         g.Checkbox({
-                            .label = fw.opaque_culling,
+                            .label = keys.settings.pipeline.fwplus.opaque_culling,
                             .bind  = &lighting.enableForwardPlusOpaqueClustering,
                         });
 
                         g.Checkbox({
-                            .label = fw.transparent_culling,
+                            .label = keys.settings.pipeline.fwplus.transparent_culling,
                             .bind  = &lighting.enableForwardPlusTransparentClustering,
                         });
                     });
                 });
             } else {
-                g.Section(pipe.deferred_info.section, [&] {
+                g.Section(keys.settings.pipeline.deferred_info.section, [&] {
                     g.Indent([&] {
                         g.ReadOnly({
-                            .label = pipe.deferred_info.mode,
-                            .value = pipe.deferred_info.gbuffer_active,
+                            .label = keys.settings.pipeline.deferred_info.mode,
+                            .value = keys.settings.pipeline.deferred_info.gbuffer_active,
                             .tone  = UI::TextTone::Muted,
                         });
                     });
@@ -298,38 +296,38 @@ namespace Syn
 
             g.Separator();
 
-            g.Section(pipe.lighting.section, [&] {
+            g.Section(keys.settings.pipeline.lighting.section, [&] {
                 g.SliderFloat({
-                    .label = pipe.lighting.ambient,
+                    .label = keys.settings.pipeline.lighting.ambient,
                     .bind  = &lighting.ambientStrength,
                     .min   = 0.0f,
                     .max   = 1.0f,
                 });
 
                 g.SliderFloat({
-                    .label = pipe.lighting.emissive,
+                    .label = keys.settings.pipeline.lighting.emissive,
                     .bind  = &lighting.emissiveStrength,
                     .min   = 0.0f,
                     .max   = 10.0f,
                 });
 
                 g.Checkbox({
-                    .label = pipe.lighting.emissive_ao,
+                    .label = keys.settings.pipeline.lighting.emissive_ao,
                     .bind  = &lighting.enableEmissiveAo,
                 });
 
                 g.Checkbox({
-                    .label = pipe.lighting.directional,
+                    .label = keys.settings.pipeline.lighting.directional,
                     .bind  = &lighting.enableDirectionalLights,
                 });
 
                 g.Checkbox({
-                    .label = pipe.lighting.point,
+                    .label = keys.settings.pipeline.lighting.point,
                     .bind  = &lighting.enablePointLights,
                 });
 
                 g.Checkbox({
-                    .label = pipe.lighting.spot,
+                    .label = keys.settings.pipeline.lighting.spot,
                     .bind  = &lighting.enableSpotLights,
                 });
             });
@@ -337,27 +335,26 @@ namespace Syn
     }
 
     void SettingsView::DrawCullingCard(SceneSettings& settings, bool& changed) {
-        const auto& cullKeys = keys.settings.culling;
 
         static const std::array<UI::SelectOption<CullingDeviceType>, 2> deviceOptions{{
-            { CullingDeviceType::CPU, cullKeys.devices.cpu, UI::Icon::Microchip },
-            { CullingDeviceType::GPU, cullKeys.devices.gpu, UI::Icon::Desktop   },
+            { CullingDeviceType::CPU, keys.settings.culling.devices.cpu, UI::Icon::Microchip },
+            { CullingDeviceType::GPU, keys.settings.culling.devices.gpu, UI::Icon::Desktop   },
         }};
 
         static const std::array<UI::SelectOption<SpatialAccelerationType>, 3> spatialOptions{{
-            { SpatialAccelerationType::None,      cullKeys.spatial.none       },
-            { SpatialAccelerationType::StaticBvh, cullKeys.spatial.static_bvh },
-            { SpatialAccelerationType::MortonBvh, cullKeys.spatial.morton_bvh },
+            { SpatialAccelerationType::None,      keys.settings.culling.spatial.none       },
+            { SpatialAccelerationType::StaticBvh, keys.settings.culling.spatial.static_bvh },
+            { SpatialAccelerationType::MortonBvh, keys.settings.culling.spatial.morton_bvh },
         }};
 
         auto& culling = settings.culling;
 
         UI::PropertyCard({
-            .title   = cullKeys.card,
+            .title   = keys.settings.culling.card,
             .icon    = UI::Icon::Crop,
             .changed = &changed,
         }, [&](UI::PropertyScope& g) {
-            g.Section(cullKeys.devices.section, [&] {
+            g.Section(keys.settings.culling.devices.section, [&] {
                 auto drawDevice = [&](TextKey label, CullingDeviceType& target) {
                     g.Select<CullingDeviceType>({
                         .label   = label,
@@ -366,17 +363,17 @@ namespace Syn
                     });
                 };
 
-                drawDevice(cullKeys.devices.geometry,     culling.geometryCullingDevice);
-                drawDevice(cullKeys.devices.dir_shadow,   culling.directionLightShadowCullingDevice);
-                drawDevice(cullKeys.devices.point_light,  culling.pointLightCullingDevice);
-                drawDevice(cullKeys.devices.point_shadow, culling.pointLightShadowCullingDevice);
-                drawDevice(cullKeys.devices.spot_light,   culling.spotLightCullingDevice);
-                drawDevice(cullKeys.devices.spot_shadow,  culling.spotLightShadowCullingDevice);
+                drawDevice(keys.settings.culling.devices.geometry,     culling.geometryCullingDevice);
+                drawDevice(keys.settings.culling.devices.dir_shadow,   culling.directionLightShadowCullingDevice);
+                drawDevice(keys.settings.culling.devices.point_light,  culling.pointLightCullingDevice);
+                drawDevice(keys.settings.culling.devices.point_shadow, culling.pointLightShadowCullingDevice);
+                drawDevice(keys.settings.culling.devices.spot_light,   culling.spotLightCullingDevice);
+                drawDevice(keys.settings.culling.devices.spot_shadow,  culling.spotLightShadowCullingDevice);
             });
 
             g.Separator();
 
-            g.Section(cullKeys.spatial.section, [&] {
+            g.Section(keys.settings.culling.spatial.section, [&] {
                 auto drawSpatial = [&](TextKey label, SpatialAccelerationType& target) {
                     g.Select<SpatialAccelerationType>({
                         .label   = label,
@@ -385,48 +382,48 @@ namespace Syn
                     });
                 };
 
-                drawSpatial(cullKeys.spatial.geometry,     culling.geometrySpatialAcceleration);
-                drawSpatial(cullKeys.spatial.dir_shadow,   culling.directionLightShadowSpatialAcceleration);
-                drawSpatial(cullKeys.spatial.spot_shadow,  culling.spotLightShadowSpatialAcceleration);
-                drawSpatial(cullKeys.spatial.point_shadow, culling.pointLightShadowSpatialAcceleration);
+                drawSpatial(keys.settings.culling.spatial.geometry,     culling.geometrySpatialAcceleration);
+                drawSpatial(keys.settings.culling.spatial.dir_shadow,   culling.directionLightShadowSpatialAcceleration);
+                drawSpatial(keys.settings.culling.spatial.spot_shadow,  culling.spotLightShadowSpatialAcceleration);
+                drawSpatial(keys.settings.culling.spatial.point_shadow, culling.pointLightShadowSpatialAcceleration);
             });
 
             g.Separator();
 
             g.Checkbox({
-                .label = cullKeys.frustum.global,
+                .label = keys.settings.culling.frustum.global,
                 .bind  = &culling.enableFrustumCulling,
             });
 
             if (culling.enableFrustumCulling) {
                 g.Indent([&] {
                     g.Checkbox({
-                        .label = cullKeys.frustum.chunk,
+                        .label = keys.settings.culling.frustum.chunk,
                         .bind  = &culling.enableChunkFrustumCulling,
                     });
 
                     g.Checkbox({
-                        .label = cullKeys.frustum.model,
+                        .label = keys.settings.culling.frustum.model,
                         .bind  = &culling.enableModelFrustumCulling,
                     });
 
                     g.Checkbox({
-                        .label = cullKeys.frustum.mesh,
+                        .label = keys.settings.culling.frustum.mesh,
                         .bind  = &culling.enableMeshFrustumCulling,
                     });
 
                     g.Checkbox({
-                        .label = cullKeys.frustum.meshlet,
+                        .label = keys.settings.culling.frustum.meshlet,
                         .bind  = &culling.enableMeshletFrustumCulling,
                     });
 
                     g.Checkbox({
-                        .label = cullKeys.frustum.point_lights,
+                        .label = keys.settings.culling.frustum.point_lights,
                         .bind  = &culling.enablePointLightFrustumCulling,
                     });
 
                     g.Checkbox({
-                        .label = cullKeys.frustum.spot_lights,
+                        .label = keys.settings.culling.frustum.spot_lights,
                         .bind  = &culling.enableSpotLightFrustumCulling,
                     });
                 });
@@ -435,44 +432,44 @@ namespace Syn
             g.Separator();
 
             g.Checkbox({
-                .label = cullKeys.occlusion.global,
+                .label = keys.settings.culling.occlusion.global,
                 .bind  = &culling.enableOcclusionCulling,
             });
 
             if (culling.enableOcclusionCulling) {
                 g.Indent([&] {
                     g.Checkbox({
-                        .label = cullKeys.occlusion.build_hiz,
+                        .label = keys.settings.culling.occlusion.build_hiz,
                         .bind  = &culling.enableHiz,
                     });
 
                     g.Checkbox({
-                        .label = cullKeys.occlusion.chunk,
+                        .label = keys.settings.culling.occlusion.chunk,
                         .bind  = &culling.enableChunkOcclusionCulling,
                     });
 
                     g.Checkbox({
-                        .label = cullKeys.occlusion.model,
+                        .label = keys.settings.culling.occlusion.model,
                         .bind  = &culling.enableModelOcclusionCulling,
                     });
 
                     g.Checkbox({
-                        .label = cullKeys.occlusion.mesh,
+                        .label = keys.settings.culling.occlusion.mesh,
                         .bind  = &culling.enableMeshOcclusionCulling,
                     });
 
                     g.Checkbox({
-                        .label = cullKeys.occlusion.meshlet,
+                        .label = keys.settings.culling.occlusion.meshlet,
                         .bind  = &culling.enableMeshletOcclusionCulling,
                     });
 
                     g.Checkbox({
-                        .label = cullKeys.occlusion.point_lights,
+                        .label = keys.settings.culling.occlusion.point_lights,
                         .bind  = &culling.enablePointLightOcclusionCulling,
                     });
 
                     g.Checkbox({
-                        .label = cullKeys.occlusion.spot_lights,
+                        .label = keys.settings.culling.occlusion.spot_lights,
                         .bind  = &culling.enableSpotLightOcclusionCulling,
                     });
                 });
@@ -481,30 +478,30 @@ namespace Syn
             g.Separator();
 
             g.Checkbox({
-                .label = cullKeys.meshlet_cone,
+                .label = keys.settings.culling.meshlet_cone,
                 .bind  = &culling.enableMeshletConeCulling,
             });
 
             g.Separator();
 
-            g.Section(cullKeys.lod.section, [&] {
+            g.Section(keys.settings.culling.lod.section, [&] {
                 g.Checkbox({
-                    .label = cullKeys.lod.geometry,
+                    .label = keys.settings.culling.lod.geometry,
                     .bind  = &culling.enableGeometryDynamicLod,
                 });
 
                 g.Checkbox({
-                    .label = cullKeys.lod.dir_shadow,
+                    .label = keys.settings.culling.lod.dir_shadow,
                     .bind  = &culling.enableDirectionLightShadowDynamicLod,
                 });
 
                 g.Checkbox({
-                    .label = cullKeys.lod.point_shadow,
+                    .label = keys.settings.culling.lod.point_shadow,
                     .bind  = &culling.enablePointLightShadowDynamicLod,
                 });
 
                 g.Checkbox({
-                    .label = cullKeys.lod.spot_shadow,
+                    .label = keys.settings.culling.lod.spot_shadow,
                     .bind  = &culling.enableSpotLightShadowDynamicLod,
                 });
             });
@@ -512,23 +509,22 @@ namespace Syn
     }
 
     void SettingsView::DrawPostProcessingCard(SceneSettings& settings, bool& changed) {
-        const auto& postKeys = keys.settings.postprocess;
         auto& post = settings.postProcess;
 
         UI::PropertyCard({
-            .title   = postKeys.card,
+            .title   = keys.settings.postprocess.card,
             .icon    = UI::Icon::Magic,
             .changed = &changed,
         }, [&](UI::PropertyScope& g) {
             g.Checkbox({
-                .label = postKeys.bloom.enable,
+                .label = keys.settings.postprocess.bloom.enable,
                 .bind  = &post.enableBloom,
             });
 
             if (post.enableBloom) {
                 g.Indent([&] {
                     g.DragFloat({
-                        .label  = postKeys.bloom.threshold,
+                        .label  = keys.settings.postprocess.bloom.threshold,
                         .bind   = &post.bloomThreshold,
                         .speed  = 0.01f,
                         .min    = 0.0f,
@@ -537,7 +533,7 @@ namespace Syn
                     });
 
                     g.DragFloat({
-                        .label  = postKeys.bloom.knee,
+                        .label  = keys.settings.postprocess.bloom.knee,
                         .bind   = &post.bloomKnee,
                         .speed  = 0.01f,
                         .min    = 0.0f,
@@ -546,7 +542,7 @@ namespace Syn
                     });
 
                     g.DragFloat({
-                        .label  = postKeys.bloom.filter_radius,
+                        .label  = keys.settings.postprocess.bloom.filter_radius,
                         .bind   = &post.bloomFilterRadius,
                         .speed  = 0.001f,
                         .min    = 0.0f,
@@ -555,7 +551,7 @@ namespace Syn
                     });
 
                     g.DragFloat({
-                        .label  = postKeys.bloom.exposure,
+                        .label  = keys.settings.postprocess.bloom.exposure,
                         .bind   = &post.bloomExposure,
                         .speed  = 0.01f,
                         .min    = 0.1f,
@@ -564,7 +560,7 @@ namespace Syn
                     });
 
                     g.DragFloat({
-                        .label  = postKeys.bloom.strength,
+                        .label  = keys.settings.postprocess.bloom.strength,
                         .bind   = &post.bloomStrength,
                         .speed  = 0.01f,
                         .min    = 0.0f,
@@ -577,19 +573,19 @@ namespace Syn
             g.Separator();
 
             g.Checkbox({
-                .label = postKeys.ssao.enable,
+                .label = keys.settings.postprocess.ssao.enable,
                 .bind  = &post.enableSsao,
             });
 
             if (post.enableSsao) {
                 g.Indent([&] {
                     g.Checkbox({
-                        .label = postKeys.ssao.apply_lights,
+                        .label = keys.settings.postprocess.ssao.apply_lights,
                         .bind  = &post.enableSsaoLight,
                     });
 
                     g.DragFloat({
-                        .label  = postKeys.ssao.radius,
+                        .label  = keys.settings.postprocess.ssao.radius,
                         .bind   = &post.aoRadius,
                         .speed  = 0.01f,
                         .min    = 0.0f,
@@ -598,7 +594,7 @@ namespace Syn
                     });
 
                     g.DragFloat({
-                        .label  = postKeys.ssao.intensity,
+                        .label  = keys.settings.postprocess.ssao.intensity,
                         .bind   = &post.aoIntensity,
                         .speed  = 0.1f,
                         .min    = 0.0f,
@@ -607,7 +603,7 @@ namespace Syn
                     });
 
                     g.DragFloat({
-                        .label  = postKeys.ssao.max_distance,
+                        .label  = keys.settings.postprocess.ssao.max_distance,
                         .bind   = &post.maxOcclusionDistance,
                         .speed  = 0.1f,
                         .min    = 0.0f,
@@ -616,7 +612,7 @@ namespace Syn
                     });
 
                     g.DragFloat({
-                        .label  = postKeys.ssao.depth_sharpness,
+                        .label  = keys.settings.postprocess.ssao.depth_sharpness,
                         .bind   = &post.depthSharpness,
                         .speed  = 0.05f,
                         .min    = 0.0f,
@@ -625,7 +621,7 @@ namespace Syn
                     });
 
                     g.DragFloat({
-                        .label  = postKeys.ssao.bias,
+                        .label  = keys.settings.postprocess.ssao.bias,
                         .bind   = &post.bias,
                         .speed  = 0.001f,
                         .min    = 0.0f,
@@ -634,7 +630,7 @@ namespace Syn
                     });
 
                     g.DragInt({
-                        .label = postKeys.ssao.sample_count,
+                        .label = keys.settings.postprocess.ssao.sample_count,
                         .bind  = &post.sampleCount,
                         .speed = 1.0f,
                         .min   = 1,
@@ -646,168 +642,167 @@ namespace Syn
     }
 
     void SettingsView::DrawDebugCard(SceneSettings& settings, bool& changed) {
-        const auto& dbgKeys = keys.settings.debug;
         auto& debug = settings.debug;
         constexpr ImGuiColorEditFlags alphaSwatchFlags = ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaPreview;
 
         UI::PropertyCard({
-            .title   = dbgKeys.card,
+            .title   = keys.settings.debug.card,
             .icon    = UI::Icon::Bug,
             .changed = &changed,
         }, [&](UI::PropertyScope& g) {
             g.Checkbox({
-                .label = dbgKeys.camera,
+                .label = keys.settings.debug.camera,
                 .bind  = &debug.useDebugCamera,
             });
 
             g.Separator();
 
-            g.Section(dbgKeys.billboards.section, [&] {
+            g.Section(keys.settings.debug.billboards.section, [&] {
                 g.Checkbox({
-                    .label = dbgKeys.billboards.cameras,
+                    .label = keys.settings.debug.billboards.cameras,
                     .bind  = &debug.enableBillboardCameras,
                 });
 
                 g.Checkbox({
-                    .label = dbgKeys.billboards.directional,
+                    .label = keys.settings.debug.billboards.directional,
                     .bind  = &debug.enableBillboardDirectionalLights,
                 });
 
                 g.Checkbox({
-                    .label = dbgKeys.billboards.point,
+                    .label = keys.settings.debug.billboards.point,
                     .bind  = &debug.enableBillboardPointLights,
                 });
 
                 g.Checkbox({
-                    .label = dbgKeys.billboards.spot,
+                    .label = keys.settings.debug.billboards.spot,
                     .bind  = &debug.enableBillboardSpotLights,
                 });
             });
 
             g.Separator();
 
-            g.Section(dbgKeys.light_wireframes.section, [&] {
+            g.Section(keys.settings.debug.light_wireframes.section, [&] {
                 g.Checkbox({
-                    .label = dbgKeys.light_wireframes.point_sphere,
+                    .label = keys.settings.debug.light_wireframes.point_sphere,
                     .bind  = &debug.enablePointLightSphereWireframe,
                 });
 
                 g.Checkbox({
-                    .label = dbgKeys.light_wireframes.point_aabb,
+                    .label = keys.settings.debug.light_wireframes.point_aabb,
                     .bind  = &debug.enablePointLightAabbWireframe,
                 });
 
                 g.Checkbox({
-                    .label = dbgKeys.light_wireframes.spot_sphere,
+                    .label = keys.settings.debug.light_wireframes.spot_sphere,
                     .bind  = &debug.enableSpotLightSphereWireframe,
                 });
 
                 g.Checkbox({
-                    .label = dbgKeys.light_wireframes.spot_aabb,
+                    .label = keys.settings.debug.light_wireframes.spot_aabb,
                     .bind  = &debug.enableSpotLightAabbWireframe,
                 });
 
                 g.Checkbox({
-                    .label = dbgKeys.light_wireframes.spot_cone,
+                    .label = keys.settings.debug.light_wireframes.spot_cone,
                     .bind  = &debug.enableSpotLightConeWireframe,
                 });
 
                 g.Checkbox({
-                    .label = dbgKeys.light_wireframes.spot_pyramid,
+                    .label = keys.settings.debug.light_wireframes.spot_pyramid,
                     .bind  = &debug.enableSpotLightPyramidWireframe,
                 });
             });
 
             g.Separator();
 
-            g.Section(dbgKeys.geom_wireframes.section, [&] {
+            g.Section(keys.settings.debug.geom_wireframes.section, [&] {
                 g.Checkbox({
-                    .label = dbgKeys.geom_wireframes.mesh_aabb,
+                    .label = keys.settings.debug.geom_wireframes.mesh_aabb,
                     .bind  = &debug.enableWireframeMeshAabb,
                 });
 
                 g.Checkbox({
-                    .label = dbgKeys.geom_wireframes.mesh_sphere,
+                    .label = keys.settings.debug.geom_wireframes.mesh_sphere,
                     .bind  = &debug.enableWireframeMeshSphere,
                 });
 
                 g.Checkbox({
-                    .label = dbgKeys.geom_wireframes.meshlet_aabb,
+                    .label = keys.settings.debug.geom_wireframes.meshlet_aabb,
                     .bind  = &debug.enableWireframeMeshletAabb,
                 });
 
                 g.Checkbox({
-                    .label = dbgKeys.geom_wireframes.meshlet_sphere,
+                    .label = keys.settings.debug.geom_wireframes.meshlet_sphere,
                     .bind  = &debug.enableWireframeMeshletSphere,
                 });
 
                 g.Checkbox({
-                    .label = dbgKeys.geom_wireframes.static_chunk,
+                    .label = keys.settings.debug.geom_wireframes.static_chunk,
                     .bind  = &debug.enableStaticChunkAabbWireframe,
                 });
 
                 g.Checkbox({
-                    .label = dbgKeys.geom_wireframes.morton_chunk,
+                    .label = keys.settings.debug.geom_wireframes.morton_chunk,
                     .bind  = &debug.enableMortonChunkAabbWireframe,
                 });
 
                 g.Checkbox({
-                    .label = dbgKeys.geom_wireframes.meshlet_cone,
+                    .label = keys.settings.debug.geom_wireframes.meshlet_cone,
                     .bind  = &debug.enableWireframeMeshletCone,
                 });
             });
 
             g.Separator();
 
-            g.Section(dbgKeys.clusters.section, [&] {
+            g.Section(keys.settings.debug.clusters.section, [&] {
                 g.Checkbox({
-                    .label = dbgKeys.clusters.opaque,
+                    .label = keys.settings.debug.clusters.opaque,
                     .bind  = &debug.enableForwardPlusOpaqueClusterWireframe,
                 });
 
                 g.Checkbox({
-                    .label = dbgKeys.clusters.transparent,
+                    .label = keys.settings.debug.clusters.transparent,
                     .bind  = &debug.enableForwardPlusTransparentClusterWireframe,
                 });
             });
 
             g.Separator();
 
-            g.Section(dbgKeys.physics.section, [&] {
+            g.Section(keys.settings.debug.physics.section, [&] {
                 g.Checkbox({
-                    .label = dbgKeys.physics.wireframe,
+                    .label = keys.settings.debug.physics.wireframe,
                     .bind  = &debug.enablePhysicsWireframe,
                 });
             });
 
             g.Separator();
 
-            g.Section(dbgKeys.outline.section, [&] {
+            g.Section(keys.settings.debug.outline.section, [&] {
                 g.Checkbox({
-                    .label = dbgKeys.outline.selected,
+                    .label = keys.settings.debug.outline.selected,
                     .bind  = &debug.enableSelectedOutline,
                 });
 
                 g.Checkbox({
-                    .label = dbgKeys.outline.hierarchy,
+                    .label = keys.settings.debug.outline.hierarchy,
                     .bind  = &debug.enableSelectedHierarchyOutline,
                 });
 
                 g.Color4({
-                    .label = dbgKeys.outline.primary_color,
+                    .label = keys.settings.debug.outline.primary_color,
                     .bind  = &debug.outlinePrimaryColor,
                     .flags = alphaSwatchFlags,
                 });
 
                 g.Color4({
-                    .label = dbgKeys.outline.secondary_color,
+                    .label = keys.settings.debug.outline.secondary_color,
                     .bind  = &debug.outlineSecondaryColor,
                     .flags = alphaSwatchFlags,
                 });
 
                 g.Indent([&] {
                     g.DragFloat({
-                        .label  = dbgKeys.outline.thickness,
+                        .label  = keys.settings.debug.outline.thickness,
                         .bind   = &debug.outlineThickness,
                         .speed  = 0.1f,
                         .min    = 1.0f,
@@ -819,16 +814,16 @@ namespace Syn
 
             g.Separator();
 
-            g.Section(dbgKeys.grid.section, [&] {
+            g.Section(keys.settings.debug.grid.section, [&] {
                 g.Checkbox({
-                    .label = dbgKeys.grid.enable,
+                    .label = keys.settings.debug.grid.enable,
                     .bind  = &debug.enableInfiniteGrid,
                 });
 
                 if (debug.enableInfiniteGrid) {
                     g.Indent([&] {
                         g.DragFloat({
-                            .label  = dbgKeys.grid.scale,
+                            .label  = keys.settings.debug.grid.scale,
                             .bind   = &debug.gridScale,
                             .speed  = 0.1f,
                             .min    = 0.1f,
@@ -837,7 +832,7 @@ namespace Syn
                         });
 
                         g.DragFloat({
-                            .label  = dbgKeys.grid.fade_distance,
+                            .label  = keys.settings.debug.grid.fade_distance,
                             .bind   = &debug.fadeDistance,
                             .speed  = 1.0f,
                             .min    = 10.0f,
@@ -846,7 +841,7 @@ namespace Syn
                         });
 
                         g.DragFloat({
-                            .label  = dbgKeys.grid.line_thickness,
+                            .label  = keys.settings.debug.grid.line_thickness,
                             .bind   = &debug.gridThickness,
                             .speed  = 0.05f,
                             .min    = 0.1f,
@@ -855,7 +850,7 @@ namespace Syn
                         });
 
                         g.DragFloat({
-                            .label  = dbgKeys.grid.axis_thickness,
+                            .label  = keys.settings.debug.grid.axis_thickness,
                             .bind   = &debug.axisThickness,
                             .speed  = 0.05f,
                             .min    = 0.1f,
@@ -864,23 +859,23 @@ namespace Syn
                         });
 
                         g.Color4({
-                            .label = dbgKeys.grid.color,
+                            .label = keys.settings.debug.grid.color,
                             .bind  = &debug.gridColor,
                             .flags = alphaSwatchFlags,
                         });
 
                         g.Checkbox({
-                            .label = dbgKeys.grid.plane_xz,
+                            .label = keys.settings.debug.grid.plane_xz,
                             .bind  = &debug.gridShowXZ,
                         });
 
                         g.Checkbox({
-                            .label = dbgKeys.grid.plane_xy,
+                            .label = keys.settings.debug.grid.plane_xy,
                             .bind  = &debug.gridShowXY,
                         });
 
                         g.Checkbox({
-                            .label = dbgKeys.grid.plane_yz,
+                            .label = keys.settings.debug.grid.plane_yz,
                             .bind  = &debug.gridShowYZ,
                         });
 
@@ -899,9 +894,9 @@ namespace Syn
                             });
                         };
 
-                        drawAxisRow(dbgKeys.grid.axis_x, debug.gridShowAxisX, debug.axisXColor);
-                        drawAxisRow(dbgKeys.grid.axis_y, debug.gridShowAxisY, debug.axisYColor);
-                        drawAxisRow(dbgKeys.grid.axis_z, debug.gridShowAxisZ, debug.axisZColor);
+                        drawAxisRow(keys.settings.debug.grid.axis_x, debug.gridShowAxisX, debug.axisXColor);
+                        drawAxisRow(keys.settings.debug.grid.axis_y, debug.gridShowAxisY, debug.axisYColor);
+                        drawAxisRow(keys.settings.debug.grid.axis_z, debug.gridShowAxisZ, debug.axisZColor);
                     });
                 }
             });

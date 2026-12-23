@@ -21,37 +21,36 @@
 namespace Syn
 {
     void TagView::Draw(TagViewModel& vm) {
-        const auto& tagKeys = keys.inspector.tag;
         TagState state = vm.GetState();
 
         UI::PropertyCard({
-            .title = tagKeys.card,
+            .title = keys.inspector.tag.card,
             .icon  = UI::Icon::Tag,
         }, [&](UI::PropertyScope& g) {
             g.ReadOnly({
-                .label = tagKeys.entity_id,
+                .label = keys.inspector.tag.entity_id,
                 .value = UI::Raw(std::to_string(_entityId)),
                 .tone  = UI::TextTone::Muted,
                 .mono  = true,
             });
 
             g.Checkbox({
-                .label    = tagKeys.is_active,
+                .label    = keys.inspector.tag.is_active,
                 .value    = state.isEnabled,
                 .onChange = [&](bool enabled) { vm.Dispatch(ToggleEntityIntent{ enabled }); },
             });
 
             g.InputText({
-                .label       = tagKeys.name,
+                .label       = keys.inspector.tag.name,
                 .value       = state.name,
-                .placeholder = tagKeys.name_placeholder,
+                .placeholder = keys.inspector.tag.name_placeholder,
                 .onChange    = [&](std::string name) { vm.Dispatch(SetEntityNameIntent{ std::move(name) }); },
             });
 
             g.InputText({
-                .label       = tagKeys.tag,
+                .label       = keys.inspector.tag.tag,
                 .value       = state.tag,
-                .placeholder = tagKeys.tag_placeholder,
+                .placeholder = keys.inspector.tag.tag_placeholder,
                 .onChange    = [&](std::string tag) { vm.Dispatch(SetEntityTagIntent{ std::move(tag) }); },
             });
         });

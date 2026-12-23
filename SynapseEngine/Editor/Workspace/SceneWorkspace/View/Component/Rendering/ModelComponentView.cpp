@@ -23,31 +23,29 @@ namespace Syn
         ModelComponentState state = vm.GetState();
         if (!state.hasComponent) return;
 
-        const auto& modelKeys = keys.inspector.model;
-
         UI::PropertyCard({
-            .title = modelKeys.card,
+            .title = keys.inspector.model.card,
             .icon  = UI::Icon::Model,
         }, [&](UI::PropertyScope& g) {
             g.SelectPair<uint32_t>({
-                .label     = modelKeys.asset,
+                .label     = keys.inspector.model.asset,
                 .value     = state.modelIndex,
                 .items     = state.availableModels,
                 .noneValue = UINT32_MAX,
-                .noneLabel = modelKeys.none_asset,
+                .noneLabel = keys.inspector.model.none_asset,
                 .onChange  = [&](uint32_t id) { vm.Dispatch(SetModelIndexIntent{ id }); },
             });
 
             g.Separator();
 
             g.Checkbox({
-                .label    = modelKeys.cast_shadow,
+                .label    = keys.inspector.model.cast_shadow,
                 .value    = state.castShadow,
                 .onChange = [&](bool v) { vm.Dispatch(SetModelCastShadowIntent{ v }); },
             });
 
             g.Checkbox({
-                .label    = modelKeys.receive_shadow,
+                .label    = keys.inspector.model.receive_shadow,
                 .value    = state.receiveShadow,
                 .onChange = [&](bool v) { vm.Dispatch(SetModelReceiveShadowIntent{ v }); },
             });

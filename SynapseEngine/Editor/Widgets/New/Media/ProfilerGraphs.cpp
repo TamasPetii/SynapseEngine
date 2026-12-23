@@ -109,8 +109,10 @@ namespace Syn::UI
                 ImGui::PushStyleColor(ImGuiCol_Border, p.borderControl);
 
                 if (ImGui::BeginTooltip()) {
-                    ScopedFont mono(theme.fonts.mono);
-                    ImGui::TextColored(p.textPrimary, "%.2f ms  (%.1f FPS)", hoverMs, hoverFps);
+                    {
+                        ScopedFont mono(theme.fonts.mono);
+                        ImGui::TextColored(p.textPrimary, "%.2f ms  (%.1f FPS)", hoverMs, hoverFps);
+                    }
                     ImGui::EndTooltip();
                 }
 
@@ -217,9 +219,11 @@ namespace Syn::UI
                 ImGui::PushStyleColor(ImGuiCol_Border, p.borderControl);
 
                 if (ImGui::BeginTooltip()) {
-                    ScopedFont mono(theme.fonts.mono);
-                    if (hoverMB >= 1024.0f) ImGui::TextColored(p.textPrimary, "%.2f GB (%.1f MB)", hoverMB / 1024.0f, hoverMB);
-                    else ImGui::TextColored(p.textPrimary, "%.1f MB", hoverMB);
+                    {
+                        ScopedFont mono(theme.fonts.mono);
+                        if (hoverMB >= 1024.0f) ImGui::TextColored(p.textPrimary, "%.2f GB (%.1f MB)", hoverMB / 1024.0f, hoverMB);
+                        else ImGui::TextColored(p.textPrimary, "%.1f MB", hoverMB);
+                    }
                     ImGui::EndTooltip();
                 }
 

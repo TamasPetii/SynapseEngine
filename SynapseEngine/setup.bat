@@ -11,7 +11,7 @@ call xmake locgen
 if errorlevel 1 goto :error
 
 echo [3/3] Generating CMakeLists.txt...
-call xmake project -k cmake -m "debug,release,dist,performance" .
+call xmake project -y -k cmake -m "debug,release,dist,performance" .
 if errorlevel 1 goto :error
 
 echo.

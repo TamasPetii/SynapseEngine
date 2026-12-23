@@ -15,711 +15,514 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #include "BenchmarkView.h"
-#include "Editor/Manager/EditorIcons.h"
-#include "Editor/Style/EditorTheme.h"
-#include "Editor/Style/DrawPrimitives.h"
-#include "Editor/Widgets/CardWidget.h"
-#include "Editor/Widgets/Controls.h"
-#include "Editor/Widgets/ProfilerWidgets.h"
-#include "Editor/Widgets/SurfaceWidgets.h"
-#include "Editor/Widgets/ToggleWidget.h"
+#include "Editor/Widgets/New/UiWidgets.h"
 #include <algorithm>
-#include <cmath>
+#include <array>
 #include <format>
-#include <imgui.h>
 
-namespace Syn {
-
-    namespace {
-        // Unified geometry matching TreeRowWidget (Scene Hierarchy)
-        constexpr float kTreeLeftPad     = 4.0f;
-        constexpr float kTreeIndentStep  = 18.0f;
-        constexpr float kTreeChevronW    = 16.0f;
-        constexpr float kTreeRowHeight   = 26.0f;
-    }
-
+namespace Syn
+{
     void BenchmarkView::Draw(BenchmarkViewModel& vm) {
         const BenchmarkState& state = vm.GetState();
 
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f, 8.0f));
+        UI::Window({
+            .title   = keys.benchmark.window,
+            .icon    = UI::Icon::Tachometer,
+            .padding = ImVec2(8.0f, 8.0f),
+        }, [&] {
+            UI::Card({
+                .title = keys.benchmark.overview_card,
+                .icon  = UI::Icon::ChartLine,
+            }, [&] {
+                DrawOverviewCard(vm, state);
+            });
 
-        if (ImGui::Begin(SYN_ICON_TACHOMETER " Performance Profiler")) {
-            auto getCardState = [this](const char* name) -> bool& {
-                std::string key(name);
-                if (_cardStates.find(key) == _cardStates.end()) _cardStates[key] = true;
-                return _cardStates[key];
-            };
+            UI::Card({
+                .title = keys.benchmark.tasks_card,
+                .icon  = UI::Icon::Microchip,
+            }, [&] {
+                static const std::array<UI::SegmentedTabOption<ProfilerTab>, 2> tabOptions{{
+                    { ProfilerTab::CPU, keys.benchmark.tab_cpu, UI::Icon::Microchip },
+                    { ProfilerTab::GPU, keys.benchmark.tab_gpu, UI::Icon::Desktop   },
+                }};
 
-            constexpr const char* CardOverviewTitle = "Performance Overview";
-            if (Syn::UI::BeginCard(CardOverviewTitle, SYN_ICON_CHART_LINE, getCardState(CardOverviewTitle))) {
-                RenderOverviewCard(vm, state);
-            }
-            Syn::UI::EndCard();
+                UI::SegmentedTabs<ProfilerTab>({
+                    .id       = keys.benchmark.tasks_card.id,
+                    .value    = state.activeTab,
+                    .height   = 32.0f,
+                    .options  = tabOptions,
+                    .onChange = [&](ProfilerTab tab) { vm.Dispatch(BenchmarkSwitchTabIntent{ tab }); },
+                });
 
-            constexpr const char* CardTasksTitle = "Task Timings";
-            if (Syn::UI::BeginCard(CardTasksTitle, SYN_ICON_MICROCHIP, getCardState(CardTasksTitle))) {
-                const float spacing = ImGui::GetStyle().ItemSpacing.x;
-                const float halfWidth = (ImGui::GetContentRegionAvail().x - spacing) * 0.5f;
+                UI::Divider();
 
-                if (Syn::UI::ToggleButton(SYN_ICON_MICROCHIP " CPU Profiler", state.activeTab == ProfilerTab::CPU, ImVec2(halfWidth, 32.0f))) {
-                    vm.Dispatch(BenchmarkSwitchTabIntent{ ProfilerTab::CPU });
-                }
-                ImGui::SameLine();
-                if (Syn::UI::ToggleButton(SYN_ICON_DESKTOP " GPU Profiler", state.activeTab == ProfilerTab::GPU, ImVec2(halfWidth, 32.0f))) {
-                    vm.Dispatch(BenchmarkSwitchTabIntent{ ProfilerTab::GPU });
-                }
+                const UI::ExpandCommand expandCmd = UI::TreeToolbar({
+                    .id          = keys.benchmark.filter_tasks.id,
+                    .searchValue = state.filters.searchQuery,
+                    .placeholder = keys.benchmark.filter_tasks,
+                    .expandTip   = keys.benchmark.expand_groups,
+                    .collapseTip = keys.benchmark.collapse_groups,
+                    .afterExpand = [&] {
+                        if (state.activeTab != ProfilerTab::CPU) return;
 
-                ImGui::Spacing();
-                ImGui::Separator();
-                ImGui::Spacing();
+                        const bool anyHidden = !state.filters.showUpdate || !state.filters.showUploadGPU || !state.filters.showFinish;
+                        UI::IconButton({
+                            .id      = keys.benchmark.filter_phases_tip.id,
+                            .icon    = UI::Icon::Filter,
+                            .tooltip = keys.benchmark.filter_phases_tip,
+                            .active  = anyHidden,
+                            .onClick = [&] { UI::OpenPopup(keys.benchmark.filter_phases_tip.id); },
+                        });
 
-                TreeExpandCommand expandCmd = TreeExpandCommand::None;
-                RenderFilterToolbar(vm, state, expandCmd);
+                        UI::Popup({
+                            .id      = keys.benchmark.filter_phases_tip.id,
+                            .padding = ImVec2(10.0f, 8.0f),
+                        }, [&] {
+                            UI::Text({
+                                .text = keys.benchmark.filter_phases_tip,
+                                .tone = UI::TextTone::Muted,
+                            });
+                            UI::Divider();
+
+                            UI::Checkbox({
+                                .label    = keys.benchmark.phase_update,
+                                .value    = state.filters.showUpdate,
+                                .onChange = [&](bool v) { vm.Dispatch(BenchmarkTogglePhaseFilterIntent{ SystemPhaseNames::Update, v }); },
+                            });
+
+                            UI::Checkbox({
+                                .label    = keys.benchmark.phase_upload_gpu,
+                                .value    = state.filters.showUploadGPU,
+                                .onChange = [&](bool v) { vm.Dispatch(BenchmarkTogglePhaseFilterIntent{ SystemPhaseNames::UploadGPU, v }); },
+                            });
+
+                            UI::Checkbox({
+                                .label    = keys.benchmark.phase_finish,
+                                .value    = state.filters.showFinish,
+                                .onChange = [&](bool v) { vm.Dispatch(BenchmarkTogglePhaseFilterIntent{ SystemPhaseNames::Finish, v }); },
+                            });
+                        });
+                    },
+                    .onSearch    = [&](std::string query) { vm.Dispatch(BenchmarkSetSearchQueryIntent{ std::move(query) }); },
+                });
 
                 const bool isCpu = (state.activeTab == ProfilerTab::CPU);
                 const auto& timings = isCpu ? state.cpuTimings : state.gpuTimings;
                 const float totalMs = isCpu ? state.totalCpuTimeMs : state.totalGpuTimeMs;
-                RenderProfilerTable(vm, timings, totalMs, state, expandCmd);
-            }
-            Syn::UI::EndCard();
-        }
-
-        ImGui::End();
-        ImGui::PopStyleVar();
+                DrawProfilerTable(vm, timings, totalMs, state, expandCmd);
+            });
+        });
     }
 
-    void BenchmarkView::RenderOverviewCard(BenchmarkViewModel& vm, const BenchmarkState& state) {
-        const auto& theme = Syn::UI::GetTheme();
-        const auto& p = theme.palette;
-
+    void BenchmarkView::DrawOverviewCard(BenchmarkViewModel& vm, const BenchmarkState& state) {
         const bool isStats = (state.viewMode == ProfilerViewMode::Statistics);
         const bool isCpu = (state.activeTab == ProfilerTab::CPU);
         const auto& cap = isCpu ? state.cpuCapture : state.gpuCapture;
         const uint32_t recorded = isCpu ? state.cpuRecordedFrames : state.gpuRecordedFrames;
         const bool isCapturing = (cap.state == ProfilerCaptureState::Warmup || cap.state == ProfilerCaptureState::Capturing);
-        const bool isCaptured  = (cap.state == ProfilerCaptureState::Completed);
+        const bool isCaptured = (cap.state == ProfilerCaptureState::Completed);
 
-        // 1. Controls bar at the very top (above the graph)
-        const float rowH = ImGui::GetFrameHeight();
-        if (Syn::UI::IconButton(
-                "##ProfPause",
-                state.isPaused ? SYN_ICON_PLAY : SYN_ICON_PAUSE,
-                state.isPaused ? "Resume updates" : "Pause updates",
-                state.isPaused,
-                ImVec2(rowH + 2.0f, rowH)))
-        {
-            vm.Dispatch(BenchmarkTogglePauseIntent{ !state.isPaused });
-        }
+        const float rowH = UI::FrameHeight();
+        const float iconBtnW = rowH + 2.0f;
 
-        ImGui::SameLine(0.0f, 4.0f);
-        if (Syn::UI::IconButton("##ProfReset", SYN_ICON_SYNC, "Reset statistics / resume live window", false, ImVec2(rowH + 2.0f, rowH))) {
-            vm.Dispatch(BenchmarkResetStatsIntent{});
-        }
+        UI::Toolbar({
+            .id          = keys.benchmark.overview_card.id,
+            .itemSpacing = 4.0f,
+        }, [&](UI::ToolbarScope& t) {
+            t.Left([&] {
+                UI::IconButton({
+                    .id      = keys.benchmark.pause_updates.id,
+                    .icon    = state.isPaused ? UI::Icon::Play : UI::Icon::Pause,
+                    .tooltip = state.isPaused ? keys.benchmark.resume_updates : keys.benchmark.pause_updates,
+                    .active  = state.isPaused,
+                    .width   = iconBtnW,
+                    .height  = rowH,
+                    .onClick = [&] { vm.Dispatch(BenchmarkTogglePauseIntent{ !state.isPaused }); },
+                });
 
-        ImGui::SameLine(0.0f, 4.0f);
-        if (isCapturing) {
-            const std::string capText = (cap.state == ProfilerCaptureState::Warmup)
-                ? std::format(SYN_ICON_STOP " Warmup {}/{}##CancelCap", cap.currentWarmup, cap.warmupFrames)
-                : std::format(SYN_ICON_STOP " {}/{}##CancelCap", cap.capturedFrames, cap.targetFrames);
-            if (Syn::UI::BeveledButton(capText.c_str(), ImVec2(0.0f, rowH), true)) {
-                vm.Dispatch(BenchmarkCancelCaptureIntent{});
-            }
-        } else {
-            const std::string capLabel = isCaptured
-                ? std::format(SYN_ICON_CHECK " Captured {}##StartCap", recorded)
-                : std::format("Capture {}##StartCap", state.captureTargetFrames);
-            if (Syn::UI::BeveledButton(capLabel.c_str(), ImVec2(0.0f, rowH), isCaptured)) {
-                vm.Dispatch(BenchmarkStartCaptureIntent{});
-            }
-            if (ImGui::IsItemHovered()) {
-                if (isCaptured) {
-                    ImGui::SetTooltip("Capture frozen (%u frames). Click to re-capture, or Reset for live rolling window.", recorded);
+                t.NextItem();
+
+                UI::IconButton({
+                    .id      = keys.benchmark.reset_stats.id,
+                    .icon    = UI::Icon::Sync,
+                    .tooltip = keys.benchmark.reset_stats,
+                    .width   = iconBtnW,
+                    .height  = rowH,
+                    .onClick = [&] { vm.Dispatch(BenchmarkResetStatsIntent{}); },
+                });
+
+                t.NextItem();
+
+                if (isCapturing) {
+                    const UI::UiText capLabel = (cap.state == ProfilerCaptureState::Warmup)
+                        ? UI::Fmt(keys.benchmark.warmup_fmt, cap.currentWarmup, cap.warmupFrames)
+                        : UI::Fmt(keys.benchmark.capturing_fmt, cap.capturedFrames, cap.targetFrames);
+
+                    UI::Button({
+                        .label   = capLabel,
+                        .id      = keys.benchmark.capturing_fmt.id,
+                        .icon    = UI::Icon::Stop,
+                        .primary = true,
+                        .height  = rowH,
+                        .onClick = [&] { vm.Dispatch(BenchmarkCancelCaptureIntent{}); },
+                    });
                 } else {
-                    ImGui::SetTooltip("Run fixed capture (%u warmup + %u frames)", state.captureWarmupFrames, state.captureTargetFrames);
-                }
-            }
-        }
+                    const UI::UiText capLabel = isCaptured
+                        ? UI::Fmt(keys.benchmark.captured_fmt, recorded)
+                        : UI::Fmt(keys.benchmark.capture_fmt, state.captureTargetFrames);
 
-        const bool showCopied = (ImGui::GetTime() < _copiedFeedbackUntil);
-        const char* copyText = showCopied ? (SYN_ICON_CHECK " Copied") : (SYN_ICON_COPY " Copy");
-        const char* copyBtnId = showCopied ? (SYN_ICON_CHECK " Copied##CopyCsv") : (SYN_ICON_COPY " Copy##CopyCsv");
-        const float copyBtnW = ImGui::CalcTextSize(copyText).x + 20.0f;
-        const float gearBtnW = rowH + 2.0f;
-        const float rightBlockW = copyBtnW + 4.0f + gearBtnW;
-        const float rightStartX = ImGui::GetWindowContentRegionMax().x - rightBlockW;
+                    const UI::UiText capTooltip = isCaptured
+                        ? UI::Fmt(keys.benchmark.capture_frozen_tip_fmt, recorded)
+                        : UI::Fmt(keys.benchmark.capture_run_tip_fmt, state.captureWarmupFrames, state.captureTargetFrames);
 
-        if (rightStartX > ImGui::GetCursorPosX() + 4.0f) {
-            ImGui::SameLine();
-            ImGui::SetCursorPosX(rightStartX);
-        } else {
-            ImGui::SameLine(0.0f, 4.0f);
-        }
-
-        if (Syn::UI::BeveledButton(copyBtnId, ImVec2(copyBtnW, rowH), showCopied)) {
-            const std::string csv = vm.GenerateCsvExport(true);
-            ImGui::SetClipboardText(csv.c_str());
-            _copiedFeedbackUntil = ImGui::GetTime() + 1.8;
-        }
-        if (ImGui::IsItemHovered()) {
-            ImGui::SetTooltip("Copy full CPU + GPU statistical summary (CSV)");
-        }
-
-        ImGui::SameLine(0.0f, 4.0f);
-        if (Syn::UI::IconButton("##ProfSettings", SYN_ICON_COG, "Profiler Settings", false, ImVec2(gearBtnW, rowH))) {
-            ImGui::OpenPopup("ProfilerSettingsPopup");
-        }
-
-        RenderSettingsPopup(vm, state);
-
-        ImGui::Spacing();
-
-        // 2. Taller, auto-ranged Frame-Time Graph with native-size FPS | ms overlay
-        const float displayFps = isStats ? state.averageFps : state.currentFps;
-        const double displayFrameMs = isStats ? state.frameTimeStats.meanMs : static_cast<double>(state.currentFrameTimeMs);
-        const std::string overlay = std::format("{:.1f} FPS  |  {:.2f} ms", displayFps, displayFrameMs);
-
-        Syn::UI::DrawFrameTimeGraph(
-            state.frameTimeHistory.data(),
-            BenchmarkState::FRAME_HISTORY_SIZE,
-            state.frameHistoryOffset,
-            state.frameHistoryCount,
-            overlay.c_str(),
-            92.0f
-        );
-
-        ImGui::Spacing();
-
-        // 3. Symmetrically centered CPU & GPU time summary
-        if (ImGui::BeginTable("##CpuGpuSummaryRow", 2, ImGuiTableFlags_SizingStretchSame)) {
-            ImGui::TableNextRow();
-
-            ImGui::TableSetColumnIndex(0);
-            {
-                const std::string cpuVal = std::format("{:.3f} ms", state.totalCpuTimeMs);
-                float labelW = 0.0f;
-                float valW = 0.0f;
-                {
-                    Syn::UI::ScopedFont mono(theme.fonts.mono);
-                    labelW = ImGui::CalcTextSize(SYN_ICON_MICROCHIP " CPU: ").x;
-                    valW = ImGui::CalcTextSize(cpuVal.c_str()).x;
-                }
-                const float colW = ImGui::GetColumnWidth();
-                const float offset = std::max(0.0f, (colW - (labelW + valW)) * 0.5f);
-                ImGui::SetCursorPosX(ImGui::GetCursorPosX() + offset);
-
-                ImGui::BeginGroup();
-                {
-                    Syn::UI::ScopedFont mono(theme.fonts.mono);
-                    ImGui::TextColored(p.textSecondary, SYN_ICON_MICROCHIP " CPU: ");
-                    ImGui::SameLine(0.0f, 0.0f);
-                    ImGui::TextColored(p.textPrimary, "%s", cpuVal.c_str());
-                }
-                ImGui::EndGroup();
-                if (ImGui::IsItemHovered() && state.cpuTotalStats.sampleCount > 0) {
-                    const bool cpuCaptured = (state.cpuCapture.state == ProfilerCaptureState::Completed);
-                    Syn::UI::DrawTimingStatsTooltip("Total CPU Time", nullptr, state.cpuTotalStats, state.frameTimeStats.meanMs, state.cpuWindowCapacity, cpuCaptured);
-                }
-            }
-
-            ImGui::TableSetColumnIndex(1);
-            {
-                const std::string gpuVal = std::format("{:.3f} ms", state.totalGpuTimeMs);
-                float labelW = 0.0f;
-                float valW = 0.0f;
-                {
-                    Syn::UI::ScopedFont mono(theme.fonts.mono);
-                    labelW = ImGui::CalcTextSize(SYN_ICON_DESKTOP " GPU: ").x;
-                    valW = ImGui::CalcTextSize(gpuVal.c_str()).x;
-                }
-                const float colW = ImGui::GetColumnWidth();
-                const float offset = std::max(0.0f, (colW - (labelW + valW)) * 0.5f);
-                ImGui::SetCursorPosX(ImGui::GetCursorPosX() + offset);
-
-                ImGui::BeginGroup();
-                {
-                    Syn::UI::ScopedFont mono(theme.fonts.mono);
-                    ImGui::TextColored(p.textSecondary, SYN_ICON_DESKTOP " GPU: ");
-                    ImGui::SameLine(0.0f, 0.0f);
-                    ImGui::TextColored(p.textPrimary, "%s", gpuVal.c_str());
-                }
-                ImGui::EndGroup();
-                if (ImGui::IsItemHovered() && state.gpuTotalStats.sampleCount > 0) {
-                    const bool gpuCaptured = (state.gpuCapture.state == ProfilerCaptureState::Completed);
-                    Syn::UI::DrawTimingStatsTooltip("Total GPU Time", nullptr, state.gpuTotalStats, state.frameTimeStats.meanMs, state.gpuWindowCapacity, gpuCaptured);
-                }
-            }
-
-            ImGui::EndTable();
-        }
-    }
-
-    void BenchmarkView::RenderSettingsPopup(BenchmarkViewModel& vm, const BenchmarkState& state) {
-        const auto& p = Syn::UI::GetTheme().palette;
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(12.0f, 10.0f));
-        ImGui::PushStyleVar(ImGuiStyleVar_PopupRounding, 8.0f);
-        ImGui::PushStyleColor(ImGuiCol_PopupBg, p.bgPopup);
-        ImGui::PushStyleColor(ImGuiCol_Border, p.borderControl);
-
-        if (ImGui::BeginPopup("ProfilerSettingsPopup")) {
-            constexpr float kPopupW = 260.0f;
-            ImGui::PushItemWidth(kPopupW);
-
-            Syn::UI::DrawSectionHeader("Display Mode");
-            {
-                const float halfW = (kPopupW - 4.0f) * 0.5f;
-                if (Syn::UI::ToggleButton("Single Frame##ModeOpt", state.viewMode == ProfilerViewMode::SingleFrame, ImVec2(halfW, 28.0f))) {
-                    vm.Dispatch(BenchmarkSetViewModeIntent{ ProfilerViewMode::SingleFrame });
-                }
-                ImGui::SameLine(0.0f, 4.0f);
-                if (Syn::UI::ToggleButton("Statistics##ModeOpt", state.viewMode == ProfilerViewMode::Statistics, ImVec2(halfW, 28.0f))) {
-                    vm.Dispatch(BenchmarkSetViewModeIntent{ ProfilerViewMode::Statistics });
-                }
-            }
-
-            ImGui::Spacing();
-            Syn::UI::DrawSectionHeader("UI Refresh Rate");
-            {
-                const float intervals[] = { 0.0f, 0.1f, 0.25f, 0.5f, 1.0f, 2.0f };
-                const char* labels[]    = { "Every Frame", "0.10 s", "0.25 s", "0.50 s", "1.00 s", "2.00 s" };
-                int currentIdx = 3;
-                for (int i = 0; i < IM_ARRAYSIZE(intervals); ++i) {
-                    if (std::abs(state.refreshIntervalSec - intervals[i]) < 0.02f) {
-                        currentIdx = i;
-                        break;
-                    }
-                }
-                if (ImGui::Combo("##RefreshInterval", &currentIdx, labels, IM_ARRAYSIZE(labels))) {
-                    vm.Dispatch(BenchmarkSetRefreshIntervalIntent{ intervals[currentIdx] });
-                }
-            }
-
-            ImGui::Spacing();
-            Syn::UI::DrawSectionHeader("Statistics Window (N)");
-            {
-                if (!_editingWindowSlider) {
-                    _pendingWindowSize = static_cast<int>(state.windowSize);
-                }
-                const bool changed = Syn::UI::SliderInt("##StatsWindowSlider", &_pendingWindowSize, 10, 1000, "%d frames");
-                const bool active = ImGui::IsItemActive();
-                const bool deactivated = ImGui::IsItemDeactivatedAfterEdit();
-                _editingWindowSlider = active;
-                if (deactivated || (changed && !active)) {
-                    vm.Dispatch(BenchmarkSetWindowSizeIntent{ static_cast<uint32_t>(std::clamp(_pendingWindowSize, 10, 1000)) });
-                }
-            }
-
-            ImGui::Spacing();
-            Syn::UI::DrawSectionHeader("Research Capture");
-            {
-                int warmup = static_cast<int>(state.captureWarmupFrames);
-                int target = static_cast<int>(state.captureTargetFrames);
-                bool cfgChanged = false;
-
-                ImGui::TextColored(p.textSecondary, "Warmup Frames");
-                cfgChanged |= Syn::UI::SliderInt("##CapWarmupSlider", &warmup, 0, 500, "%d");
-
-                ImGui::Spacing();
-                ImGui::TextColored(p.textSecondary, "Measured Frames");
-                cfgChanged |= Syn::UI::SliderInt("##CapTargetSlider", &target, 10, 1000, "%d");
-
-                if (cfgChanged) {
-                    vm.Dispatch(BenchmarkSetCaptureConfigIntent{
-                        static_cast<uint32_t>(std::clamp(warmup, 0, 500)),
-                        static_cast<uint32_t>(std::clamp(target, 10, 1000))
+                    UI::Button({
+                        .label   = capLabel,
+                        .id      = keys.benchmark.capture_fmt.id,
+                        .icon    = isCaptured ? UI::Icon::Check : UI::Icon::None,
+                        .tooltip = capTooltip,
+                        .primary = isCaptured,
+                        .height  = rowH,
+                        .onClick = [&] { vm.Dispatch(BenchmarkStartCaptureIntent{}); },
                     });
                 }
-            }
+            });
 
-            ImGui::Spacing();
-            Syn::UI::DrawSectionHeader("Terminal & Export");
-            if (Syn::UI::BeveledButton(SYN_ICON_TERMINAL " Print Summary to Terminal", ImVec2(kPopupW, 28.0f))) {
-                vm.Dispatch(BenchmarkPrintTerminalReportIntent{});
-            }
-            if (Syn::UI::BeveledButton(SYN_ICON_COPY " Copy Active Tab (CSV)", ImVec2(kPopupW, 28.0f))) {
-                ImGui::SetClipboardText(vm.GenerateCsvExport(false).c_str());
-                _copiedFeedbackUntil = ImGui::GetTime() + 1.8;
-            }
+            t.Right([&] {
+                UI::TimedCopyButton({
+                    .id      = keys.benchmark.copy_all_tip.id,
+                    .tooltip = keys.benchmark.copy_all_tip,
+                    .height  = rowH,
+                    .onCopy  = [&] { return vm.GenerateCsvExport(true); },
+                });
 
-            ImGui::PopItemWidth();
-            ImGui::EndPopup();
-        }
+                t.NextItem();
 
-        ImGui::PopStyleColor(2);
-        ImGui::PopStyleVar(2);
+                UI::IconButton({
+                    .id      = keys.benchmark.settings_tip.id,
+                    .icon    = UI::Icon::Cog,
+                    .tooltip = keys.benchmark.settings_tip,
+                    .width   = iconBtnW,
+                    .height  = rowH,
+                    .onClick = [&] { UI::OpenPopup(keys.benchmark.settings_tip.id); },
+                });
+
+                DrawSettingsPopup(vm, state);
+            });
+        });
+
+        UI::Space();
+
+        const float displayFps = isStats ? state.averageFps : state.currentFps;
+        const double displayFrameMs = isStats ? state.frameTimeStats.meanMs : static_cast<double>(state.currentFrameTimeMs);
+
+        UI::FrameTimeGraph({
+            .id      = keys.benchmark.overview_card.id,
+            .history = state.frameTimeHistory,
+            .offset  = state.frameHistoryOffset,
+            .count   = state.frameHistoryCount,
+            .overlay = UI::Raw(std::format("{:.1f} FPS  |  {:.2f} ms", displayFps, displayFrameMs)),
+            .height  = 92.0f,
+        });
+
+        UI::Space();
+
+        UI::MetricStrip(keys.benchmark.overview_card.id, {
+            {
+                .icon    = UI::Icon::Microchip,
+                .label   = keys.benchmark.cpu_label,
+                .value   = UI::Raw(UI::FormatMs(state.totalCpuTimeMs)),
+                .onHover = [&] {
+                    if (state.cpuTotalStats.sampleCount == 0) return;
+                    const bool cpuCaptured = (state.cpuCapture.state == ProfilerCaptureState::Completed);
+                    DrawTimingTooltip(keys.benchmark.total_cpu_title, {}, state.cpuTotalStats, state.frameTimeStats.meanMs, state.cpuWindowCapacity, cpuCaptured);
+                },
+            },
+            {
+                .icon    = UI::Icon::Desktop,
+                .label   = keys.benchmark.gpu_label,
+                .value   = UI::Raw(UI::FormatMs(state.totalGpuTimeMs)),
+                .onHover = [&] {
+                    if (state.gpuTotalStats.sampleCount == 0) return;
+                    const bool gpuCaptured = (state.gpuCapture.state == ProfilerCaptureState::Completed);
+                    DrawTimingTooltip(keys.benchmark.total_gpu_title, {}, state.gpuTotalStats, state.frameTimeStats.meanMs, state.gpuWindowCapacity, gpuCaptured);
+                },
+            },
+        });
     }
 
-    void BenchmarkView::RenderFilterToolbar(BenchmarkViewModel& vm, const BenchmarkState& state, TreeExpandCommand& outExpandCmd) {
-        const auto& p = Syn::UI::GetTheme().palette;
-        const float barH = ImGui::GetFrameHeight();
+    void BenchmarkView::DrawSettingsPopup(BenchmarkViewModel& vm, const BenchmarkState& state) {
 
-        ImGui::BeginChild("##ProfilerFilterBar", ImVec2(0.0f, barH), false, ImGuiWindowFlags_NoScrollbar);
+        static const std::array<UI::SegmentedTabOption<ProfilerViewMode>, 2> modeOptions{{
+            { ProfilerViewMode::SingleFrame, keys.benchmark.settings.single_frame },
+            { ProfilerViewMode::Statistics,  keys.benchmark.settings.statistics   },
+        }};
 
-        if (Syn::UI::IconButton("##ProfExpandAll", SYN_ICON_EXPAND_ALL, "Expand All Groups")) {
-            outExpandCmd = TreeExpandCommand::ExpandAll;
-        }
-        ImGui::SameLine(0.0f, 3.0f);
-        if (Syn::UI::IconButton("##ProfCollapseAll", SYN_ICON_COLLAPSE_ALL, "Collapse All Groups")) {
-            outExpandCmd = TreeExpandCommand::CollapseAll;
-        }
+        static const std::array<UI::SelectOption<float>, 6> refreshOptions{{
+            { 0.0f,  keys.benchmark.settings.every_frame },
+            { 0.1f,  UI::Raw("0.10 s") },
+            { 0.25f, UI::Raw("0.25 s") },
+            { 0.5f,  UI::Raw("0.50 s") },
+            { 1.0f,  UI::Raw("1.00 s") },
+            { 2.0f,  UI::Raw("2.00 s") },
+        }};
 
-        if (state.activeTab == ProfilerTab::CPU) {
-            ImGui::SameLine(0.0f, 3.0f);
-            const bool anyHidden = !state.filters.showUpdate || !state.filters.showUploadGPU || !state.filters.showFinish;
-            if (Syn::UI::IconButton("##ProfPhaseFilter", SYN_ICON_FILTER, "Filter CPU Phases", anyHidden)) {
-                ImGui::OpenPopup("PhaseFilterPopup");
-            }
+        UI::Popup({
+            .id    = keys.benchmark.settings_tip.id,
+            .width = 260.0f,
+        }, [&] {
+            UI::SectionHeader(keys.benchmark.settings.display_mode);
 
-            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(10.0f, 8.0f));
-            ImGui::PushStyleVar(ImGuiStyleVar_PopupRounding, 8.0f);
-            ImGui::PushStyleColor(ImGuiCol_PopupBg, p.bgPopup);
-            ImGui::PushStyleColor(ImGuiCol_Border, p.borderControl);
-            if (ImGui::BeginPopup("PhaseFilterPopup")) {
-                ImGui::TextDisabled("Filter CPU Phases");
-                ImGui::Separator();
+            UI::SegmentedTabs<ProfilerViewMode>({
+                .id       = keys.benchmark.settings.display_mode.id,
+                .value    = state.viewMode,
+                .height   = 28.0f,
+                .options  = modeOptions,
+                .onChange = [&](ProfilerViewMode mode) { vm.Dispatch(BenchmarkSetViewModeIntent{ mode }); },
+            });
 
-                bool showUpdate = state.filters.showUpdate;
-                if (Syn::UI::Checkbox("Update", &showUpdate)) vm.Dispatch(BenchmarkTogglePhaseFilterIntent{ SystemPhaseNames::Update, showUpdate });
+            UI::Space();
+            UI::SectionHeader(keys.benchmark.settings.refresh_rate);
 
-                bool showUpload = state.filters.showUploadGPU;
-                if (Syn::UI::Checkbox("Upload GPU", &showUpload)) vm.Dispatch(BenchmarkTogglePhaseFilterIntent{ SystemPhaseNames::UploadGPU, showUpload });
+            UI::Select<float>({
+                .id       = keys.benchmark.settings.refresh_rate.id,
+                .value    = state.refreshIntervalSec,
+                .options  = refreshOptions,
+                .onChange = [&](float interval) { vm.Dispatch(BenchmarkSetRefreshIntervalIntent{ interval }); },
+            });
 
-                bool showFinish = state.filters.showFinish;
-                if (Syn::UI::Checkbox("Finish", &showFinish)) vm.Dispatch(BenchmarkTogglePhaseFilterIntent{ SystemPhaseNames::Finish, showFinish });
+            UI::Space();
+            UI::SectionHeader(keys.benchmark.settings.stats_window);
 
-                ImGui::EndPopup();
-            }
-            ImGui::PopStyleColor(2);
-            ImGui::PopStyleVar(2);
-        }
+            if (!_editingWindowSlider) _pendingWindowSize = static_cast<int>(state.windowSize);
 
-        ImGui::SameLine(0.0f, 5.0f);
+            UI::SliderInt({
+                .id            = keys.benchmark.settings.stats_window.id,
+                .value         = _pendingWindowSize,
+                .min           = 10,
+                .max           = 1000,
+                .format        = "%d frames",
+                .onChange      = [&](int v) { _pendingWindowSize = v; },
+                .onActivated   = [&] { _editingWindowSlider = true; },
+                .onDeactivated = [&](int v) {
+                    _editingWindowSlider = false;
+                    vm.Dispatch(BenchmarkSetWindowSizeIntent{ static_cast<uint32_t>(std::clamp(v, 10, 1000)) });
+                },
+            });
 
-        char searchBuffer[256] = {};
-        const size_t copyLen = std::min(state.filters.searchQuery.size(), sizeof(searchBuffer) - 1);
-        std::copy_n(state.filters.searchQuery.data(), copyLen, searchBuffer);
-        searchBuffer[copyLen] = '\0';
+            UI::Space();
+            UI::SectionHeader(keys.benchmark.settings.research_capture);
 
-        if (Syn::UI::SearchInput("##ProfilerSearch", "Filter tasks...", searchBuffer, IM_ARRAYSIZE(searchBuffer))) {
-            vm.Dispatch(BenchmarkSetSearchQueryIntent{ std::string(searchBuffer) });
-        }
+            UI::Text({
+                .text = keys.benchmark.settings.warmup_frames,
+                .tone = UI::TextTone::Secondary,
+            });
+            UI::SliderInt({
+                .id       = keys.benchmark.settings.warmup_frames.id,
+                .value    = static_cast<int>(state.captureWarmupFrames),
+                .min      = 0,
+                .max      = 500,
+                .format   = "%d",
+                .onChange = [&](int warmup) {
+                    vm.Dispatch(BenchmarkSetCaptureConfigIntent{ static_cast<uint32_t>(std::clamp(warmup, 0, 500)), state.captureTargetFrames });
+                },
+            });
 
-        ImGui::EndChild();
-        ImGui::Spacing();
+            UI::Space();
+
+            UI::Text({
+                .text = keys.benchmark.settings.measured_frames,
+                .tone = UI::TextTone::Secondary,
+            });
+            UI::SliderInt({
+                .id       = keys.benchmark.settings.measured_frames.id,
+                .value    = static_cast<int>(state.captureTargetFrames),
+                .min      = 10,
+                .max      = 1000,
+                .format   = "%d",
+                .onChange = [&](int target) {
+                    vm.Dispatch(BenchmarkSetCaptureConfigIntent{ state.captureWarmupFrames, static_cast<uint32_t>(std::clamp(target, 10, 1000)) });
+                },
+            });
+
+            UI::Space();
+            UI::SectionHeader(keys.benchmark.settings.terminal_export);
+
+            UI::Button({
+                .label     = keys.benchmark.settings.print_terminal,
+                .icon      = UI::Icon::Terminal,
+                .fullWidth = true,
+                .height    = 28.0f,
+                .onClick   = [&] { vm.Dispatch(BenchmarkPrintTerminalReportIntent{}); },
+            });
+
+            UI::Button({
+                .label     = keys.benchmark.settings.copy_active_csv,
+                .icon      = UI::Icon::Copy,
+                .fullWidth = true,
+                .height    = 28.0f,
+                .onClick   = [&] { UI::CopyToClipboard(vm.GenerateCsvExport(false), keys.benchmark.copy_all_tip.id); },
+            });
+        });
     }
 
-    void BenchmarkView::RenderProfilerTable(
-        BenchmarkViewModel& vm,
-        const std::vector<UiProfilerGroup>& timings,
-        float totalTime,
-        const BenchmarkState& state,
-        TreeExpandCommand expandCmd)
-    {
-        const auto& theme = Syn::UI::GetTheme();
-        const auto& p = theme.palette;
-
+    void BenchmarkView::DrawProfilerTable(BenchmarkViewModel& vm, const std::vector<UiProfilerGroup>& timings, float totalTime, const BenchmarkState& state, UI::ExpandCommand expandCmd) {
         const bool isCpu = (state.activeTab == ProfilerTab::CPU);
         const auto& cap = isCpu ? state.cpuCapture : state.gpuCapture;
         const bool isCaptured = (cap.state == ProfilerCaptureState::Completed);
         const uint32_t windowCap = isCpu ? state.cpuWindowCapacity : state.gpuWindowCapacity;
 
-        ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(8.0f, 2.0f));
-        ImGui::PushStyleColor(ImGuiCol_TableHeaderBg, p.bgInset);
+        const UI::UiText timeColLabel = (state.viewMode == ProfilerViewMode::Statistics) ? keys.benchmark.col_mean_ms : keys.benchmark.col_time_ms;
 
-        // Same rounded inset container & 6px outer padding as Scene Hierarchy (uniform dark bg, no row striping)
-        const ImGuiWindowFlags insetFlags = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse;
-        if (Syn::UI::BeginInsetPanel("TableContainer", ImVec2(0.0f, 0.0f), ImVec2(6.0f, 6.0f), insetFlags, true)) {
-            if (timings.empty()) {
-                ImGui::SetCursorPos(ImVec2(10.0f, 10.0f));
-                ImGui::TextDisabled("No profiling data matches the current filters.");
-                ImGui::Dummy(ImVec2(0.0f, 8.0f));
-            } else {
-                const ImGuiTableFlags flags =
-                    ImGuiTableFlags_BordersInnerV |
-                    ImGuiTableFlags_PadOuterX |
-                    ImGuiTableFlags_Resizable |
-                    ImGuiTableFlags_Sortable |
-                    ImGuiTableFlags_SortTristate |
-                    ImGuiTableFlags_NoSavedSettings;
-
-                if (ImGui::BeginTable("ProfilerTable", 3, flags)) {
-                    const char* timeColLabel = (state.viewMode == ProfilerViewMode::Statistics) ? "Mean (ms)" : "Time (ms)";
-
-                    ImGui::TableSetupColumn("Pass", ImGuiTableColumnFlags_WidthStretch, 1.0f, 0);
-                    ImGui::TableSetupColumn(timeColLabel, ImGuiTableColumnFlags_WidthFixed | ImGuiTableColumnFlags_PreferSortDescending, 96.0f, 1);
-                    ImGui::TableSetupColumn("Cost (%)", ImGuiTableColumnFlags_WidthFixed | ImGuiTableColumnFlags_PreferSortDescending, 80.0f, 2);
-
-                    if (ImGuiTableSortSpecs* sortSpecs = ImGui::TableGetSortSpecs()) {
-                        if (sortSpecs->SpecsDirty) {
-                            sortSpecs->SpecsDirty = false;
-                            if (sortSpecs->SpecsCount == 0) {
-                                vm.Dispatch(BenchmarkSetSortModeIntent{ ProfilerSortMode::ExecutionOrder });
-                            } else {
-                                const ImGuiTableColumnSortSpecs& spec = sortSpecs->Specs[0];
-                                const bool ascending = (spec.SortDirection == ImGuiSortDirection_Ascending);
-                                if (spec.ColumnUserID == 0) {
-                                    vm.Dispatch(BenchmarkSetSortModeIntent{ ascending ? ProfilerSortMode::NameAsc : ProfilerSortMode::NameDesc });
-                                } else {
-                                    vm.Dispatch(BenchmarkSetSortModeIntent{ ascending ? ProfilerSortMode::DurationAsc : ProfilerSortMode::DurationDesc });
-                                }
-                            }
-                        }
-                    }
-
-                    ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
-                    for (int i = 0; i < 3; ++i) {
-                        ImGui::TableSetColumnIndex(i);
-                        Syn::UI::ScopedFont headerFont(theme.fonts.semiBold);
-                        ImGui::PushStyleColor(ImGuiCol_Text, p.textSecondary);
-                        ImGui::TableHeader(ImGui::TableGetColumnName(i));
-                        ImGui::PopStyleColor();
-                    }
-
-                    // Subtle etched divider separating table headers from rows
-                    ImGui::TableNextRow();
-                    ImGui::TableSetColumnIndex(0);
-                    {
-                        const ImVec2 p0 = ImGui::GetCursorScreenPos();
-                        const float fullW = ImGui::GetWindowWidth() - 12.0f;
-                        Syn::UI::DrawEtchedSeparator(ImGui::GetWindowDrawList(), p0.x - 4.0f, p0.x - 4.0f + fullW, p0.y + 1.0f);
-                        ImGui::Dummy(ImVec2(0.0f, 4.0f));
-                    }
-
-                    for (const auto& group : timings) {
-                        RenderGroupRow(group, totalTime, windowCap, isCaptured, expandCmd);
-                    }
-
-                    ImGui::EndTable();
-                }
-            }
-        }
-        Syn::UI::EndInsetPanel();
-
-        ImGui::PopStyleColor();
-        ImGui::PopStyleVar();
-    }
-
-    bool BenchmarkView::DrawHierarchyTreeCell(
-        const char* id,
-        const char* label,
-        int depth,
-        bool hasChildren,
-        bool& isExpanded,
-        bool isLastSibling,
-        bool parentContinues,
-        bool isBold)
-    {
-        const auto& theme = Syn::UI::GetTheme();
-        const auto& p = theme.palette;
-
-        const ImVec2 cellMin = ImGui::GetCursorScreenPos();
-        const float cellW = std::max(1.0f, ImGui::GetContentRegionAvail().x);
-        const float h = kTreeRowHeight;
-        const ImVec2 cellMax(cellMin.x + cellW, cellMin.y + h);
-
-        ImDrawList* dl = ImGui::GetWindowDrawList();
-
-        ImGui::InvisibleButton(id, ImVec2(cellW, h));
-        const bool hovered = ImGui::IsItemHovered();
-        const bool clicked = ImGui::IsItemClicked(ImGuiMouseButton_Left);
-        if (clicked && hasChildren) {
-            isExpanded = !isExpanded;
-        }
-
-        // Same rounded pill hover highlight as TreeRowWidget (Scene Hierarchy)
-        if (hovered) {
-            dl->AddRectFilled(cellMin, cellMax, Syn::UI::ToU32(p.bgSurfaceHover), 5.0f);
-            dl->AddRect(cellMin, cellMax, Syn::UI::ToU32(p.borderSubtle), 5.0f, 0, 1.0f);
-        }
-
-        // Unified continuous rounded L-branch lines aligned dead-center beneath parent chevron
-        if (depth > 0) {
-            const float cellPadY = ImGui::GetStyle().CellPadding.y;
-            const float topY = cellMin.y - cellPadY;
-            const float botY = cellMax.y + cellPadY;
-            const float cy = cellMin.y + h * 0.5f;
-            const ImU32 guideCol = Syn::UI::WithAlphaU32(p.textMuted, 0.42f);
-
-            if (depth >= 2 && parentContinues) {
-                const float ax = std::floor(cellMin.x + kTreeLeftPad + kTreeChevronW * 0.5f) + 0.5f;
-                dl->AddLine(ImVec2(ax, std::floor(topY) + 0.5f), ImVec2(ax, std::floor(botY) + 0.5f), guideCol, 1.0f);
-            }
-
-            const float bx = cellMin.x + kTreeLeftPad + static_cast<float>(depth - 1) * kTreeIndentStep + kTreeChevronW * 0.5f;
-            const float branchW = hasChildren ? 8.0f : (kTreeIndentStep - 2.0f);
-            Syn::UI::DrawTreeBranchLine(dl, bx, topY, botY, cy, branchW, guideCol, !isLastSibling, 3.0f);
-        }
-
-        const float chevronX = cellMin.x + kTreeLeftPad + static_cast<float>(depth) * kTreeIndentStep;
-        if (hasChildren) {
-            const float cx = std::floor(chevronX + kTreeChevronW * 0.5f) + 0.5f;
-            const float cy = std::floor(cellMin.y + h * 0.5f) + 0.5f;
-            const ImU32 chevCol = Syn::UI::ToU32(hovered ? p.textPrimary : p.textMuted);
-
-            if (isExpanded) {
-                const ImVec2 pts[3] = {
-                    ImVec2(cx - 3.5f, cy - 1.5f),
-                    ImVec2(cx,        cy + 2.2f),
-                    ImVec2(cx + 3.5f, cy - 1.5f)
-                };
-                dl->AddPolyline(pts, 3, chevCol, ImDrawFlags_None, 1.5f);
-            } else {
-                const ImVec2 pts[3] = {
-                    ImVec2(cx - 1.5f, cy - 3.5f),
-                    ImVec2(cx + 2.2f, cy),
-                    ImVec2(cx - 1.5f, cy + 3.5f)
-                };
-                dl->AddPolyline(pts, 3, chevCol, ImDrawFlags_None, 1.5f);
-            }
-        }
-
-        const float textX = chevronX + (hasChildren ? (kTreeChevronW + 4.0f) : 8.0f);
-        if (cellMax.x > textX + 4.0f) {
-            dl->PushClipRect(ImVec2(textX, cellMin.y), ImVec2(cellMax.x - 4.0f, cellMax.y), true);
-            Syn::UI::ScopedFont font(isBold ? theme.fonts.semiBold : theme.fonts.regular);
-            const ImVec2 ts = ImGui::CalcTextSize(label);
-            const ImVec4 textCol = isBold ? p.textPrimary : (hovered ? p.textPrimary : p.textSecondary);
-            dl->AddText(
-                ImGui::GetFont(),
-                ImGui::GetFontSize(),
-                ImVec2(textX, cellMin.y + (h - ts.y) * 0.5f),
-                Syn::UI::ToU32(textCol),
-                label
-            );
-            dl->PopClipRect();
-        }
-
-        return hovered;
-    }
-
-    void BenchmarkView::RenderGroupRow(
-        const UiProfilerGroup& group,
-        float globalTotalTime,
-        uint32_t windowCap,
-        bool isCaptured,
-        TreeExpandCommand expandCmd)
-    {
-        const auto& theme = Syn::UI::GetTheme();
-        const auto& p = theme.palette;
-
-        auto renderMetricCells = [&](float timeMs, bool isPrimary) {
-            const double pct = (globalTotalTime > 0.0001f)
-                ? ((static_cast<double>(timeMs) / static_cast<double>(globalTotalTime)) * 100.0)
-                : 0.0;
-            const float vOffset = std::max(0.0f, (kTreeRowHeight - ImGui::GetTextLineHeight()) * 0.5f);
-
-            ImGui::TableNextColumn();
-            ImGui::SetCursorPosY(ImGui::GetCursorPosY() + vOffset);
-            {
-                Syn::UI::ScopedFont mono(theme.fonts.mono);
-                ImGui::TextColored(isPrimary ? p.textPrimary : p.textSecondary, "%.3f", timeMs);
-            }
-
-            ImGui::TableNextColumn();
-            ImGui::SetCursorPosY(ImGui::GetCursorPosY() + vOffset);
-            {
-                Syn::UI::ScopedFont mono(theme.fonts.mono);
-                ImGui::TextColored(p.textMuted, "%.1f%%", pct);
-            }
+        auto makeMetricCells = [&](float timeMs, bool isPrimary) -> std::array<UI::TableCell, 2> {
+            const double pct = (totalTime > 0.0001f) ? ((static_cast<double>(timeMs) / static_cast<double>(totalTime)) * 100.0) : 0.0;
+            return {{
+                {
+                    .text = std::format("{:.3f}", timeMs),
+                    .mono = true,
+                    .tone = isPrimary ? UI::TextTone::Primary : UI::TextTone::Secondary,
+                },
+                {
+                    .text = std::format("{:.1f}%", pct),
+                    .mono = true,
+                    .tone = UI::TextTone::Muted,
+                },
+            }};
         };
 
-        const std::string groupKey = "G:" + group.name;
-        if (_expandedNodes.find(groupKey) == _expandedNodes.end()) _expandedNodes[groupKey] = true;
-        if (expandCmd == TreeExpandCommand::ExpandAll) _expandedNodes[groupKey] = true;
-        else if (expandCmd == TreeExpandCommand::CollapseAll) _expandedNodes[groupKey] = false;
-        bool& groupExpanded = _expandedNodes[groupKey];
-
-        ImGui::PushID(group.name.c_str());
-        ImGui::TableNextRow();
-        ImGui::TableNextColumn();
-
-        const bool groupHovered = DrawHierarchyTreeCell(
-            "##GroupRow",
-            group.name.c_str(),
-            0,
-            !group.phases.empty(),
-            groupExpanded,
-            true,
-            false,
-            true
-        );
-        if (groupHovered) {
-            Syn::UI::DrawTimingStatsTooltip(group.name.c_str(), "Group Summary", group.stats, globalTotalTime, windowCap, isCaptured);
-        }
-
-        renderMetricCells(group.totalTimeMs, true);
-
-        if (groupExpanded && !group.phases.empty()) {
-            for (size_t pIdx = 0; pIdx < group.phases.size(); ++pIdx) {
-                const auto& phase = group.phases[pIdx];
-                const bool hasPhaseName = !phase.name.empty();
-                const bool isLastPhase = (pIdx + 1 == group.phases.size());
-
-                bool dummyExpanded = true;
-                bool* phaseExpandedPtr = &dummyExpanded;
-
-                if (hasPhaseName) {
-                    const std::string phaseKey = groupKey + "|P:" + phase.name;
-                    if (_expandedNodes.find(phaseKey) == _expandedNodes.end()) _expandedNodes[phaseKey] = true;
-                    if (expandCmd == TreeExpandCommand::ExpandAll) _expandedNodes[phaseKey] = true;
-                    else if (expandCmd == TreeExpandCommand::CollapseAll) _expandedNodes[phaseKey] = false;
-                    phaseExpandedPtr = &_expandedNodes[phaseKey];
-
-                    ImGui::PushID(phase.name.c_str());
-                    ImGui::TableNextRow();
-                    ImGui::TableNextColumn();
-
-                    const bool phaseHovered = DrawHierarchyTreeCell(
-                        "##PhaseRow",
-                        phase.name.c_str(),
-                        1,
-                        !phase.entries.empty(),
-                        *phaseExpandedPtr,
-                        isLastPhase,
-                        false,
-                        false
-                    );
-                    if (phaseHovered) {
-                        Syn::UI::DrawTimingStatsTooltip(phase.name.c_str(), group.name.c_str(), phase.stats, globalTotalTime, windowCap, isCaptured);
-                    }
-
-                    renderMetricCells(phase.totalTimeMs, false);
+        UI::TreeTable({
+            .id           = isCpu ? "benchmark.cpu" : "benchmark.gpu",
+            .columns      = {
+                {
+                    .id      = 0,
+                    .label   = keys.benchmark.col_pass,
+                    .width   = 1.0f,
+                    .stretch = true,
+                },
+                {
+                    .id         = 1,
+                    .label      = timeColLabel,
+                    .width      = 96.0f,
+                    .preferDesc = true,
+                },
+                {
+                    .id         = 2,
+                    .label      = keys.benchmark.col_cost_pct,
+                    .width      = 80.0f,
+                    .preferDesc = true,
+                },
+            },
+            .emptyText    = keys.benchmark.empty_filtered,
+            .isEmpty      = timings.empty(),
+            .expandCmd    = expandCmd,
+            .sortable     = true,
+            .sortTristate = true,
+            .resizable    = true,
+            .autoResizeY  = true,
+            .onSort       = [&](int colId, bool ascending, bool cleared) {
+                if (cleared) {
+                    vm.Dispatch(BenchmarkSetSortModeIntent{ ProfilerSortMode::ExecutionOrder });
+                } else if (colId == 0) {
+                    vm.Dispatch(BenchmarkSetSortModeIntent{ ascending ? ProfilerSortMode::NameAsc : ProfilerSortMode::NameDesc });
+                } else {
+                    vm.Dispatch(BenchmarkSetSortModeIntent{ ascending ? ProfilerSortMode::DurationAsc : ProfilerSortMode::DurationDesc });
                 }
+            },
+        }, [&](UI::TreeTableScope& tree) {
+            tree.ForEach(timings, [&](const UiProfilerGroup& group) {
+                const auto groupCells = makeMetricCells(group.totalTimeMs, true);
 
-                if (*phaseExpandedPtr) {
-                    const int entryDepth = hasPhaseName ? 2 : 1;
-                    for (size_t eIdx = 0; eIdx < phase.entries.size(); ++eIdx) {
-                        const auto& entry = phase.entries[eIdx];
-                        const bool isLastEntry = (eIdx + 1 == phase.entries.size());
+                tree.Node({
+                    .id          = group.name,
+                    .label       = UI::Raw(group.name),
+                    .bold        = true,
+                    .defaultOpen = true,
+                    .hasChildren = !group.phases.empty(),
+                    .cells       = groupCells,
+                    .onHover     = [&] { DrawTimingTooltip(UI::Raw(group.name), keys.benchmark.group_summary, group.stats, totalTime, windowCap, isCaptured); },
+                }, [&] {
+                    tree.ForEach(group.phases, [&](const UiProfilerPhase& phase) {
+                        auto drawEntries = [&] {
+                            tree.ForEach(phase.entries, [&](const UiProfilerEntry& entry) {
+                                const auto entryCells = makeMetricCells(entry.timeMs, false);
+                                tree.Leaf({
+                                    .id      = entry.name,
+                                    .label   = UI::Raw(entry.name),
+                                    .cells   = entryCells,
+                                    .onHover = [&] { DrawTimingTooltip(UI::Raw(entry.name), UI::Raw(group.name), entry.stats, totalTime, windowCap, isCaptured); },
+                                });
+                            });
+                        };
 
-                        ImGui::PushID(static_cast<int>(eIdx));
-                        ImGui::TableNextRow();
-                        ImGui::TableNextColumn();
-
-                        bool leafExpanded = false;
-                        const bool entryHovered = DrawHierarchyTreeCell(
-                            "##EntryRow",
-                            entry.name.c_str(),
-                            entryDepth,
-                            false,
-                            leafExpanded,
-                            isLastEntry,
-                            hasPhaseName && !isLastPhase,
-                            false
-                        );
-                        if (entryHovered) {
-                            Syn::UI::DrawTimingStatsTooltip(entry.name.c_str(), group.name.c_str(), entry.stats, globalTotalTime, windowCap, isCaptured);
+                        if (phase.name.empty()) {
+                            drawEntries();
+                        } else {
+                            const auto phaseCells = makeMetricCells(phase.totalTimeMs, false);
+                            tree.Node({
+                                .id          = phase.name,
+                                .label       = UI::Raw(phase.name),
+                                .defaultOpen = true,
+                                .hasChildren = !phase.entries.empty(),
+                                .cells       = phaseCells,
+                                .onHover     = [&] { DrawTimingTooltip(UI::Raw(phase.name), UI::Raw(group.name), phase.stats, totalTime, windowCap, isCaptured); },
+                            }, drawEntries);
                         }
+                    });
+                });
+            });
+        });
+    }
 
-                        renderMetricCells(entry.timeMs, false);
-                        ImGui::PopID();
-                    }
-                }
+    void BenchmarkView::DrawTimingTooltip(const UI::UiText& title, const UI::UiText& subtitle, const TimingStats& stats, double totalRefMs, uint32_t windowCapacity, bool isCaptured) {
+        const double pct = (totalRefMs > 0.0001) ? ((stats.meanMs / totalRefMs) * 100.0) : 0.0;
 
-                if (hasPhaseName) {
-                    ImGui::PopID();
-                }
+        UI::InfoTooltip({
+            .title    = title,
+            .subtitle = subtitle,
+        }, [&](UI::TooltipScope& tip) {
+            tip.FourColumnSection([&](UI::TooltipTable& tbl) {
+                tbl.PairRow({
+                    .leftLabel  = keys.benchmark.tooltip.last,
+                    .leftValue  = UI::Raw(UI::FormatMs(stats.lastMs)),
+                    .rightLabel = keys.benchmark.tooltip.p50,
+                    .rightValue = UI::Raw(UI::FormatMs(stats.p50Ms)),
+                });
+
+                tbl.PairRow({
+                    .leftLabel  = keys.benchmark.tooltip.mean,
+                    .leftValue  = UI::Raw(UI::FormatMs(stats.meanMs)),
+                    .rightLabel = keys.benchmark.tooltip.p80,
+                    .rightValue = UI::Raw(UI::FormatMs(stats.p80Ms)),
+                });
+
+                tbl.PairRow({
+                    .leftLabel  = keys.benchmark.tooltip.stddev,
+                    .leftValue  = UI::Raw(UI::FormatMs(stats.stdDevMs)),
+                    .rightLabel = keys.benchmark.tooltip.p95,
+                    .rightValue = UI::Raw(UI::FormatMs(stats.p95Ms)),
+                });
+
+                tbl.PairRow({
+                    .leftLabel  = keys.benchmark.tooltip.min_val,
+                    .leftValue  = UI::Raw(UI::FormatMs(stats.minMs)),
+                    .rightLabel = keys.benchmark.tooltip.p99,
+                    .rightValue = UI::Raw(UI::FormatMs(stats.p99Ms)),
+                });
+
+                tbl.PairRow({
+                    .leftLabel  = keys.benchmark.tooltip.max_val,
+                    .leftValue  = UI::Raw(UI::FormatMs(stats.maxMs)),
+                    .rightLabel = keys.benchmark.tooltip.pct_tot,
+                    .rightValue = UI::Raw(std::format("{:.1f}%", pct)),
+                });
+            });
+
+            if (windowCapacity > 0) {
+                tip.Footer(isCaptured
+                    ? UI::Fmt(keys.benchmark.tooltip.captured_frames_fmt, stats.sampleCount, windowCapacity)
+                    : UI::Fmt(keys.benchmark.tooltip.window_frames_fmt, stats.sampleCount, windowCapacity));
+            } else {
+                tip.Footer(UI::Fmt(keys.benchmark.tooltip.samples_frames_fmt, stats.sampleCount));
             }
-        }
-        ImGui::PopID();
+        });
     }
 }

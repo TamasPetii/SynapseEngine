@@ -15,888 +15,601 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #include "MemoryView.h"
-#include "Editor/Manager/EditorIcons.h"
-#include "Editor/Style/EditorTheme.h"
-#include "Editor/Style/DrawPrimitives.h"
-#include "Editor/Widgets/CardWidget.h"
-#include "Editor/Widgets/Controls.h"
-#include "Editor/Widgets/ProfilerWidgets.h"
-#include "Editor/Widgets/PropertyGrid.h"
-#include "Editor/Widgets/SurfaceWidgets.h"
-#include "Editor/Widgets/ToggleWidget.h"
-
-#include <algorithm>
-#include <cmath>
+#include "Editor/Widgets/New/UiWidgets.h"
+#include <array>
 #include <format>
-#include <imgui.h>
+#include <span>
 
 namespace Syn
 {
-    namespace
-    {
-        // Unified geometry matching TreeRowWidget (Scene Hierarchy), BenchmarkView, and StatisticsView
-        constexpr float kTreeLeftPad    = 4.0f;
-        constexpr float kTreeIndentStep = 18.0f;
-        constexpr float kTreeChevronW   = 16.0f;
-        constexpr float kTreeRowHeight  = 26.0f;
-
-        void BeginStyledTooltip() {
-            const auto& p = Syn::UI::GetTheme().palette;
-            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(10.0f, 8.0f));
-            ImGui::PushStyleVar(ImGuiStyleVar_PopupRounding, 7.0f);
-            ImGui::PushStyleColor(ImGuiCol_PopupBg, p.bgPopup);
-            ImGui::PushStyleColor(ImGuiCol_Border, p.borderControl);
-        }
-
-        void EndStyledTooltip() {
-            ImGui::PopStyleColor(2);
-            ImGui::PopStyleVar(2);
-        }
-
-        void AddTooltipRow(const char* label, const std::string& value, bool highlight = false) {
-            const auto& theme = Syn::UI::GetTheme();
-            const auto& p = theme.palette;
-            ImGui::TableNextRow();
-            ImGui::TableSetColumnIndex(0);
-            ImGui::TextColored(p.textMuted, "%s", label);
-            ImGui::TableSetColumnIndex(1);
-            {
-                Syn::UI::ScopedFont mono(theme.fonts.mono);
-                ImGui::TextColored(highlight ? p.textPrimary : p.textSecondary, "%s", value.c_str());
-            }
-        }
-    }
-
-    std::string MemoryView::FormatBytes(uint64_t bytes) {
-        constexpr double kKB = 1024.0;
-        constexpr double kMB = 1024.0 * 1024.0;
-        constexpr double kGB = 1024.0 * 1024.0 * 1024.0;
-
-        if (bytes >= static_cast<uint64_t>(kGB)) {
-            return std::format("{:.2f} GB", static_cast<double>(bytes) / kGB);
-        }
-        if (bytes >= static_cast<uint64_t>(kMB)) {
-            return std::format("{:.1f} MB", static_cast<double>(bytes) / kMB);
-        }
-        if (bytes >= static_cast<uint64_t>(kKB)) {
-            return std::format("{:.1f} KB", static_cast<double>(bytes) / kKB);
-        }
-        return std::format("{} B", bytes);
-    }
-
-    std::string MemoryView::FormatExactBytes(uint64_t bytes) {
-        std::string digits = std::to_string(bytes);
-        std::string out;
-        out.reserve(digits.size() + digits.size() / 3 + 2);
-        const size_t len = digits.size();
-        for (size_t i = 0; i < len; ++i) {
-            if (i > 0 && ((len - i) % 3 == 0)) {
-                out.push_back(',');
-            }
-            out.push_back(digits[i]);
-        }
-        out += " B";
-        return out;
-    }
-
-    std::string MemoryView::FormatPercent(uint64_t part, uint64_t whole) {
-        if (whole == 0 || part == 0) {
-            return "0.0%";
-        }
-        if (part >= whole) {
-            return "100.0%";
-        }
-        const double pct = (static_cast<double>(part) / static_cast<double>(whole)) * 100.0;
-        if (pct >= 99.95) {
-            return "99.9%";
-        }
-        if (pct < 0.05) {
-            return "<0.1%";
-        }
-        return std::format("{:.1f}%", pct);
-    }
-
     void MemoryView::Draw(MemoryViewModel& vm) {
         const MemoryState& state = vm.GetState();
 
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f, 8.0f));
+        UI::Window({
+            .title   = keys.memory.window,
+            .icon    = UI::Icon::Memory,
+            .padding = ImVec2(8.0f, 8.0f),
+        }, [&] {
+            UI::Card({
+                .title = keys.memory.overview_card,
+                .icon  = UI::Icon::ChartLine,
+            }, [&] {
+                DrawOverviewCard(vm, state);
+            });
 
-        if (ImGui::Begin(SYN_ICON_MEMORY " Memory Monitor")) {
-            auto getCardState = [this](const char* name) -> bool& {
-                std::string key(name);
-                if (_cardStates.find(key) == _cardStates.end()) _cardStates[key] = true;
-                return _cardStates[key];
-            };
+            UI::Card({
+                .title = keys.memory.breakdown_card,
+                .icon  = UI::Icon::Database,
+            }, [&] {
+                static const std::array<UI::SegmentedTabOption<MemoryTab>, 2> tabOptions{{
+                    { MemoryTab::CPU, keys.memory.tab_cpu, UI::Icon::Microchip },
+                    { MemoryTab::GPU, keys.memory.tab_gpu, UI::Icon::Desktop   },
+                }};
 
-            constexpr const char* CardOverviewTitle = "Memory Overview";
-            if (Syn::UI::BeginCard(CardOverviewTitle, SYN_ICON_CHART_LINE, getCardState(CardOverviewTitle))) {
-                RenderOverviewCard(vm, state);
-            }
-            Syn::UI::EndCard();
+                UI::SegmentedTabs<MemoryTab>({
+                    .id       = keys.memory.breakdown_card.id,
+                    .value    = state.activeTab,
+                    .height   = 32.0f,
+                    .options  = tabOptions,
+                    .onChange = [&](MemoryTab tab) { vm.Dispatch(MemorySwitchTabIntent{ tab }); },
+                });
 
-            constexpr const char* CardBreakdownTitle = "Memory Breakdown";
-            if (Syn::UI::BeginCard(CardBreakdownTitle, SYN_ICON_DATABASE, getCardState(CardBreakdownTitle))) {
-                const float spacing = ImGui::GetStyle().ItemSpacing.x;
-                const float halfWidth = (ImGui::GetContentRegionAvail().x - spacing) * 0.5f;
+                UI::Divider();
 
-                if (Syn::UI::ToggleButton(SYN_ICON_MICROCHIP " CPU Memory", state.activeTab == MemoryTab::CPU, ImVec2(halfWidth, 32.0f))) {
-                    vm.Dispatch(MemorySwitchTabIntent{ MemoryTab::CPU });
-                }
-                ImGui::SameLine();
-                if (Syn::UI::ToggleButton(SYN_ICON_DESKTOP " GPU Memory", state.activeTab == MemoryTab::GPU, ImVec2(halfWidth, 32.0f))) {
-                    vm.Dispatch(MemorySwitchTabIntent{ MemoryTab::GPU });
-                }
-
-                ImGui::Spacing();
-                ImGui::Separator();
-                ImGui::Spacing();
-
-                TreeExpandCommand expandCmd = TreeExpandCommand::None;
-                RenderFilterToolbar(vm, state, expandCmd);
+                const UI::ExpandCommand expandCmd = UI::TreeToolbar({
+                    .id          = keys.memory.filter_allocations.id,
+                    .searchValue = state.searchQuery,
+                    .placeholder = keys.memory.filter_allocations,
+                    .expandTip   = keys.memory.expand_groups,
+                    .collapseTip = keys.memory.collapse_groups,
+                    .onSearch    = [&](std::string query) { vm.Dispatch(MemorySetSearchQueryIntent{ std::move(query) }); },
+                });
 
                 const bool isCpu = (state.activeTab == MemoryTab::CPU);
                 const auto& groups = isCpu ? state.cpuGroups : state.gpuGroups;
 
                 uint64_t totalRefBytes = 0;
-                for (const auto& g : groups) {
-                    totalRefBytes += g.totalBytes;
-                }
+                for (const auto& g : groups) totalRefBytes += g.totalBytes;
 
-                RenderMemoryTable(vm, groups, totalRefBytes, isCpu, expandCmd);
-            }
-            Syn::UI::EndCard();
-        }
-
-        ImGui::End();
-        ImGui::PopStyleVar();
+                DrawMemoryTable(vm, groups, totalRefBytes, isCpu, expandCmd);
+            });
+        });
     }
 
-    void MemoryView::RenderOverviewCard(MemoryViewModel& vm, const MemoryState& state) {
-        const auto& theme = Syn::UI::GetTheme();
-        const auto& p = theme.palette;
+    void MemoryView::DrawOverviewCard(MemoryViewModel& vm, const MemoryState& state) {
         const auto& s = state.summary;
         const bool isCpu = (state.activeTab == MemoryTab::CPU);
 
-        // 1. Top controls bar (Pause, Refresh on left | Copy, Settings on right)
-        const float rowH = ImGui::GetFrameHeight();
-        if (Syn::UI::IconButton(
-                "##MemPause",
-                state.isPaused ? SYN_ICON_PLAY : SYN_ICON_PAUSE,
-                state.isPaused ? "Resume updates" : "Pause updates",
-                state.isPaused,
-                ImVec2(rowH + 2.0f, rowH)))
-        {
-            vm.Dispatch(MemoryTogglePauseIntent{ !state.isPaused });
-        }
+        UI::Toolbar({
+            .id          = keys.memory.overview_card.id,
+            .itemSpacing = 4.0f,
+        }, [&](UI::ToolbarScope& t) {
+            const float rowH = UI::FrameHeight();
 
-        ImGui::SameLine(0.0f, 4.0f);
-        if (Syn::UI::IconButton("##MemRefresh", SYN_ICON_SYNC, "Refresh memory snapshot now", false, ImVec2(rowH + 2.0f, rowH))) {
-            vm.Dispatch(MemoryRefreshNowIntent{});
-        }
+            t.Left([&] {
+                UI::IconButton({
+                    .id      = keys.memory.pause_updates.id,
+                    .icon    = state.isPaused ? UI::Icon::Play : UI::Icon::Pause,
+                    .tooltip = state.isPaused ? keys.memory.resume_updates : keys.memory.pause_updates,
+                    .active  = state.isPaused,
+                    .width   = rowH + 2.0f,
+                    .height  = rowH,
+                    .onClick = [&] { vm.Dispatch(MemoryTogglePauseIntent{ !state.isPaused }); },
+                });
 
-        const bool showCopied = (ImGui::GetTime() < _copiedFeedbackUntil);
-        const char* copyText  = showCopied ? (SYN_ICON_CHECK " Copied") : (SYN_ICON_COPY " Copy");
-        const char* copyBtnId = showCopied ? (SYN_ICON_CHECK " Copied##MemCopyCsv") : (SYN_ICON_COPY " Copy##MemCopyCsv");
-        const float copyBtnW  = ImGui::CalcTextSize(copyText).x + 20.0f;
-        const float gearBtnW  = rowH + 2.0f;
-        const float rightBlockW = copyBtnW + 4.0f + gearBtnW;
-        const float rightStartX = ImGui::GetWindowContentRegionMax().x - rightBlockW;
+                t.NextItem();
 
-        if (rightStartX > ImGui::GetCursorPosX() + 4.0f) {
-            ImGui::SameLine();
-            ImGui::SetCursorPosX(rightStartX);
-        } else {
-            ImGui::SameLine(0.0f, 4.0f);
-        }
+                UI::IconButton({
+                    .id      = keys.memory.refresh_tip.id,
+                    .icon    = UI::Icon::Sync,
+                    .tooltip = keys.memory.refresh_tip,
+                    .width   = rowH + 2.0f,
+                    .height  = rowH,
+                    .onClick = [&] { vm.Dispatch(MemoryRefreshNowIntent{}); },
+                });
+            });
 
-        if (Syn::UI::BeveledButton(copyBtnId, ImVec2(copyBtnW, rowH), showCopied)) {
-            const std::string csv = vm.GenerateCsvExport(true);
-            ImGui::SetClipboardText(csv.c_str());
-            _copiedFeedbackUntil = ImGui::GetTime() + 1.8;
-        }
-        if (ImGui::IsItemHovered()) {
-            ImGui::SetTooltip("Copy full CPU + GPU memory breakdown (CSV)");
-        }
+            t.Right([&] {
+                UI::TimedCopyButton({
+                    .id      = keys.memory.copy_all_tip.id,
+                    .tooltip = keys.memory.copy_all_tip,
+                    .height  = rowH,
+                    .onCopy  = [&] { return vm.GenerateCsvExport(true); },
+                });
 
-        ImGui::SameLine(0.0f, 4.0f);
-        if (Syn::UI::IconButton("##MemSettings", SYN_ICON_COG, "Memory Monitor Settings", false, ImVec2(gearBtnW, rowH))) {
-            ImGui::OpenPopup("MemorySettingsPopup");
-        }
+                t.NextItem();
 
-        RenderSettingsPopup(vm, state);
+                UI::IconButton({
+                    .id      = keys.memory.settings_tip.id,
+                    .icon    = UI::Icon::Cog,
+                    .tooltip = keys.memory.settings_tip,
+                    .width   = rowH + 2.0f,
+                    .height  = rowH,
+                    .onClick = [&] { UI::OpenPopup(keys.memory.settings_tip.id); },
+                });
+            });
+        });
 
-        ImGui::Spacing();
+        DrawSettingsPopup(vm, state);
 
-        // 2. Live Memory History Graph matching Performance Overview
+        UI::Space();
+
         std::string overlay;
         float budgetMB = 0.0f;
-        const float* historyPtr = nullptr;
+        std::span<const float> historySpan;
 
         if (isCpu) {
-            historyPtr = state.cpuRamHistoryMB.data();
+            historySpan = state.cpuRamHistoryMB;
             const uint64_t ramUsed = (s.processWorkingSetBytes > 0) ? s.processWorkingSetBytes : s.trackedCpuTotalBytes;
             budgetMB = static_cast<float>(static_cast<double>(s.systemTotalRamBytes) / (1024.0 * 1024.0));
-            if (s.systemTotalRamBytes > 0) {
-                overlay = std::format("RAM: {}  |  Sys {}", FormatBytes(ramUsed), FormatBytes(s.systemTotalRamBytes));
-            } else {
-                overlay = std::format("RAM: {}", FormatBytes(ramUsed));
-            }
+            if (s.systemTotalRamBytes > 0) overlay = std::format("RAM: {}  |  Sys {}", UI::FormatBytes(ramUsed), UI::FormatBytes(s.systemTotalRamBytes));
+            else overlay = std::format("RAM: {}", UI::FormatBytes(ramUsed));
         } else {
-            historyPtr = state.gpuVramHistoryMB.data();
+            historySpan = state.gpuVramHistoryMB;
             const uint64_t vramUsed = (s.vramUsageBytes > 0) ? s.vramUsageBytes : s.vmaAllocatedBytes;
-            const uint64_t vramCap  = (s.vramBudgetBytes > 0) ? s.vramBudgetBytes : s.vramTotalHeapBytes;
+            const uint64_t vramCap = (s.vramBudgetBytes > 0) ? s.vramBudgetBytes : s.vramTotalHeapBytes;
             budgetMB = static_cast<float>(static_cast<double>(vramCap) / (1024.0 * 1024.0));
-            if (vramCap > 0) {
-                overlay = std::format("VRAM: {} / {} ({})", FormatBytes(vramUsed), FormatBytes(vramCap), FormatPercent(vramUsed, vramCap));
-            } else {
-                overlay = std::format("VRAM: {}", FormatBytes(vramUsed));
-            }
+            if (vramCap > 0) overlay = std::format("VRAM: {} / {} ({})", UI::FormatBytes(vramUsed), UI::FormatBytes(vramCap), UI::FormatPercent(vramUsed, vramCap));
+            else overlay = std::format("VRAM: {}", UI::FormatBytes(vramUsed));
         }
 
-        Syn::UI::DrawMemoryUsageGraph(
-            historyPtr,
-            MemoryState::HISTORY_SIZE,
-            state.historyOffset,
-            state.historyCount,
-            budgetMB,
-            overlay.c_str(),
-            92.0f
-        );
+        UI::MemoryGraph({
+            .id        = keys.memory.overview_card.id,
+            .historyMB = historySpan,
+            .offset    = state.historyOffset,
+            .count     = state.historyCount,
+            .budgetMB  = budgetMB,
+            .overlay   = UI::Raw(std::move(overlay)),
+            .height    = 92.0f,
+        });
 
-        ImGui::Spacing();
+        UI::Space();
 
-        // 3. Symmetrically centered RAM & VRAM headline row (matches Performance Profiler's CPU / GPU row)
-        if (ImGui::BeginTable("##MemCpuGpuSummaryRow", 2, ImGuiTableFlags_SizingStretchSame)) {
-            ImGui::TableNextRow();
+        const uint64_t ramValBytes = (s.processWorkingSetBytes > 0) ? s.processWorkingSetBytes : s.trackedCpuTotalBytes;
+        const uint64_t vramValBytes = (s.vramUsageBytes > 0) ? s.vramUsageBytes : s.vmaAllocatedBytes;
 
-            ImGui::TableSetColumnIndex(0);
+        const std::array<UI::MetricStripItem, 2> summaryItems{{
             {
-                const uint64_t ramValBytes = (s.processWorkingSetBytes > 0) ? s.processWorkingSetBytes : s.trackedCpuTotalBytes;
-                const std::string ramVal = FormatBytes(ramValBytes);
-                float labelW = 0.0f;
-                float valW = 0.0f;
-                {
-                    Syn::UI::ScopedFont mono(theme.fonts.mono);
-                    labelW = ImGui::CalcTextSize(SYN_ICON_MICROCHIP " RAM: ").x;
-                    valW = ImGui::CalcTextSize(ramVal.c_str()).x;
-                }
-                const float colW = ImGui::GetColumnWidth();
-                const float offset = std::max(0.0f, (colW - (labelW + valW)) * 0.5f);
-                ImGui::SetCursorPosX(ImGui::GetCursorPosX() + offset);
-
-                ImGui::BeginGroup();
-                {
-                    Syn::UI::ScopedFont mono(theme.fonts.mono);
-                    ImGui::TextColored(p.textSecondary, SYN_ICON_MICROCHIP " RAM: ");
-                    ImGui::SameLine(0.0f, 0.0f);
-                    ImGui::TextColored(p.textPrimary, "%s", ramVal.c_str());
-                }
-                ImGui::EndGroup();
-                if (ImGui::IsItemHovered()) {
-                    DrawCpuOverviewTooltip(s);
-                }
-            }
-
-            ImGui::TableSetColumnIndex(1);
+                .icon    = UI::Icon::Microchip,
+                .label   = keys.memory.ram_label,
+                .value   = UI::Raw(UI::FormatBytes(ramValBytes)),
+                .onHover = [&] { DrawCpuOverviewTooltip(s); },
+            },
             {
-                const uint64_t vramValBytes = (s.vramUsageBytes > 0) ? s.vramUsageBytes : s.vmaAllocatedBytes;
-                const std::string vramVal = FormatBytes(vramValBytes);
-                float labelW = 0.0f;
-                float valW = 0.0f;
-                {
-                    Syn::UI::ScopedFont mono(theme.fonts.mono);
-                    labelW = ImGui::CalcTextSize(SYN_ICON_DESKTOP " VRAM: ").x;
-                    valW = ImGui::CalcTextSize(vramVal.c_str()).x;
-                }
-                const float colW = ImGui::GetColumnWidth();
-                const float offset = std::max(0.0f, (colW - (labelW + valW)) * 0.5f);
-                ImGui::SetCursorPosX(ImGui::GetCursorPosX() + offset);
+                .icon    = UI::Icon::Desktop,
+                .label   = keys.memory.vram_label,
+                .value   = UI::Raw(UI::FormatBytes(vramValBytes)),
+                .onHover = [&] { DrawGpuOverviewTooltip(s); },
+            },
+        }};
 
-                ImGui::BeginGroup();
-                {
-                    Syn::UI::ScopedFont mono(theme.fonts.mono);
-                    ImGui::TextColored(p.textSecondary, SYN_ICON_DESKTOP " VRAM: ");
-                    ImGui::SameLine(0.0f, 0.0f);
-                    ImGui::TextColored(p.textPrimary, "%s", vramVal.c_str());
-                }
-                ImGui::EndGroup();
-                if (ImGui::IsItemHovered()) {
-                    DrawGpuOverviewTooltip(s);
-                }
-            }
+        UI::MetricStrip(keys.memory.overview_card.id, summaryItems);
 
-            ImGui::EndTable();
-        }
+        UI::Space();
 
-        // 4. Compact PropertyGrid domain summary (matches StatisticsView & SettingsView typography/spacing)
-        ImGui::Spacing();
-        if (Syn::UI::BeginPropertyGrid("MemOverviewSummaryGrid")) {
-            auto addMetricRow = [&](const char* label, const std::string& val, int indentLevel = 0) {
-                Syn::UI::BeginProperty(label, indentLevel);
-                Syn::UI::ScopedFont mono(theme.fonts.mono);
-                ImGui::TextColored(p.textPrimary, "%s", val.c_str());
-            };
-
+        UI::PropertyGrid({
+            .id = keys.memory.overview_card.id,
+        }, [&](UI::PropertyScope& g) {
             if (!isCpu) {
-                Syn::UI::PropertySectionHeader("GPU Allocations");
-                addMetricRow("VMA Active / Blocks",
-                    std::format("{} / {}", FormatBytes(s.vmaAllocatedBytes), FormatBytes(s.vmaBlockBytes)),
-                    1);
-                addMetricRow("Images & Targets",
-                    std::format("{} ({})", FormatBytes(s.trackedGpuImageBytes), s.trackedGpuImageCount),
-                    1);
-                addMetricRow("GPU Buffers",
-                    std::format("{} ({})", FormatBytes(s.trackedGpuBufferBytes), s.trackedGpuBufferCount),
-                    1);
+                g.Section(keys.memory.gpu_allocations_section, [&] {
+                    g.Indent([&] {
+                        g.ReadOnly({
+                            .label = keys.memory.vma_active_blocks,
+                            .value = UI::Raw(std::format("{} / {}", UI::FormatBytes(s.vmaAllocatedBytes), UI::FormatBytes(s.vmaBlockBytes))),
+                            .mono  = true,
+                        });
+
+                        g.ReadOnly({
+                            .label = keys.memory.images_targets,
+                            .value = UI::Raw(std::format("{} ({})", UI::FormatBytes(s.trackedGpuImageBytes), s.trackedGpuImageCount)),
+                            .mono  = true,
+                        });
+
+                        g.ReadOnly({
+                            .label = keys.memory.gpu_buffers,
+                            .value = UI::Raw(std::format("{} ({})", UI::FormatBytes(s.trackedGpuBufferBytes), s.trackedGpuBufferCount)),
+                            .mono  = true,
+                        });
+                    });
+                });
             } else {
-                Syn::UI::PropertySectionHeader("CPU Tracked Engine");
-                addMetricRow("ECS Registry",
-                    std::format("{} ({} pools)", FormatBytes(s.trackedCpuEcsBytes), s.activeComponentPoolCount),
-                    1);
-                addMetricRow("Resource Managers",
-                    FormatBytes(s.trackedCpuManagerBytes),
-                    1);
-                addMetricRow("Scene Staging & Sync",
-                    FormatBytes(s.trackedCpuSceneBytes),
-                    1);
-            }
+                g.Section(keys.memory.cpu_tracked_section, [&] {
+                    g.Indent([&] {
+                        g.ReadOnly({
+                            .label = keys.memory.ecs_registry,
+                            .value = UI::Raw(std::format("{} ({} pools)", UI::FormatBytes(s.trackedCpuEcsBytes), s.activeComponentPoolCount)),
+                            .mono  = true,
+                        });
 
-            Syn::UI::EndPropertyGrid();
-        }
+                        g.ReadOnly({
+                            .label = keys.memory.resource_managers,
+                            .value = UI::Raw(UI::FormatBytes(s.trackedCpuManagerBytes)),
+                            .mono  = true,
+                        });
+
+                        g.ReadOnly({
+                            .label = keys.memory.scene_staging,
+                            .value = UI::Raw(UI::FormatBytes(s.trackedCpuSceneBytes)),
+                            .mono  = true,
+                        });
+                    });
+                });
+            }
+        });
     }
 
-    void MemoryView::RenderSettingsPopup(MemoryViewModel& vm, const MemoryState& state) {
-        const auto& p = Syn::UI::GetTheme().palette;
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(12.0f, 10.0f));
-        ImGui::PushStyleVar(ImGuiStyleVar_PopupRounding, 8.0f);
-        ImGui::PushStyleColor(ImGuiCol_PopupBg, p.bgPopup);
-        ImGui::PushStyleColor(ImGuiCol_Border, p.borderControl);
+    void MemoryView::DrawSettingsPopup(MemoryViewModel& vm, const MemoryState& state) {
 
-        if (ImGui::BeginPopup("MemorySettingsPopup")) {
-            constexpr float kPopupW = 240.0f;
-            ImGui::PushItemWidth(kPopupW);
+        static const std::array<UI::SelectOption<float>, 5> refreshOptions{{
+            { 0.25f, UI::Raw("0.25 s") },
+            { 0.50f, UI::Raw("0.50 s") },
+            { 1.00f, UI::Raw("1.00 s") },
+            { 2.00f, UI::Raw("2.00 s") },
+            { 5.00f, UI::Raw("5.00 s") },
+        }};
 
-            Syn::UI::DrawSectionHeader("UI Refresh Rate");
-            {
-                const float intervals[] = { 0.25f, 0.5f, 1.0f, 2.0f, 5.0f };
-                const char* labels[]    = { "0.25 s", "0.50 s", "1.00 s", "2.00 s", "5.00 s" };
-                int currentIdx = 1;
-                for (int i = 0; i < IM_ARRAYSIZE(intervals); ++i) {
-                    if (std::abs(state.refreshIntervalSec - intervals[i]) < 0.05f) {
-                        currentIdx = i;
-                        break;
-                    }
-                }
-                if (ImGui::Combo("##MemRefreshInterval", &currentIdx, labels, IM_ARRAYSIZE(labels))) {
-                    vm.Dispatch(MemorySetRefreshIntervalIntent{ intervals[currentIdx] });
-                }
-            }
+        UI::Popup({
+            .id    = keys.memory.settings_tip.id,
+            .width = 240.0f,
+        }, [&] {
+            UI::SectionHeader(keys.memory.settings.refresh_rate);
+            UI::Select<float>({
+                .id       = keys.memory.settings.refresh_rate.id,
+                .value    = state.refreshIntervalSec,
+                .options  = refreshOptions,
+                .width    = 240.0f,
+                .onChange = [&](float v) { vm.Dispatch(MemorySetRefreshIntervalIntent{ v }); },
+            });
 
-            ImGui::Spacing();
-            Syn::UI::DrawSectionHeader("Display Filters");
-            bool hideEmpty = state.hideEmptyEntries;
-            if (Syn::UI::Checkbox("Hide 0 B Entries##MemHideZero", &hideEmpty)) {
-                vm.Dispatch(MemorySetHideEmptyIntent{ hideEmpty });
-            }
+            UI::Space();
+            UI::SectionHeader(keys.memory.settings.display_filters);
+            UI::Checkbox({
+                .label    = keys.memory.settings.hide_zero,
+                .value    = state.hideEmptyEntries,
+                .onChange = [&](bool v) { vm.Dispatch(MemorySetHideEmptyIntent{ v }); },
+            });
 
-            ImGui::Spacing();
-            Syn::UI::DrawSectionHeader("Export");
-            if (Syn::UI::BeveledButton(SYN_ICON_COPY " Copy Active Tab (CSV)", ImVec2(kPopupW, 28.0f))) {
-                ImGui::SetClipboardText(vm.GenerateCsvExport(false).c_str());
-                _copiedFeedbackUntil = ImGui::GetTime() + 1.8;
-            }
-
-            ImGui::PopItemWidth();
-            ImGui::EndPopup();
-        }
-
-        ImGui::PopStyleColor(2);
-        ImGui::PopStyleVar(2);
+            UI::Space();
+            UI::SectionHeader(keys.memory.settings.export_section);
+            UI::Button({
+                .label     = keys.memory.settings.copy_active_csv,
+                .icon      = UI::Icon::Copy,
+                .fullWidth = true,
+                .height    = 28.0f,
+                .onClick   = [&] { UI::CopyToClipboard(vm.GenerateCsvExport(false), keys.memory.copy_all_tip.id); },
+            });
+        });
     }
 
-    void MemoryView::RenderFilterToolbar(MemoryViewModel& vm, const MemoryState& state, TreeExpandCommand& outExpandCmd) {
-        const float barH = ImGui::GetFrameHeight();
-
-        ImGui::BeginChild("##MemoryFilterBar", ImVec2(0.0f, barH), false, ImGuiWindowFlags_NoScrollbar);
-
-        if (Syn::UI::IconButton("##MemExpandAll", SYN_ICON_EXPAND_ALL, "Expand All Groups")) {
-            outExpandCmd = TreeExpandCommand::ExpandAll;
-        }
-        ImGui::SameLine(0.0f, 3.0f);
-        if (Syn::UI::IconButton("##MemCollapseAll", SYN_ICON_COLLAPSE_ALL, "Collapse All Groups")) {
-            outExpandCmd = TreeExpandCommand::CollapseAll;
-        }
-
-        ImGui::SameLine(0.0f, 5.0f);
-
-        char searchBuffer[256] = {};
-        const size_t copyLen = std::min(state.searchQuery.size(), sizeof(searchBuffer) - 1);
-        std::copy_n(state.searchQuery.data(), copyLen, searchBuffer);
-        searchBuffer[copyLen] = '\0';
-
-        if (Syn::UI::SearchInput("##MemorySearch", "Filter allocations...", searchBuffer, IM_ARRAYSIZE(searchBuffer))) {
-            vm.Dispatch(MemorySetSearchQueryIntent{ std::string(searchBuffer) });
-        }
-
-        ImGui::EndChild();
-        ImGui::Spacing();
-    }
-
-    void MemoryView::RenderMemoryTable(
+    void MemoryView::DrawMemoryTable(
         MemoryViewModel& vm,
         const std::vector<MemoryBreakdownGroup>& groups,
         uint64_t totalReferenceBytes,
         bool isCpuTab,
-        TreeExpandCommand expandCmd)
+        UI::ExpandCommand expandCmd)
     {
-        const auto& theme = Syn::UI::GetTheme();
-        const auto& p = theme.palette;
 
-        ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(8.0f, 2.0f));
-        ImGui::PushStyleColor(ImGuiCol_TableHeaderBg, p.bgInset);
+        const std::array<UI::TableColumnDef, 3> columns{{
+            {
+                .id      = 0,
+                .label   = keys.memory.col_resource,
+                .width   = 1.0f,
+                .stretch = true,
+            },
+            {
+                .id          = 1,
+                .label       = keys.memory.col_size,
+                .width       = 96.0f,
+                .defaultSort = true,
+                .preferDesc  = true,
+            },
+            {
+                .id         = 2,
+                .label      = keys.memory.col_share,
+                .width      = 72.0f,
+                .preferDesc = true,
+            },
+        }};
 
-        const ImGuiWindowFlags insetFlags = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse;
-        if (Syn::UI::BeginInsetPanel("MemoryTableContainer", ImVec2(0.0f, 0.0f), ImVec2(6.0f, 6.0f), insetFlags, true)) {
-            if (groups.empty()) {
-                ImGui::SetCursorPos(ImVec2(10.0f, 10.0f));
-                ImGui::TextDisabled("No memory allocations match the current filters.");
-                ImGui::Dummy(ImVec2(0.0f, 8.0f));
-            } else {
-                const ImGuiTableFlags flags =
-                    ImGuiTableFlags_BordersInnerV |
-                    ImGuiTableFlags_PadOuterX |
-                    ImGuiTableFlags_Resizable |
-                    ImGuiTableFlags_Sortable |
-                    ImGuiTableFlags_NoSavedSettings;
-
-                if (ImGui::BeginTable("MemoryBreakdownTable", 3, flags)) {
-                    ImGui::TableSetupColumn("Resource", ImGuiTableColumnFlags_WidthStretch, 1.0f, 0);
-                    ImGui::TableSetupColumn("Size", ImGuiTableColumnFlags_WidthFixed | ImGuiTableColumnFlags_DefaultSort | ImGuiTableColumnFlags_PreferSortDescending, 96.0f, 1);
-                    ImGui::TableSetupColumn("Share", ImGuiTableColumnFlags_WidthFixed | ImGuiTableColumnFlags_PreferSortDescending, 72.0f, 2);
-
-                    if (ImGuiTableSortSpecs* sortSpecs = ImGui::TableGetSortSpecs()) {
-                        if (sortSpecs->SpecsDirty) {
-                            sortSpecs->SpecsDirty = false;
-                            if (sortSpecs->SpecsCount > 0) {
-                                const ImGuiTableColumnSortSpecs& spec = sortSpecs->Specs[0];
-                                const bool ascending = (spec.SortDirection == ImGuiSortDirection_Ascending);
-                                if (spec.ColumnUserID == 0) {
-                                    vm.Dispatch(MemorySetSortModeIntent{ ascending ? MemorySortMode::NameAsc : MemorySortMode::NameDesc });
-                                } else {
-                                    vm.Dispatch(MemorySetSortModeIntent{ ascending ? MemorySortMode::SizeAsc : MemorySortMode::SizeDesc });
-                                }
-                            }
-                        }
-                    }
-
-                    ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
-                    for (int i = 0; i < 3; ++i) {
-                        ImGui::TableSetColumnIndex(i);
-                        Syn::UI::ScopedFont headerFont(theme.fonts.semiBold);
-                        ImGui::PushStyleColor(ImGuiCol_Text, p.textSecondary);
-                        ImGui::TableHeader(ImGui::TableGetColumnName(i));
-                        ImGui::PopStyleColor();
-                    }
-
-                    // Subtle etched divider separating table headers from rows
-                    ImGui::TableNextRow();
-                    ImGui::TableSetColumnIndex(0);
+        UI::TreeTable({
+            .id           = isCpuTab ? "memory.cpu" : "memory.gpu",
+            .columns      = columns,
+            .emptyText    = keys.memory.empty_filtered,
+            .isEmpty      = groups.empty(),
+            .expandCmd    = expandCmd,
+            .sortable     = true,
+            .sortTristate = false,
+            .resizable    = true,
+            .autoResizeY  = true,
+            .onSort       = [&](int colId, bool ascending, bool) {
+                if (colId == 0) vm.Dispatch(MemorySetSortModeIntent{ ascending ? MemorySortMode::NameAsc : MemorySortMode::NameDesc });
+                else vm.Dispatch(MemorySetSortModeIntent{ ascending ? MemorySortMode::SizeAsc : MemorySortMode::SizeDesc });
+            },
+        }, [&](UI::TreeTableScope& t) {
+            t.ForEach(groups, [&](const MemoryBreakdownGroup& group) {
+                const std::array<UI::TableCell, 2> groupCells{{
                     {
-                        const ImVec2 p0 = ImGui::GetCursorScreenPos();
-                        const float fullW = ImGui::GetWindowWidth() - 12.0f;
-                        Syn::UI::DrawEtchedSeparator(ImGui::GetWindowDrawList(), p0.x - 4.0f, p0.x - 4.0f + fullW, p0.y + 1.0f);
-                        ImGui::Dummy(ImVec2(0.0f, 4.0f));
-                    }
+                        .text = UI::FormatBytes(group.totalBytes),
+                        .mono = true,
+                        .tone = UI::TextTone::Primary,
+                    },
+                    {
+                        .text = UI::FormatPercent(group.totalBytes, totalReferenceBytes),
+                        .mono = true,
+                        .tone = UI::TextTone::Muted,
+                    },
+                }};
 
-                    for (const auto& group : groups) {
-                        RenderGroupRow(group, totalReferenceBytes, isCpuTab, expandCmd);
-                    }
+                t.Node({
+                    .id          = group.name,
+                    .label       = UI::Raw(group.name),
+                    .bold        = true,
+                    .defaultOpen = true,
+                    .hasChildren = !group.subGroups.empty(),
+                    .cells       = groupCells,
+                    .onHover     = [&] {
+                        const std::string sub = std::format("{} category groups", group.subGroups.size());
+                        DrawAllocationTooltip(group.name, sub, group.totalBytes, group.auxBytes, group.itemCount, totalReferenceBytes, isCpuTab);
+                    },
+                }, [&] {
+                    t.ForEach(group.subGroups, [&](const MemoryBreakdownSubGroup& sub) {
+                        const std::array<UI::TableCell, 2> subCells{{
+                            {
+                                .text = UI::FormatBytes(sub.totalBytes),
+                                .mono = true,
+                                .tone = UI::TextTone::Secondary,
+                            },
+                            {
+                                .text = UI::FormatPercent(sub.totalBytes, totalReferenceBytes),
+                                .mono = true,
+                                .tone = UI::TextTone::Muted,
+                            },
+                        }};
 
-                    ImGui::EndTable();
-                }
-            }
-        }
-        Syn::UI::EndInsetPanel();
+                        t.Node({
+                            .id          = sub.name,
+                            .label       = UI::Raw(sub.name),
+                            .defaultOpen = false,
+                            .hasChildren = !sub.entries.empty(),
+                            .cells       = subCells,
+                            .onHover     = [&] {
+                                const std::string subtitle = std::format("{} entries in {}", sub.entries.size(), group.name);
+                                DrawAllocationTooltip(sub.name, subtitle, sub.totalBytes, sub.auxBytes, sub.itemCount, totalReferenceBytes, isCpuTab);
+                            },
+                        }, [&] {
+                            size_t entryIdx = 0;
+                            t.ForEach(sub.entries, [&](const MemoryBreakdownEntry& entry) {
+                                const std::string entryId = std::format("{}_{}", entry.name, entryIdx++);
+                                const std::array<UI::TableCell, 2> entryCells{{
+                                    {
+                                        .text = UI::FormatBytes(entry.bytes),
+                                        .mono = true,
+                                        .tone = UI::TextTone::Secondary,
+                                    },
+                                    {
+                                        .text = UI::FormatPercent(entry.bytes, totalReferenceBytes),
+                                        .mono = true,
+                                        .tone = UI::TextTone::Muted,
+                                    },
+                                }};
 
-        ImGui::PopStyleColor();
-        ImGui::PopStyleVar();
-    }
-
-    bool MemoryView::DrawHierarchyTreeCell(
-        const char* id,
-        const char* label,
-        int depth,
-        bool hasChildren,
-        bool& isExpanded,
-        bool isLastSibling,
-        bool parentContinues,
-        bool isBold)
-    {
-        const auto& theme = Syn::UI::GetTheme();
-        const auto& p = theme.palette;
-
-        const ImVec2 cellMin = ImGui::GetCursorScreenPos();
-        const float cellW = std::max(1.0f, ImGui::GetContentRegionAvail().x);
-        const float h = kTreeRowHeight;
-        const ImVec2 cellMax(cellMin.x + cellW, cellMin.y + h);
-
-        ImDrawList* dl = ImGui::GetWindowDrawList();
-
-        ImGui::InvisibleButton(id, ImVec2(cellW, h));
-        const bool hovered = ImGui::IsItemHovered();
-        const bool clicked = ImGui::IsItemClicked(ImGuiMouseButton_Left);
-        if (clicked && hasChildren) {
-            isExpanded = !isExpanded;
-        }
-
-        if (hovered) {
-            dl->AddRectFilled(cellMin, cellMax, Syn::UI::ToU32(p.bgSurfaceHover), 5.0f);
-            dl->AddRect(cellMin, cellMax, Syn::UI::ToU32(p.borderSubtle), 5.0f, 0, 1.0f);
-        }
-
-        // Unified continuous rounded L-branch lines aligned dead-center beneath parent chevron
-        if (depth > 0) {
-            const float cellPadY = ImGui::GetStyle().CellPadding.y;
-            const float topY = cellMin.y - cellPadY;
-            const float botY = cellMax.y + cellPadY;
-            const float cy = cellMin.y + h * 0.5f;
-            const ImU32 guideCol = Syn::UI::WithAlphaU32(p.textMuted, 0.42f);
-
-            if (depth >= 2 && parentContinues) {
-                const float ax = std::floor(cellMin.x + kTreeLeftPad + kTreeChevronW * 0.5f) + 0.5f;
-                dl->AddLine(ImVec2(ax, std::floor(topY) + 0.5f), ImVec2(ax, std::floor(botY) + 0.5f), guideCol, 1.0f);
-            }
-
-            const float bx = cellMin.x + kTreeLeftPad + static_cast<float>(depth - 1) * kTreeIndentStep + kTreeChevronW * 0.5f;
-            const float branchW = hasChildren ? 8.0f : (kTreeIndentStep - 2.0f);
-            Syn::UI::DrawTreeBranchLine(dl, bx, topY, botY, cy, branchW, guideCol, !isLastSibling, 3.0f);
-        }
-
-        const float chevronX = cellMin.x + kTreeLeftPad + static_cast<float>(depth) * kTreeIndentStep;
-        if (hasChildren) {
-            const float cx = std::floor(chevronX + kTreeChevronW * 0.5f) + 0.5f;
-            const float cy = std::floor(cellMin.y + h * 0.5f) + 0.5f;
-            const ImU32 chevCol = Syn::UI::ToU32(hovered ? p.textPrimary : p.textMuted);
-
-            if (isExpanded) {
-                const ImVec2 pts[3] = {
-                    ImVec2(cx - 3.5f, cy - 1.5f),
-                    ImVec2(cx,        cy + 2.2f),
-                    ImVec2(cx + 3.5f, cy - 1.5f)
-                };
-                dl->AddPolyline(pts, 3, chevCol, ImDrawFlags_None, 1.5f);
-            } else {
-                const ImVec2 pts[3] = {
-                    ImVec2(cx - 1.5f, cy - 3.5f),
-                    ImVec2(cx + 2.2f, cy),
-                    ImVec2(cx - 1.5f, cy + 3.5f)
-                };
-                dl->AddPolyline(pts, 3, chevCol, ImDrawFlags_None, 1.5f);
-            }
-        }
-
-        const float textX = chevronX + (hasChildren ? (kTreeChevronW + 4.0f) : 8.0f);
-        if (cellMax.x > textX + 4.0f) {
-            dl->PushClipRect(ImVec2(textX, cellMin.y), ImVec2(cellMax.x - 4.0f, cellMax.y), true);
-            Syn::UI::ScopedFont font(isBold ? theme.fonts.semiBold : theme.fonts.regular);
-            const ImVec2 ts = ImGui::CalcTextSize(label);
-            const ImVec4 textCol = isBold ? p.textPrimary : (hovered ? p.textPrimary : p.textSecondary);
-            dl->AddText(
-                ImGui::GetFont(),
-                ImGui::GetFontSize(),
-                ImVec2(textX, cellMin.y + (h - ts.y) * 0.5f),
-                Syn::UI::ToU32(textCol),
-                label
-            );
-            dl->PopClipRect();
-        }
-
-        return hovered;
-    }
-
-    void MemoryView::RenderGroupRow(
-        const MemoryBreakdownGroup& group,
-        uint64_t totalReferenceBytes,
-        bool isCpuTab,
-        TreeExpandCommand expandCmd)
-    {
-        const auto& theme = Syn::UI::GetTheme();
-        const auto& p = theme.palette;
-
-        auto renderMetricCells = [&](uint64_t bytes, bool isPrimary) {
-            const float vOffset = std::max(0.0f, (kTreeRowHeight - ImGui::GetTextLineHeight()) * 0.5f);
-            const std::string sizeStr = FormatBytes(bytes);
-            const std::string pctStr  = FormatPercent(bytes, totalReferenceBytes);
-
-            ImGui::TableNextColumn();
-            ImGui::SetCursorPosY(ImGui::GetCursorPosY() + vOffset);
-            {
-                Syn::UI::ScopedFont mono(theme.fonts.mono);
-                ImGui::TextColored(isPrimary ? p.textPrimary : p.textSecondary, "%s", sizeStr.c_str());
-            }
-
-            ImGui::TableNextColumn();
-            ImGui::SetCursorPosY(ImGui::GetCursorPosY() + vOffset);
-            {
-                Syn::UI::ScopedFont mono(theme.fonts.mono);
-                ImGui::TextColored(p.textMuted, "%s", pctStr.c_str());
-            }
-        };
-
-        const std::string groupKey = (isCpuTab ? "CPU_G:" : "GPU_G:") + group.name;
-        if (_expandedNodes.find(groupKey) == _expandedNodes.end()) _expandedNodes[groupKey] = true;
-        if (expandCmd == TreeExpandCommand::ExpandAll) _expandedNodes[groupKey] = true;
-        else if (expandCmd == TreeExpandCommand::CollapseAll) _expandedNodes[groupKey] = false;
-        bool& groupExpanded = _expandedNodes[groupKey];
-
-        ImGui::TableNextRow();
-        ImGui::TableNextColumn();
-        const bool groupHovered = DrawHierarchyTreeCell(
-            groupKey.c_str(),
-            group.name.c_str(),
-            0,
-            !group.subGroups.empty(),
-            groupExpanded,
-            true,
-            false,
-            true
-        );
-
-        renderMetricCells(group.totalBytes, true);
-
-        if (groupHovered) {
-            const std::string sub = std::format("{} category groups", group.subGroups.size());
-            DrawAllocationTooltip(group.name.c_str(), sub.c_str(), group.totalBytes, group.auxBytes, group.itemCount, totalReferenceBytes, isCpuTab);
-        }
-
-        if (!groupExpanded) return;
-
-        for (size_t sIdx = 0; sIdx < group.subGroups.size(); ++sIdx) {
-            const auto& sub = group.subGroups[sIdx];
-            const bool isLastSub = (sIdx + 1 == group.subGroups.size());
-
-            const std::string subKey = groupKey + "/S:" + sub.name;
-            if (_expandedNodes.find(subKey) == _expandedNodes.end()) _expandedNodes[subKey] = false;
-            if (expandCmd == TreeExpandCommand::ExpandAll) _expandedNodes[subKey] = true;
-            else if (expandCmd == TreeExpandCommand::CollapseAll) _expandedNodes[subKey] = false;
-            bool& subExpanded = _expandedNodes[subKey];
-
-            ImGui::TableNextRow();
-            ImGui::TableNextColumn();
-            const bool subHovered = DrawHierarchyTreeCell(
-                subKey.c_str(),
-                sub.name.c_str(),
-                1,
-                !sub.entries.empty(),
-                subExpanded,
-                isLastSub,
-                false,
-                false
-            );
-
-            renderMetricCells(sub.totalBytes, false);
-
-            if (subHovered) {
-                const std::string subtitle = std::format("{} entries in {}", sub.entries.size(), group.name);
-                DrawAllocationTooltip(sub.name.c_str(), subtitle.c_str(), sub.totalBytes, sub.auxBytes, sub.itemCount, totalReferenceBytes, isCpuTab);
-            }
-
-            if (!subExpanded) continue;
-
-            for (size_t eIdx = 0; eIdx < sub.entries.size(); ++eIdx) {
-                const auto& entry = sub.entries[eIdx];
-                const bool isLastEntry = (eIdx + 1 == sub.entries.size());
-
-                const std::string entryId = std::format("{}/E:{}_{}", subKey, entry.name, eIdx);
-                bool dummyExpanded = false;
-
-                ImGui::TableNextRow();
-                ImGui::TableNextColumn();
-                const bool entryHovered = DrawHierarchyTreeCell(
-                    entryId.c_str(),
-                    entry.name.c_str(),
-                    2,
-                    false,
-                    dummyExpanded,
-                    isLastEntry,
-                    !isLastSub,
-                    false
-                );
-
-                renderMetricCells(entry.bytes, false);
-
-                if (entryHovered) {
-                    DrawAllocationTooltip(
-                        entry.name.c_str(),
-                        entry.detail.empty() ? sub.name.c_str() : entry.detail.c_str(),
-                        entry.bytes,
-                        entry.auxBytes,
-                        entry.count,
-                        totalReferenceBytes,
-                        isCpuTab
-                    );
-                }
-            }
-        }
+                                t.Leaf({
+                                    .id      = entryId,
+                                    .label   = UI::Raw(entry.name),
+                                    .cells   = entryCells,
+                                    .onHover = [&] {
+                                        const std::string_view detail = entry.detail.empty() ? std::string_view(sub.name) : std::string_view(entry.detail);
+                                        DrawAllocationTooltip(entry.name, detail, entry.bytes, entry.auxBytes, entry.count, totalReferenceBytes, isCpuTab);
+                                    },
+                                });
+                            });
+                        });
+                    });
+                });
+            });
+        });
     }
 
     void MemoryView::DrawCpuOverviewTooltip(const MemorySnapshotSummary& s) {
-        const auto& theme = Syn::UI::GetTheme();
-        const auto& p = theme.palette;
 
-        BeginStyledTooltip();
-        if (ImGui::BeginTooltip()) {
-            {
-                Syn::UI::ScopedFont titleFont(theme.fonts.semiBold);
-                ImGui::TextColored(p.textPrimary, "Host CPU & Process Memory");
-            }
-            ImGui::Spacing();
-            ImGui::Separator();
-            ImGui::Spacing();
+        UI::InfoTooltip({
+            .title = keys.memory.tooltip.cpu_title,
+        }, [&](UI::TooltipScope& tt) {
+            tt.Section([&](UI::TooltipTable& tbl) {
+                tbl.Row({
+                    .label     = keys.memory.tooltip.working_set,
+                    .value     = UI::Raw(UI::FormatBytes(s.processWorkingSetBytes)),
+                    .highlight = true,
+                });
 
-            if (ImGui::BeginTable("##CpuMemTip", 2, ImGuiTableFlags_SizingFixedFit)) {
-                AddTooltipRow("Working Set (RSS)", FormatBytes(s.processWorkingSetBytes), true);
-                AddTooltipRow("Private Commit", FormatBytes(s.processPrivateBytes));
-                AddTooltipRow("Peak Working Set", FormatBytes(s.processPeakWorkingSetBytes));
+                tbl.Row({
+                    .label = keys.memory.tooltip.private_commit,
+                    .value = UI::Raw(UI::FormatBytes(s.processPrivateBytes)),
+                });
+
+                tbl.Row({
+                    .label = keys.memory.tooltip.peak_working_set,
+                    .value = UI::Raw(UI::FormatBytes(s.processPeakWorkingSetBytes)),
+                });
+
                 if (s.systemTotalRamBytes > 0) {
                     const uint64_t sysUsed = (s.systemTotalRamBytes > s.systemAvailableRamBytes)
                         ? (s.systemTotalRamBytes - s.systemAvailableRamBytes) : 0;
-                    AddTooltipRow("System RAM", std::format("{} / {}", FormatBytes(sysUsed), FormatBytes(s.systemTotalRamBytes)));
+                    tbl.Row({
+                        .label = keys.memory.tooltip.system_ram,
+                        .value = UI::Raw(std::format("{} / {}", UI::FormatBytes(sysUsed), UI::FormatBytes(s.systemTotalRamBytes))),
+                    });
                 }
-                ImGui::EndTable();
-            }
+            });
 
-            ImGui::Spacing();
-            ImGui::Separator();
-            ImGui::Spacing();
+            tt.Section([&](UI::TooltipTable& tbl) {
+                tbl.Row({
+                    .label     = keys.memory.tooltip.tracked_engine_cpu,
+                    .value     = UI::Raw(UI::FormatBytes(s.trackedCpuTotalBytes)),
+                    .highlight = true,
+                });
 
-            if (ImGui::BeginTable("##CpuTrackedTip", 2, ImGuiTableFlags_SizingFixedFit)) {
-                AddTooltipRow("Tracked Engine CPU", FormatBytes(s.trackedCpuTotalBytes), true);
-                AddTooltipRow("  ECS Registry", std::format("{} ({} entities)", FormatBytes(s.trackedCpuEcsBytes), s.activeEntityCount));
-                AddTooltipRow("  Resource Managers", FormatBytes(s.trackedCpuManagerBytes));
-                AddTooltipRow("  Scene Staging", FormatBytes(s.trackedCpuSceneBytes));
-                ImGui::EndTable();
-            }
+                tbl.Row({
+                    .label  = keys.memory.tooltip.ecs_registry,
+                    .value  = UI::Raw(std::format("{} ({} entities)", UI::FormatBytes(s.trackedCpuEcsBytes), s.activeEntityCount)),
+                    .indent = 1,
+                });
 
-            ImGui::EndTooltip();
-        }
-        EndStyledTooltip();
+                tbl.Row({
+                    .label  = keys.memory.tooltip.resource_managers,
+                    .value  = UI::Raw(UI::FormatBytes(s.trackedCpuManagerBytes)),
+                    .indent = 1,
+                });
+
+                tbl.Row({
+                    .label  = keys.memory.tooltip.scene_staging,
+                    .value  = UI::Raw(UI::FormatBytes(s.trackedCpuSceneBytes)),
+                    .indent = 1,
+                });
+            });
+        });
     }
 
     void MemoryView::DrawGpuOverviewTooltip(const MemorySnapshotSummary& s) {
-        const auto& theme = Syn::UI::GetTheme();
-        const auto& p = theme.palette;
 
-        BeginStyledTooltip();
-        if (ImGui::BeginTooltip()) {
-            {
-                Syn::UI::ScopedFont titleFont(theme.fonts.semiBold);
-                ImGui::TextColored(p.textPrimary, "GPU Video Memory (Vulkan / VMA)");
-            }
-            if (!s.gpuDeviceName.empty()) {
-                ImGui::TextColored(p.textMuted, "%s", s.gpuDeviceName.c_str());
-            }
+        UI::InfoTooltip({
+            .title    = keys.memory.tooltip.gpu_title,
+            .subtitle = s.gpuDeviceName.empty() ? UI::UiText{} : UI::Raw(s.gpuDeviceName),
+        }, [&](UI::TooltipScope& tt) {
+            tt.Section([&](UI::TooltipTable& tbl) {
+                tbl.Row({
+                    .label     = keys.memory.tooltip.os_vram_usage,
+                    .value     = UI::Raw(UI::FormatBytes(s.vramUsageBytes)),
+                    .highlight = true,
+                });
 
-            ImGui::Spacing();
-            ImGui::Separator();
-            ImGui::Spacing();
-
-            if (ImGui::BeginTable("##GpuMemTip", 2, ImGuiTableFlags_SizingFixedFit)) {
-                AddTooltipRow("OS VRAM Usage", FormatBytes(s.vramUsageBytes), true);
                 if (s.vramBudgetBytes > 0) {
-                    AddTooltipRow("OS VRAM Budget", std::format("{} ({})", FormatBytes(s.vramBudgetBytes), FormatPercent(s.vramUsageBytes, s.vramBudgetBytes)));
+                    tbl.Row({
+                        .label = keys.memory.tooltip.os_vram_budget,
+                        .value = UI::Raw(std::format("{} ({})", UI::FormatBytes(s.vramBudgetBytes), UI::FormatPercent(s.vramUsageBytes, s.vramBudgetBytes))),
+                    });
                 }
+
                 if (s.vramTotalHeapBytes > 0) {
-                    AddTooltipRow("Physical VRAM", FormatBytes(s.vramTotalHeapBytes));
+                    tbl.Row({
+                        .label = keys.memory.tooltip.physical_vram,
+                        .value = UI::Raw(UI::FormatBytes(s.vramTotalHeapBytes)),
+                    });
                 }
-                AddTooltipRow("VMA Active", std::format("{} ({} allocs)", FormatBytes(s.vmaAllocatedBytes), s.vmaAllocationCount), true);
-                AddTooltipRow("VMA Blocks", std::format("{} ({} blocks)", FormatBytes(s.vmaBlockBytes), s.vmaBlockCount));
+
+                tbl.Row({
+                    .label     = keys.memory.tooltip.vma_active,
+                    .value     = UI::Raw(std::format("{} ({} allocs)", UI::FormatBytes(s.vmaAllocatedBytes), s.vmaAllocationCount)),
+                    .highlight = true,
+                });
+
+                tbl.Row({
+                    .label = keys.memory.tooltip.vma_blocks,
+                    .value = UI::Raw(std::format("{} ({} blocks)", UI::FormatBytes(s.vmaBlockBytes), s.vmaBlockCount)),
+                });
+
                 if (s.vmaBlockBytes > s.vmaAllocatedBytes) {
                     const uint64_t unused = s.vmaBlockBytes - s.vmaAllocatedBytes;
-                    AddTooltipRow("VMA Unused / Slack", std::format("{} ({})", FormatBytes(unused), FormatPercent(unused, s.vmaBlockBytes)));
+                    tbl.Row({
+                        .label = keys.memory.tooltip.vma_unused,
+                        .value = UI::Raw(std::format("{} ({})", UI::FormatBytes(unused), UI::FormatPercent(unused, s.vmaBlockBytes))),
+                    });
                 }
-                AddTooltipRow("Tracked Images", std::format("{} ({})", FormatBytes(s.trackedGpuImageBytes), s.trackedGpuImageCount));
-                AddTooltipRow("Tracked Buffers", std::format("{} ({})", FormatBytes(s.trackedGpuBufferBytes), s.trackedGpuBufferCount));
+
+                tbl.Row({
+                    .label = keys.memory.tooltip.tracked_images,
+                    .value = UI::Raw(std::format("{} ({})", UI::FormatBytes(s.trackedGpuImageBytes), s.trackedGpuImageCount)),
+                });
+
+                tbl.Row({
+                    .label = keys.memory.tooltip.tracked_buffers,
+                    .value = UI::Raw(std::format("{} ({})", UI::FormatBytes(s.trackedGpuBufferBytes), s.trackedGpuBufferCount)),
+                });
+
                 if (s.trackedGpuHostMappedBufferBytes > 0) {
-                    AddTooltipRow("  Host-Mapped Mirrors", FormatBytes(s.trackedGpuHostMappedBufferBytes));
+                    tbl.Row({
+                        .label  = keys.memory.tooltip.host_mapped_mirrors,
+                        .value  = UI::Raw(UI::FormatBytes(s.trackedGpuHostMappedBufferBytes)),
+                        .indent = 1,
+                    });
                 }
-                ImGui::EndTable();
-            }
+            });
 
             if (!s.gpuHeaps.empty()) {
-                ImGui::Spacing();
-                ImGui::Separator();
-                ImGui::Spacing();
-
-                if (ImGui::BeginTable("##GpuHeapsTip", 2, ImGuiTableFlags_SizingFixedFit)) {
+                tt.Section([&](UI::TooltipTable& tbl) {
                     for (const auto& h : s.gpuHeaps) {
-                        const std::string label = std::format("Heap {} ({})", h.heapIndex, h.isDeviceLocal ? "VRAM" : "Host");
-                        const std::string val = std::format("{} / {} (VMA {})",
-                            FormatBytes(h.usageBytes),
-                            FormatBytes(h.budgetBytes > 0 ? h.budgetBytes : h.heapSizeBytes),
-                            FormatBytes(h.vmaAllocatedBytes));
-                        AddTooltipRow(label.c_str(), val);
+                        tbl.Row({
+                            .label = UI::Raw(std::format("Heap {} ({})", h.heapIndex, h.isDeviceLocal ? "VRAM" : "Host")),
+                            .value = UI::Raw(std::format("{} / {} (VMA {})",
+                                UI::FormatBytes(h.usageBytes),
+                                UI::FormatBytes(h.budgetBytes > 0 ? h.budgetBytes : h.heapSizeBytes),
+                                UI::FormatBytes(h.vmaAllocatedBytes))),
+                        });
                     }
-                    ImGui::EndTable();
-                }
+                });
             }
-
-            ImGui::EndTooltip();
-        }
-        EndStyledTooltip();
+        });
     }
 
     void MemoryView::DrawAllocationTooltip(
-        const char* title,
-        const char* subtitle,
+        std::string_view title,
+        std::string_view subtitle,
         uint64_t bytes,
         uint64_t auxBytes,
         uint32_t count,
         uint64_t totalRefBytes,
         bool isCpuTab)
     {
-        const auto& theme = Syn::UI::GetTheme();
-        const auto& p = theme.palette;
 
-        BeginStyledTooltip();
-        if (ImGui::BeginTooltip()) {
-            {
-                Syn::UI::ScopedFont titleFont(theme.fonts.semiBold);
-                ImGui::TextColored(p.textPrimary, "%s", title ? title : "");
-            }
-            if (subtitle && subtitle[0] != '\0') {
-                ImGui::TextColored(p.textMuted, "%s", subtitle);
-            }
+        UI::InfoTooltip({
+            .title    = UI::Raw(title),
+            .subtitle = subtitle.empty() ? UI::UiText{} : UI::Raw(subtitle),
+        }, [&](UI::TooltipScope& tt) {
+            tt.Section([&](UI::TooltipTable& tbl) {
+                tbl.Row({
+                    .label     = keys.memory.tooltip.allocated,
+                    .value     = UI::Raw(std::format("{} ({})", UI::FormatBytes(bytes), UI::FormatExactBytes(bytes))),
+                    .highlight = true,
+                });
 
-            ImGui::Spacing();
-            ImGui::Separator();
-            ImGui::Spacing();
-
-            if (ImGui::BeginTable("##AllocTipGrid", 2, ImGuiTableFlags_SizingFixedFit)) {
-                AddTooltipRow("Allocated", std::format("{} ({})", FormatBytes(bytes), FormatExactBytes(bytes)), true);
-                AddTooltipRow("Share of Domain", FormatPercent(bytes, totalRefBytes));
+                tbl.Row({
+                    .label = keys.memory.tooltip.share_domain,
+                    .value = UI::Raw(UI::FormatPercent(bytes, totalRefBytes)),
+                });
 
                 if (auxBytes > 0) {
                     if (isCpuTab) {
                         const uint64_t primaryBytes = (bytes > auxBytes) ? (bytes - auxBytes) : 0;
-                        AddTooltipRow("Dense / Primary Data", std::format("{} ({})", FormatBytes(primaryBytes), FormatPercent(primaryBytes, bytes)));
-                        AddTooltipRow("Sparse / Aux Data", std::format("{} ({})", FormatBytes(auxBytes), FormatPercent(auxBytes, bytes)));
+                        tbl.Row({
+                            .label = keys.memory.tooltip.dense_primary,
+                            .value = UI::Raw(std::format("{} ({})", UI::FormatBytes(primaryBytes), UI::FormatPercent(primaryBytes, bytes))),
+                        });
+
+                        tbl.Row({
+                            .label = keys.memory.tooltip.sparse_aux,
+                            .value = UI::Raw(std::format("{} ({})", UI::FormatBytes(auxBytes), UI::FormatPercent(auxBytes, bytes))),
+                        });
                     } else {
                         const uint64_t deviceBytes = (bytes > auxBytes) ? (bytes - auxBytes) : 0;
-                        AddTooltipRow("Device-Local GPU", FormatBytes(deviceBytes));
-                        AddTooltipRow("Host-Mapped Mirror", FormatBytes(auxBytes));
+                        tbl.Row({
+                            .label = keys.memory.tooltip.device_local_gpu,
+                            .value = UI::Raw(UI::FormatBytes(deviceBytes)),
+                        });
+
+                        tbl.Row({
+                            .label = keys.memory.tooltip.host_mapped_mirror,
+                            .value = UI::Raw(UI::FormatBytes(auxBytes)),
+                        });
                     }
                 }
 
                 if (count > 0) {
-                    AddTooltipRow(isCpuTab ? "Items / Entities" : "Allocations / Copies", std::to_string(count));
+                    tbl.Row({
+                        .label = isCpuTab ? keys.memory.tooltip.items_entities : keys.memory.tooltip.allocations_copies,
+                        .value = UI::Raw(std::to_string(count)),
+                    });
                 }
-
-                ImGui::EndTable();
-            }
-
-            ImGui::EndTooltip();
-        }
-        EndStyledTooltip();
+            });
+        });
     }
 }

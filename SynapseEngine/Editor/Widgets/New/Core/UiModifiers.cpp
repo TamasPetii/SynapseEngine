@@ -17,8 +17,10 @@
 #include "UiModifiers.h"
 #include "Editor/Style/DrawPrimitives.h"
 #include "Editor/Style/EditorTheme.h"
+#include <algorithm>
 #include <cfloat>
 #include <imgui.h>
+#include <imgui_internal.h>
 #include <string>
 
 namespace Syn::UI
@@ -118,8 +120,11 @@ namespace Syn::UI
     void OpenPopup(std::string_view id) {
         if (GetContext().Search().IsDryRun() || id.empty()) return;
 
+        const ImGuiID rootId = ImGui::GetCurrentWindow()->RootWindow->ID;
+        ImGui::PushOverrideID(rootId);
         const std::string owned(id);
         ImGui::OpenPopup(owned.c_str());
+        ImGui::PopID();
     }
 
     void CopyToClipboard(std::string_view text, std::string_view feedbackId) {
@@ -207,5 +212,77 @@ namespace Syn::UI
 
     void OnHover(UiAction tooltipBody) {
         if (!GetContext().Search().IsDryRun() && ImGui::IsItemHovered() && tooltipBody) tooltipBody();
+    }
+
+    void OnEmptySpaceClick(UiAction onClick) {
+        if (GetContext().Search().IsDryRun() || !onClick) return;
+        if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) && ImGui::IsWindowHovered() && !ImGui::IsAnyItemHovered()) onClick();
+    }
+
+    void ClippedList(int itemCount, float itemHeight, float rowSpacing, UiFn<void(int)> drawRow) {
+        if (GetContext().Search().IsDryRun() || itemCount <= 0 || !drawRow) return;
+
+        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0.0f, rowSpacing));
+        ImGuiListClipper clipper;
+        clipper.Begin(itemCount, itemHeight + rowSpacing);
+
+        while (clipper.Step()) {
+            for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; ++i) drawRow(i);
+        }
+
+        ImGui::PopStyleVar();
+    }
+
+    void ScrollChild(std::string_view id, ImVec2 size, UiAction body) {
+        if (GetContext().Search().IsDryRun()) return;
+
+        std::string childId("##Scroll_");
+        childId.append(id.empty() ? "default" : id);
+
+        if (ImGui::BeginChild(childId.c_str(), size, false)) {
+            if (body) body();
+        }
+        ImGui::EndChild();
+    }
+
+    void DragDropSource(std::string_view type, const void* payload, size_t size, UiAction previewBody) {
+        if (GetContext().Search().IsDryRun() || type.empty()) return;
+
+        const std::string typeOwned(type);
+        ImGui::SetDragDropPayload(typeOwned.c_str(), payload, size);
+        if (previewBody) previewBody();
+    }
+
+    void AcceptDragDropPayload(std::string_view type, UiFn<void(const void*, size_t)> onDrop) {
+        if (GetContext().Search().IsDryRun() || type.empty() || !onDrop) return;
+
+        const std::string typeOwned(type);
+        if (const ImGuiPayload* p = ImGui::AcceptDragDropPayload(typeOwned.c_str())) {
+            onDrop(p->Data, static_cast<size_t>(p->DataSize));
+        }
+    }
+
+    void DragDropTarget(std::string_view type, UiFn<void(const void*, size_t)> onDrop) {
+        if (GetContext().Search().IsDryRun() || type.empty() || !onDrop) return;
+
+        if (ImGui::BeginDragDropTarget()) {
+            AcceptDragDropPayload(type, onDrop);
+            ImGui::EndDragDropTarget();
+        }
+    }
+
+    float RemainingHeight(float bottomMargin, float minHeight) {
+        const auto& ctx = GetContext();
+        if (ctx.HasCardBottomY()) {
+            const float avail = ctx.CurrentCardBottomY() - ImGui::GetCursorScreenPos().y - bottomMargin;
+            return std::max(minHeight, avail);
+        }
+
+        const float avail = ImGui::GetContentRegionAvail().y - bottomMargin;
+        return std::max(minHeight, avail);
+    }
+
+    float FrameHeight() {
+        return ImGui::GetFrameHeight();
     }
 }

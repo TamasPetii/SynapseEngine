@@ -23,21 +23,19 @@ namespace Syn
         SpotLightState state = vm.GetState();
         if (!state.hasComponent) return;
 
-        const auto& lightKeys = keys.inspector.spot_light;
-
         UI::PropertyCard({
-            .title = lightKeys.card,
+            .title = keys.inspector.spot_light.card,
             .icon  = UI::Icon::Spotlight,
         }, [&](UI::PropertyScope& g) {
             g.Color3({
-                .label         = lightKeys.color,
+                .label         = keys.inspector.spot_light.color,
                 .value         = state.color,
                 .onChange      = [&](glm::vec3 v) { vm.Dispatch(SetSpotLightColorIntent{ v, true }); },
                 .onDeactivated = [&](glm::vec3 v) { vm.Dispatch(SetSpotLightColorIntent{ v, false }); },
             });
 
             g.DragFloat({
-                .label         = lightKeys.strength,
+                .label         = keys.inspector.spot_light.strength,
                 .value         = state.strength,
                 .speed         = 0.05f,
                 .min           = 0.0f,
@@ -48,7 +46,7 @@ namespace Syn
             });
 
             g.DragFloat({
-                .label         = lightKeys.range,
+                .label         = keys.inspector.spot_light.range,
                 .value         = state.range,
                 .speed         = 0.1f,
                 .min           = 0.0f,
@@ -59,7 +57,7 @@ namespace Syn
             });
 
             g.DragFloat({
-                .label         = lightKeys.weaken_dist,
+                .label         = keys.inspector.spot_light.weaken_dist,
                 .value         = state.weakenDistance,
                 .speed         = 0.1f,
                 .min           = 0.0f,
@@ -70,7 +68,7 @@ namespace Syn
             });
 
             g.DragFloat({
-                .label         = lightKeys.inner_angle,
+                .label         = keys.inspector.spot_light.inner_angle,
                 .value         = state.innerAngle,
                 .speed         = 0.1f,
                 .min           = 0.0f,
@@ -81,7 +79,7 @@ namespace Syn
             });
 
             g.DragFloat({
-                .label         = lightKeys.outer_angle,
+                .label         = keys.inspector.spot_light.outer_angle,
                 .value         = state.outerAngle,
                 .speed         = 0.1f,
                 .min           = state.innerAngle,
@@ -94,7 +92,7 @@ namespace Syn
             g.Separator();
 
             g.Checkbox({
-                .label    = lightKeys.cast_shadows,
+                .label    = keys.inspector.spot_light.cast_shadows,
                 .value    = state.useShadow,
                 .onChange = [&](bool v) { vm.Dispatch(SetSpotLightUseShadowIntent{ v }); },
             });
@@ -102,7 +100,7 @@ namespace Syn
             if (state.useShadow) {
                 g.Indent([&] {
                     g.DragFloat({
-                        .label         = lightKeys.near_plane,
+                        .label         = keys.inspector.spot_light.near_plane,
                         .value         = state.shadowNearPlane,
                         .speed         = 0.01f,
                         .min           = 0.01f,
@@ -113,7 +111,7 @@ namespace Syn
                     });
 
                     g.DragFloat({
-                        .label         = lightKeys.far_plane,
+                        .label         = keys.inspector.spot_light.far_plane,
                         .value         = state.shadowFarPlane,
                         .speed         = 1.0f,
                         .min           = 1.0f,

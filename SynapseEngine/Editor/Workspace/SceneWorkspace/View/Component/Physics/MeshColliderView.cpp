@@ -23,14 +23,12 @@ namespace Syn
         MeshColliderState state = vm.GetState();
         if (!state.hasComponent) return;
 
-        const auto& meshKeys = keys.inspector.mesh_collider;
-
         UI::PropertyCard({
-            .title = meshKeys.card,
+            .title = keys.inspector.mesh_collider.card,
             .icon  = UI::Icon::MeshCollider,
         }, [&](UI::PropertyScope& g) {
             g.SliderInt({
-                .label    = meshKeys.target_lod,
+                .label    = keys.inspector.mesh_collider.target_lod,
                 .value    = static_cast<int>(state.targetLodLevel),
                 .min      = 0,
                 .max      = 3,
@@ -40,7 +38,7 @@ namespace Syn
             g.Separator();
 
             g.DragVec3({
-                .label         = meshKeys.local_offset,
+                .label         = keys.inspector.mesh_collider.local_offset,
                 .value         = state.localOffset,
                 .speed         = 0.1f,
                 .min           = -1000.0f,

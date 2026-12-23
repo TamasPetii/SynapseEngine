@@ -17,6 +17,7 @@
 #include "Popup.h"
 #include "Editor/Style/EditorTheme.h"
 #include <cfloat>
+#include <imgui_internal.h>
 #include <string>
 
 namespace Syn::UI
@@ -37,6 +38,9 @@ namespace Syn::UI
     bool PopupWidget::operator()(const PopupProps& props, UiAction body) {
         PushStyle(props.padding, GetTheme().metrics.popupRounding);
 
+        const ImGuiID rootId = ImGui::GetCurrentWindow()->RootWindow->ID;
+        ImGui::PushOverrideID(rootId);
+
         const std::string idStr(props.id.empty() ? "##Popup" : props.id);
         const bool opened = ImGui::BeginPopup(idStr.c_str(), props.flags);
 
@@ -47,6 +51,7 @@ namespace Syn::UI
             ImGui::EndPopup();
         }
 
+        ImGui::PopID();
         PopStyle();
         return opened;
     }
@@ -96,6 +101,25 @@ namespace Syn::UI
 
         ImGui::PopStyleColor(2);
         ImGui::PopStyleVar(2);
+        return opened;
+    }
+
+    bool SubMenuWidget::operator()(const SubMenuProps& props, UiAction body) {
+        const std::string_view resolved = props.label.Resolve();
+
+        std::string display;
+        display.reserve(resolved.size() + 12);
+        if (props.icon && props.icon[0] != '\0') {
+            display.append(props.icon);
+            display.append(" ");
+        }
+        display.append(resolved);
+
+        const bool opened = ImGui::BeginMenu(display.c_str(), props.enabled);
+        if (opened) {
+            if (body) body();
+            ImGui::EndMenu();
+        }
         return opened;
     }
 

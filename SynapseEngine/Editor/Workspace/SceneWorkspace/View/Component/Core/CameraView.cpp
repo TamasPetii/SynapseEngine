@@ -23,20 +23,18 @@ namespace Syn
         CameraState state = vm.GetState();
         if (!state.hasComponent) return;
 
-        const auto& camKeys = keys.inspector.camera;
-
         UI::PropertyCard({
-            .title = camKeys.card,
+            .title = keys.inspector.camera.card,
             .icon  = UI::Icon::Camera,
         }, [&](UI::PropertyScope& g) {
             g.Checkbox({
-                .label    = camKeys.orthographic,
+                .label    = keys.inspector.camera.orthographic,
                 .value    = state.isOrthographic,
                 .onChange = [&](bool v) { vm.Dispatch(SetCameraIsOrthographicIntent{ v }); },
             });
 
             g.Checkbox({
-                .label    = camKeys.orbit_camera,
+                .label    = keys.inspector.camera.orbit_camera,
                 .value    = state.useOrbit,
                 .onChange = [&](bool v) { vm.Dispatch(SetCameraUseOrbitIntent{ v }); },
             });
@@ -44,7 +42,7 @@ namespace Syn
             g.Separator();
 
             g.DragFloat({
-                .label         = camKeys.yaw,
+                .label         = keys.inspector.camera.yaw,
                 .value         = state.yaw,
                 .speed         = 0.1f,
                 .min           = -360.0f,
@@ -55,7 +53,7 @@ namespace Syn
             });
 
             g.DragFloat({
-                .label         = camKeys.pitch,
+                .label         = keys.inspector.camera.pitch,
                 .value         = state.pitch,
                 .speed         = 0.1f,
                 .min           = -89.0f,
@@ -69,7 +67,7 @@ namespace Syn
 
             if (state.isOrthographic) {
                 g.DragFloat({
-                    .label         = camKeys.ortho_size,
+                    .label         = keys.inspector.camera.ortho_size,
                     .value         = state.orthoSize,
                     .speed         = 0.1f,
                     .min           = 1.0f,
@@ -80,7 +78,7 @@ namespace Syn
                 });
             } else {
                 g.DragFloat({
-                    .label         = camKeys.fov,
+                    .label         = keys.inspector.camera.fov,
                     .value         = state.fov,
                     .speed         = 0.1f,
                     .min           = 1.0f,
@@ -92,7 +90,7 @@ namespace Syn
             }
 
             g.DragFloat({
-                .label         = camKeys.near_plane,
+                .label         = keys.inspector.camera.near_plane,
                 .value         = state.nearPlane,
                 .speed         = 0.01f,
                 .min           = 0.001f,
@@ -103,7 +101,7 @@ namespace Syn
             });
 
             g.DragFloat({
-                .label         = camKeys.far_plane,
+                .label         = keys.inspector.camera.far_plane,
                 .value         = state.farPlane,
                 .speed         = 1.0f,
                 .min           = 1.0f,
@@ -116,7 +114,7 @@ namespace Syn
             g.Separator();
 
             g.DragFloat({
-                .label         = camKeys.speed,
+                .label         = keys.inspector.camera.speed,
                 .value         = state.speed,
                 .speed         = 0.1f,
                 .min           = 0.0f,
@@ -127,7 +125,7 @@ namespace Syn
             });
 
             g.DragFloat({
-                .label         = camKeys.sensitivity,
+                .label         = keys.inspector.camera.sensitivity,
                 .value         = state.sensitivity,
                 .speed         = 0.01f,
                 .min           = 0.0f,
@@ -138,7 +136,7 @@ namespace Syn
             });
 
             g.DragFloat({
-                .label         = camKeys.distance,
+                .label         = keys.inspector.camera.distance,
                 .value         = state.distance,
                 .speed         = 0.1f,
                 .min           = 0.0f,

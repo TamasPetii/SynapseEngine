@@ -23,14 +23,12 @@ namespace Syn
         PipelineOverrideState state = vm.GetState();
         if (!state.hasComponent) return;
 
-        const auto& pipeKeys = keys.inspector.pipeline_override;
-
         UI::PropertyCard({
-            .title = pipeKeys.card,
+            .title = keys.inspector.pipeline_override.card,
             .icon  = UI::Icon::Magic,
         }, [&](UI::PropertyScope& g) {
             g.SelectPair<EntityID>({
-                .label            = pipeKeys.shared_entity,
+                .label            = keys.inspector.pipeline_override.shared_entity,
                 .value            = state.sharedPipelineEntity,
                 .items            = state.compatibleSharedEntities,
                 .includeNoneEntry = true,
@@ -43,15 +41,15 @@ namespace Syn
 
             if (state.expectedSlotCount == 0) {
                 g.ReadOnly({
-                    .label = pipeKeys.info,
-                    .value = pipeKeys.no_model_info,
+                    .label = keys.inspector.pipeline_override.info,
+                    .value = keys.inspector.pipeline_override.no_model_info,
                     .tone  = UI::TextTone::Muted,
                 });
             } else {
                 for (uint32_t i = 0; i < state.expectedSlotCount; ++i) {
                     UI::PushId(static_cast<int>(i), [&] {
                         g.SelectPair<uint32_t>({
-                            .label            = UI::Fmt(pipeKeys.slot_fmt, i),
+                            .label            = UI::Fmt(keys.inspector.pipeline_override.slot_fmt, i),
                             .value            = state.overrides[i],
                             .items            = state.availablePipelines,
                             .includeNoneEntry = true,

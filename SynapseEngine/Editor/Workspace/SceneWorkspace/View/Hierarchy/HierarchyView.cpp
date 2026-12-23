@@ -15,290 +15,236 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #include "HierarchyView.h"
-#include "Editor/Manager/EditorIcons.h"
-#include "Editor/Style/EditorTheme.h"
-#include "Editor/Widgets/CardWidget.h"
-#include "Editor/Widgets/SurfaceWidgets.h"
-#include "Editor/Widgets/Controls.h"
-#include "Editor/Widgets/TreeRowWidget.h"
-#include <imgui.h>
+#include "Editor/Widgets/New/UiWidgets.h"
 
-namespace Syn {
+namespace Syn
+{
     void HierarchyView::Draw(HierarchyViewModel& vm) {
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8, 8));
-        ImGuiWindowFlags windowFlags = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse;
 
-        if (ImGui::Begin(SYN_ICON_LIST " Scene Hierarchy", nullptr, windowFlags)) {
+        UI::Window({
+            .title   = keys.hierarchy.window,
+            .icon    = UI::Icon::List,
+            .padding = ImVec2(8.0f, 8.0f),
+            .flags   = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse,
+        }, [&] {
+            DrawTopBar(vm);
 
-            auto getCardState = [this](const char* name) -> bool& {
-                std::string key(name);
-                if (_cardStates.find(key) == _cardStates.end()) _cardStates[key] = true;
-                return _cardStates[key];
-                };
-
-            float mainContentBottomY = ImGui::GetWindowPos().y + ImGui::GetWindowContentRegionMax().y;
-
-            RenderTopBar(vm);
-
-            constexpr const char* CardEntitiesTitle = "Entities";
-            if (Syn::UI::BeginCard(CardEntitiesTitle, SYN_ICON_CUBE, getCardState(CardEntitiesTitle))) {
-
+            UI::Card({
+                .title = keys.hierarchy.entities_card,
+                .icon  = UI::Icon::Cube,
+            }, [&] {
                 const auto& state = vm.GetState();
+                const float listHeight = UI::RemainingHeight(12.0f, 100.0f);
 
-                float currentY = ImGui::GetCursorScreenPos().y;
-                float listHeight = mainContentBottomY - currentY - 12.0f;
-                if (listHeight < 100.0f) listHeight = 100.0f;
-
-                if (Syn::UI::BeginInsetPanel("HierarchyListContainer", ImVec2(0, listHeight), ImVec2(6.0f, 6.0f), 0)) {
+                UI::InsetPanel({
+                    .id      = keys.hierarchy.entities_card.id,
+                    .size    = ImVec2(0.0f, listHeight),
+                    .padding = ImVec2(6.0f, 6.0f),
+                    .flags   = ImGuiWindowFlags_None,
+                }, [&] {
                     if (state.flatNodes.empty()) {
-                        ImGui::SetCursorPos(ImVec2(10.0f, 10.0f));
-                        ImGui::TextDisabled("No entities in scene.");
+                        UI::Text({
+                            .text = keys.hierarchy.empty,
+                            .tone = UI::TextTone::Muted,
+                        });
                     } else {
-                        constexpr float kRowHeight = 28.0f;
-                        constexpr float kRowSpacing = 2.0f;
-                        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0.0f, kRowSpacing));
-
-                        ImGuiListClipper clipper;
-                        clipper.Begin(static_cast<int>(state.flatNodes.size()), kRowHeight + kRowSpacing);
-
-                        while (clipper.Step()) {
-                            for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; ++row) {
-                                RenderEntityRow(vm, state.flatNodes, row);
-                            }
-                        }
-
-                        ImGui::PopStyleVar();
+                        UI::ClippedList(static_cast<int>(state.flatNodes.size()), 28.0f, 2.0f, [&](int row) {
+                            DrawEntityRow(vm, state.flatNodes, row);
+                        });
                     }
 
-                    if (ImGui::BeginDragDropTarget()) {
-                        if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("ENTITY_DRAG")) {
-                            EntityID droppedEntity = *(EntityID*)payload->Data;
-                            if (droppedEntity != NULL_ENTITY) {
-                                vm.Dispatch(HierarchyReparentEntityIntent{ droppedEntity, NULL_ENTITY });
-                            }
-                        }
-                        ImGui::EndDragDropTarget();
-                    }
+                    UI::DragDropTarget("ENTITY_DRAG", [&](const void* data, size_t size) {
+                        if (size != sizeof(EntityID)) return;
+                        const EntityID dropped = *static_cast<const EntityID*>(data);
+                        if (dropped != NULL_ENTITY) vm.Dispatch(HierarchyReparentEntityIntent{ dropped, NULL_ENTITY });
+                    });
 
-                    if (ImGui::BeginPopupContextWindow("HierarchyContext", ImGuiPopupFlags_MouseButtonRight | ImGuiPopupFlags_NoOpenOverItems)) {
-                        RenderContextMenu(vm, NULL_ENTITY);
-                        ImGui::EndPopup();
-                    }
+                    UI::ContextMenu({
+                        .id       = keys.hierarchy.window.id,
+                        .onWindow = true,
+                    }, [&] {
+                        DrawContextMenu(vm, NULL_ENTITY);
+                    });
 
-                    if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) && ImGui::IsWindowHovered() && !ImGui::IsAnyItemHovered()) {
+                    UI::OnEmptySpaceClick([&] {
                         vm.Dispatch(HierarchySelectEntityIntent{ NULL_ENTITY });
-                    }
-                }
-                Syn::UI::EndInsetPanel();
-
-            }
-            Syn::UI::EndCard();
-        }
-
-        ImGui::End();
-        ImGui::PopStyleVar();
+                    });
+                });
+            });
+        });
     }
 
-    void HierarchyView::RenderTopBar(HierarchyViewModel& vm) {
-        const float barHeight = ImGui::GetFrameHeight();
-        ImGui::BeginChild("TopBar", ImVec2(0, barHeight), false, ImGuiWindowFlags_NoScrollbar);
-
-        if (Syn::UI::BeveledButton(SYN_ICON_PLUS " Add")) {
-            ImGui::OpenPopup("AddEntityPopup");
-        }
-
-        ImGui::SameLine();
-        if (Syn::UI::IconButton("##ExpandAll", SYN_ICON_EXPAND_ALL, "Expand All")) {
-            vm.Dispatch(HierarchyExpandAllIntent{});
-        }
-
-        ImGui::SameLine(0.0f, 3.0f);
-        if (Syn::UI::IconButton("##CollapseAll", SYN_ICON_COLLAPSE_ALL, "Collapse All")) {
-            vm.Dispatch(HierarchyCollapseAllIntent{});
-        }
-
-        ImGui::SameLine();
-
+    void HierarchyView::DrawTopBar(HierarchyViewModel& vm) {
         const auto& state = vm.GetState();
-        char searchBuffer[256];
-        strncpy(searchBuffer, state.searchQuery.c_str(), sizeof(searchBuffer));
-        searchBuffer[sizeof(searchBuffer) - 1] = '\0';
 
-        if (Syn::UI::SearchInput("##SearchEntities", "Search...", searchBuffer, IM_ARRAYSIZE(searchBuffer))) {
-            vm.Dispatch(HierarchySetSearchQueryIntent{ std::string(searchBuffer) });
-        }
+        const UI::ExpandCommand cmd = UI::TreeToolbar({
+            .id          = keys.hierarchy.window.id,
+            .searchValue = state.searchQuery,
+            .prefix      = [&] {
+                UI::Button({
+                    .label   = keys.hierarchy.add_entity,
+                    .icon    = UI::Icon::Plus,
+                    .onClick = [&] { UI::OpenPopup(keys.hierarchy.add_entity.id); },
+                });
 
-        if (ImGui::BeginPopup("AddEntityPopup")) {
-            RenderContextMenu(vm, NULL_ENTITY);
-            ImGui::EndPopup();
-        }
+                UI::Popup({
+                    .id      = keys.hierarchy.add_entity.id,
+                    .padding = ImVec2(8.0f, 8.0f),
+                }, [&] {
+                    DrawContextMenu(vm, NULL_ENTITY);
+                });
+            },
+            .onSearch    = [&](std::string query) {
+                vm.Dispatch(HierarchySetSearchQueryIntent{ std::move(query) });
+            },
+        });
 
-        ImGui::EndChild();
-        ImGui::Spacing();
+        if (cmd == UI::ExpandCommand::ExpandAll) vm.Dispatch(HierarchyExpandAllIntent{});
+        else if (cmd == UI::ExpandCommand::CollapseAll) vm.Dispatch(HierarchyCollapseAllIntent{});
     }
 
-    void HierarchyView::RenderEntityRow(HierarchyViewModel& vm, const std::vector<HierarchyNode>& nodes, int rowIndex) {
-        const HierarchyNode& node = nodes[rowIndex];
+    void HierarchyView::DrawEntityRow(HierarchyViewModel& vm, const std::vector<HierarchyNode>& nodes, int rowIndex) {
+        const HierarchyNode& node = nodes[static_cast<size_t>(rowIndex)];
         const bool isLocked = _lockedEntities.contains(node.id);
 
         bool isLastSibling = true;
         uint32_t ancestorContinueMask = 0;
-        Syn::UI::ComputeTreeRowGuides(nodes, rowIndex, isLastSibling, ancestorContinueMask);
+        UI::ComputeHierarchyGuides<HierarchyNode>(nodes, rowIndex, isLastSibling, ancestorContinueMask);
 
-        Syn::UI::TreeRowDesc desc;
-        desc.id = static_cast<uint64_t>(node.id);
-        desc.label = node.name.c_str();
-        desc.icon = node.icon.c_str();
-        desc.depth = node.depth;
-        desc.isLastSibling = isLastSibling;
-        desc.ancestorContinueMask = ancestorContinueMask;
-        desc.hasChildren = node.hasChildren;
-        desc.isExpanded = node.isExpanded;
-        desc.isSelected = (vm.GetState().selectedEntity == node.id);
-        desc.isVisible = node.isVisible;
-        desc.isLocked = isLocked;
-        desc.showVisibilityToggle = true;
-        desc.showLockToggle = true;
+        const UI::TreeRowActionResult res = UI::TreeRow({
+            .id                   = static_cast<uint64_t>(node.id),
+            .label                = UI::Raw(node.name),
+            .icon                 = node.icon.c_str(),
+            .depth                = node.depth,
+            .isLastSibling        = isLastSibling,
+            .ancestorContinueMask = ancestorContinueMask,
+            .hasChildren          = node.hasChildren,
+            .expanded             = node.isExpanded,
+            .selected             = (vm.GetState().selectedEntity == node.id),
+            .visible              = node.isVisible,
+            .locked               = isLocked,
+            .showVisibilityToggle = true,
+            .showLockToggle       = true,
+            .onDragDropSource     = [&] {
+                const EntityID entity = node.id;
+                UI::DragDropSource("ENTITY_DRAG", &entity, sizeof(EntityID), [&] {
+                    UI::Text({
+                        .text = keys.hierarchy.move_entity,
+                    });
+                });
+            },
+            .onDragDropTarget     = [&] {
+                UI::AcceptDragDropPayload("ENTITY_DRAG", [&](const void* data, size_t size) {
+                    if (size != sizeof(EntityID)) return;
+                    const EntityID dropped = *static_cast<const EntityID*>(data);
+                    if (dropped != node.id) vm.Dispatch(HierarchyReparentEntityIntent{ dropped, node.id });
+                });
+            },
+            .onContextMenu        = [&] {
+                DrawContextMenu(vm, node.id);
+            },
+        });
 
-        desc.onDragDropSource = [entity = node.id]() {
-            ImGui::SetDragDropPayload("ENTITY_DRAG", &entity, sizeof(EntityID));
-            ImGui::Text("Move Entity");
-        };
+        if (res.toggleExpand) vm.Dispatch(HierarchyToggleExpandIntent{ node.id, !node.isExpanded });
+        if (res.clicked && !isLocked) vm.Dispatch(HierarchySelectEntityIntent{ node.id });
+        if (res.toggleVisibility) vm.Dispatch(HierarchyToggleVisibilityIntent{ node.id, !node.isVisible });
 
-        desc.onDragDropTarget = [&vm, entity = node.id]() {
-            if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("ENTITY_DRAG")) {
-                EntityID droppedEntity = *(EntityID*)payload->Data;
-                if (droppedEntity != entity) {
-                    vm.Dispatch(HierarchyReparentEntityIntent{ droppedEntity, entity });
-                }
-            }
-        };
-
-        desc.onContextMenu = [this, &vm, entity = node.id]() {
-            RenderContextMenu(vm, entity);
-        };
-
-        const Syn::UI::TreeRowResult res = Syn::UI::DrawTreeRow(desc);
-
-        if (res.toggleExpand) {
-            vm.Dispatch(HierarchyToggleExpandIntent{ node.id, !node.isExpanded });
-        }
-        if (res.clicked && !isLocked) {
-            vm.Dispatch(HierarchySelectEntityIntent{ node.id });
-        }
-        if (res.toggleVisibility) {
-            vm.Dispatch(HierarchyToggleVisibilityIntent{ node.id, !node.isVisible });
-        }
         if (res.toggleLock) {
             if (isLocked) {
                 _lockedEntities.erase(node.id);
             } else {
                 _lockedEntities.insert(node.id);
-                if (vm.GetState().selectedEntity == node.id) {
-                    vm.Dispatch(HierarchySelectEntityIntent{ NULL_ENTITY });
-                }
+                if (vm.GetState().selectedEntity == node.id) vm.Dispatch(HierarchySelectEntityIntent{ NULL_ENTITY });
             }
         }
     }
 
-    void HierarchyView::HandleDragAndDrop(HierarchyViewModel& vm, EntityID entity) {
-        if (ImGui::BeginDragDropSource()) {
-            ImGui::SetDragDropPayload("ENTITY_DRAG", &entity, sizeof(EntityID));
-            ImGui::Text("Move Entity");
-            ImGui::EndDragDropSource();
-        }
+    void HierarchyView::DrawContextMenu(HierarchyViewModel& vm, EntityID contextEntity) {
 
-        if (ImGui::BeginDragDropTarget()) {
-            if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("ENTITY_DRAG")) {
-                EntityID droppedEntity = *(EntityID*)payload->Data;
-                if (droppedEntity != entity) {
-                    vm.Dispatch(HierarchyReparentEntityIntent{ droppedEntity, entity });
-                }
-            }
-            ImGui::EndDragDropTarget();
-        }
-    }
+        auto createItem = [&](TextKey label, EntityTemplate tmpl, const char* icon = UI::Icon::None) {
+            UI::MenuItem({
+                .label   = label,
+                .icon    = icon,
+                .onClick = [&] { vm.Dispatch(HierarchyCreateEntityIntent{ tmpl, contextEntity }); },
+            });
+        };
 
-    void HierarchyView::RenderContextMenu(HierarchyViewModel& vm, EntityID contextEntity) {
-        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(8.0f, 8.0f));
+        createItem(keys.hierarchy.menu.empty_entity, EntityTemplate::Empty, UI::Icon::Cube);
+        createItem(keys.hierarchy.menu.camera, EntityTemplate::Camera, UI::Icon::Video);
 
-        auto DrawStyledSeparator = []() {
-            ImGui::PushStyleColor(ImGuiCol_Separator, ImVec4(0.35f, 0.35f, 0.35f, 1.0f));
-            ImGui::Separator();
-            ImGui::PopStyleColor();
-            };
+        UI::Divider();
 
-        if (ImGui::MenuItem(SYN_ICON_CUBE " Empty Entity")) {
-            vm.Dispatch(HierarchyCreateEntityIntent{ EntityTemplate::Empty, contextEntity });
-        }
+        UI::SubMenu({
+            .label = keys.hierarchy.menu.lights,
+            .icon  = UI::Icon::Lightbulb,
+        }, [&] {
+            createItem(keys.hierarchy.menu.directional_light, EntityTemplate::DirectionalLight);
+            createItem(keys.hierarchy.menu.point_light, EntityTemplate::PointLight);
+            createItem(keys.hierarchy.menu.spot_light, EntityTemplate::SpotLight);
+        });
 
-        if (ImGui::MenuItem(SYN_ICON_VIDEO " Camera")) {
-            vm.Dispatch(HierarchyCreateEntityIntent{ EntityTemplate::Camera, contextEntity });
-        }
+        UI::SubMenu({
+            .label = keys.hierarchy.menu.shape,
+            .icon  = UI::Icon::Cube,
+        }, [&] {
+            createItem(keys.hierarchy.menu.cube, EntityTemplate::ShapeCube);
+            createItem(keys.hierarchy.menu.sphere, EntityTemplate::ShapeSphere);
+            createItem(keys.hierarchy.menu.quad, EntityTemplate::ShapeQuad);
+            createItem(keys.hierarchy.menu.cylinder, EntityTemplate::ShapeCylinder);
+            createItem(keys.hierarchy.menu.cone, EntityTemplate::ShapeCone);
+            createItem(keys.hierarchy.menu.capsule, EntityTemplate::ShapeCapsule);
+            createItem(keys.hierarchy.menu.hemisphere, EntityTemplate::ShapeHemisphere);
+            createItem(keys.hierarchy.menu.pyramid, EntityTemplate::ShapePyramid);
+            createItem(keys.hierarchy.menu.grid, EntityTemplate::ShapeGrid);
+            createItem(keys.hierarchy.menu.torus, EntityTemplate::ShapeTorus);
+        });
 
-        DrawStyledSeparator();
+        UI::SubMenu({
+            .label = keys.hierarchy.menu.collider,
+            .icon  = UI::Icon::Cube,
+        }, [&] {
+            createItem(keys.hierarchy.menu.box_collider, EntityTemplate::BoxCollider);
+            createItem(keys.hierarchy.menu.sphere_collider, EntityTemplate::SphereCollider);
+            createItem(keys.hierarchy.menu.capsule_collider, EntityTemplate::CapsuleCollider);
+            createItem(keys.hierarchy.menu.convex_collider, EntityTemplate::ConvexCollider);
+            createItem(keys.hierarchy.menu.mesh_collider, EntityTemplate::MeshCollider);
+        });
 
-        if (ImGui::BeginMenu(SYN_ICON_LIGHTBULB " Lights")) {
-            if (ImGui::MenuItem("Directional Light")) vm.Dispatch(HierarchyCreateEntityIntent{ EntityTemplate::DirectionalLight, contextEntity });
-            if (ImGui::MenuItem("Point Light"))       vm.Dispatch(HierarchyCreateEntityIntent{ EntityTemplate::PointLight, contextEntity });
-            if (ImGui::MenuItem("Spot Light"))        vm.Dispatch(HierarchyCreateEntityIntent{ EntityTemplate::SpotLight, contextEntity });
-            ImGui::EndMenu();
-        }
+        UI::Divider();
 
-        if (ImGui::BeginMenu(SYN_ICON_CUBE " Shape")) {
-            if (ImGui::MenuItem("Cube"))       vm.Dispatch(HierarchyCreateEntityIntent{ EntityTemplate::ShapeCube, contextEntity });
-            if (ImGui::MenuItem("Sphere"))     vm.Dispatch(HierarchyCreateEntityIntent{ EntityTemplate::ShapeSphere, contextEntity });
-            if (ImGui::MenuItem("Quad"))       vm.Dispatch(HierarchyCreateEntityIntent{ EntityTemplate::ShapeQuad, contextEntity });
-            if (ImGui::MenuItem("Cylinder"))   vm.Dispatch(HierarchyCreateEntityIntent{ EntityTemplate::ShapeCylinder, contextEntity });
-            if (ImGui::MenuItem("Cone"))       vm.Dispatch(HierarchyCreateEntityIntent{ EntityTemplate::ShapeCone, contextEntity });
-            if (ImGui::MenuItem("Capsule"))    vm.Dispatch(HierarchyCreateEntityIntent{ EntityTemplate::ShapeCapsule, contextEntity });
-            if (ImGui::MenuItem("Hemisphere")) vm.Dispatch(HierarchyCreateEntityIntent{ EntityTemplate::ShapeHemisphere, contextEntity });
-            if (ImGui::MenuItem("Pyramid"))    vm.Dispatch(HierarchyCreateEntityIntent{ EntityTemplate::ShapePyramid, contextEntity });
-            if (ImGui::MenuItem("Grid"))       vm.Dispatch(HierarchyCreateEntityIntent{ EntityTemplate::ShapeGrid, contextEntity });
-            if (ImGui::MenuItem("Torus"))      vm.Dispatch(HierarchyCreateEntityIntent{ EntityTemplate::ShapeTorus, contextEntity });
-            ImGui::EndMenu();
-        }
-
-        if (ImGui::BeginMenu(SYN_ICON_CUBE " Collider")) {
-            if (ImGui::MenuItem("Box Collider"))     vm.Dispatch(HierarchyCreateEntityIntent{ EntityTemplate::BoxCollider, contextEntity });
-            if (ImGui::MenuItem("Sphere Collider"))  vm.Dispatch(HierarchyCreateEntityIntent{ EntityTemplate::SphereCollider, contextEntity });
-            if (ImGui::MenuItem("Capsule Collider")) vm.Dispatch(HierarchyCreateEntityIntent{ EntityTemplate::CapsuleCollider, contextEntity });
-            if (ImGui::MenuItem("Convex Collider"))  vm.Dispatch(HierarchyCreateEntityIntent{ EntityTemplate::ConvexCollider, contextEntity });
-            if (ImGui::MenuItem("Mesh Collider"))    vm.Dispatch(HierarchyCreateEntityIntent{ EntityTemplate::MeshCollider, contextEntity });
-            ImGui::EndMenu();
-        }
-
-        DrawStyledSeparator();
-
-        if (ImGui::MenuItem(SYN_ICON_CUBE " Model")) {
-            vm.Dispatch(HierarchyCreateEntityIntent{ EntityTemplate::Model, contextEntity });
-        }
-
-        if (ImGui::MenuItem(SYN_ICON_RUNNING " Animation")) {
-            vm.Dispatch(HierarchyCreateEntityIntent{ EntityTemplate::Animation, contextEntity });
-        }
+        createItem(keys.hierarchy.menu.model, EntityTemplate::Model, UI::Icon::Cube);
+        createItem(keys.hierarchy.menu.animation, EntityTemplate::Animation, UI::Icon::Running);
 
         if (contextEntity != NULL_ENTITY) {
-            DrawStyledSeparator();
+            UI::Divider();
 
-            if (ImGui::MenuItem(SYN_ICON_COPY " Copy")) {
-                vm.Dispatch(HierarchyCopyEntityIntent{ contextEntity });
-            }
-            if (ImGui::MenuItem(SYN_ICON_COPY " Full Copy")) {
-                vm.Dispatch(HierarchyFullCopyEntityIntent{ contextEntity });
-            }
+            UI::MenuItem({
+                .label   = keys.hierarchy.menu.copy,
+                .icon    = UI::Icon::Copy,
+                .onClick = [&] { vm.Dispatch(HierarchyCopyEntityIntent{ contextEntity }); },
+            });
 
-            DrawStyledSeparator();
+            UI::MenuItem({
+                .label   = keys.hierarchy.menu.full_copy,
+                .icon    = UI::Icon::Copy,
+                .onClick = [&] { vm.Dispatch(HierarchyFullCopyEntityIntent{ contextEntity }); },
+            });
 
-            if (ImGui::MenuItem(SYN_ICON_TRASH " Delete")) {
-                vm.Dispatch(HierarchyDestroyEntityIntent{ contextEntity });
-            }
+            UI::Divider();
 
-            if (ImGui::MenuItem(SYN_ICON_TRASH " Delete (Keep Children)")) {
-                vm.Dispatch(HierarchyDestroyKeepChildrenIntent{ contextEntity });
-            }
+            UI::MenuItem({
+                .label   = keys.hierarchy.menu.delete_entity,
+                .icon    = UI::Icon::Trash,
+                .danger  = true,
+                .onClick = [&] { vm.Dispatch(HierarchyDestroyEntityIntent{ contextEntity }); },
+            });
+
+            UI::MenuItem({
+                .label   = keys.hierarchy.menu.delete_keep_children,
+                .icon    = UI::Icon::Trash,
+                .danger  = true,
+                .onClick = [&] { vm.Dispatch(HierarchyDestroyKeepChildrenIntent{ contextEntity }); },
+            });
         }
-
-        ImGui::PopStyleVar();
     }
 }

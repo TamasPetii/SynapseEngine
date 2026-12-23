@@ -24,20 +24,18 @@ namespace Syn
         RigidBodyState state = vm.GetState();
         if (!state.hasComponent) return;
 
-        const auto& rbKeys = keys.inspector.rigid_body;
-
         static const std::array<UI::SelectOption<PhysicsMotionType>, 3> motionOptions{{
-            { PhysicsMotionType::Static,    rbKeys.motion_static    },
-            { PhysicsMotionType::Kinematic, rbKeys.motion_kinematic },
-            { PhysicsMotionType::Dynamic,   rbKeys.motion_dynamic   },
+            { PhysicsMotionType::Static,    keys.inspector.rigid_body.motion_static    },
+            { PhysicsMotionType::Kinematic, keys.inspector.rigid_body.motion_kinematic },
+            { PhysicsMotionType::Dynamic,   keys.inspector.rigid_body.motion_dynamic   },
         }};
 
         UI::PropertyCard({
-            .title = rbKeys.card,
+            .title = keys.inspector.rigid_body.card,
             .icon  = UI::Icon::RigidBody,
         }, [&](UI::PropertyScope& g) {
             g.Select<PhysicsMotionType>({
-                .label    = rbKeys.motion_type,
+                .label    = keys.inspector.rigid_body.motion_type,
                 .value    = state.motionType,
                 .options  = motionOptions,
                 .onChange = [&](PhysicsMotionType type) { vm.Dispatch(SetRigidBodyMotionTypeIntent{ type }); },
@@ -46,7 +44,7 @@ namespace Syn
             g.Separator();
 
             g.DragFloat({
-                .label         = rbKeys.mass,
+                .label         = keys.inspector.rigid_body.mass,
                 .value         = state.mass,
                 .speed         = 0.1f,
                 .min           = 0.0f,
@@ -57,7 +55,7 @@ namespace Syn
             });
 
             g.DragFloat({
-                .label         = rbKeys.friction,
+                .label         = keys.inspector.rigid_body.friction,
                 .value         = state.friction,
                 .speed         = 0.01f,
                 .min           = 0.0f,
@@ -68,7 +66,7 @@ namespace Syn
             });
 
             g.DragFloat({
-                .label         = rbKeys.restitution,
+                .label         = keys.inspector.rigid_body.restitution,
                 .value         = state.restitution,
                 .speed         = 0.01f,
                 .min           = 0.0f,
@@ -81,7 +79,7 @@ namespace Syn
             g.Separator();
 
             g.DragInt({
-                .label    = rbKeys.layer,
+                .label    = keys.inspector.rigid_body.layer,
                 .value    = static_cast<int>(state.layer),
                 .speed    = 1.0f,
                 .min      = 0,
