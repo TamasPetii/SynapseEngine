@@ -15,15 +15,17 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
-#include <string>
-#include <variant>
+#include "ViewportState.h"
+#include "Engine/Scene/Settings/LightingSettings.h"
 #include <cstdint>
 #include <glm/glm.hpp>
 #include <imgui.h>
 #include <ImGuizmo.h>
-#include "Engine/Scene/Settings/LightingSettings.h"
+#include <string>
+#include <variant>
 
-namespace Syn {
+namespace Syn
+{
     struct ResizeViewportIntent {
         uint32_t width;
         uint32_t height;
@@ -31,19 +33,19 @@ namespace Syn {
 
     struct ChangeTargetIntent {
         std::string currentGroup;
-        std::string targetName; 
+        std::string targetName;
         std::string viewName;
     };
 
-    struct ChangeGizmoOperationIntent { 
+    struct ChangeGizmoOperationIntent {
         ImGuizmo::OPERATION op;
     };
 
-    struct ChangeGizmoModeIntent { 
+    struct ChangeGizmoModeIntent {
         ImGuizmo::MODE mode;
     };
 
-    struct ToggleSnapIntent { 
+    struct ToggleSnapIntent {
         bool useSnap;
     };
 
@@ -59,20 +61,26 @@ namespace Syn {
         float scale;
     };
 
-    struct ApplyGizmoTransformIntent { 
+    struct ApplyGizmoTransformIntent {
         glm::mat4 newWorldMatrix;
-    }; 
-
-    struct PickEntityIntent {
-        uint32_t x;
-        uint32_t y;
     };
 
-    struct ToggleDebugVisibilityIntent { 
+    struct PickViewportIntent {
+        uint32_t pixelX;
+        uint32_t pixelY;
+        float u;
+        float v;
+    };
+
+    struct ChangeSelectionModeIntent {
+        ViewportSelectionMode mode;
+    };
+
+    struct ToggleDebugVisibilityIntent {
         bool enabled;
     };
 
-    struct ChangeDebugVisibilityModeIntent { 
+    struct ChangeDebugVisibilityModeIntent {
         uint32_t mode;
     };
 
@@ -91,7 +99,8 @@ namespace Syn {
         ChangeGizmoModeIntent,
         ToggleSnapIntent,
         ApplyGizmoTransformIntent,
-        PickEntityIntent,
+        PickViewportIntent,
+        ChangeSelectionModeIntent,
         ToggleDebugVisibilityIntent,
         ChangeDebugVisibilityModeIntent,
         ChangeViewportDisplayModeIntent,

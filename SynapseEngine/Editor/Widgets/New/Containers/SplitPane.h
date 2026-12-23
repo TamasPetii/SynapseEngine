@@ -29,6 +29,7 @@ namespace Syn::UI
         float minFirstSize = 120.0f;
         float minSecondSize = 160.0f;
         float splitterThickness = 6.0f;
+        bool noScrollbar = false;
         float* ratio = nullptr;
     };
 

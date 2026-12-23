@@ -60,7 +60,9 @@ namespace Syn::UI
 
         const bool pushDisabled = props.disabled && !GetContext().IsDisabled();
         if (pushDisabled) ImGui::BeginDisabled(true);
+        if (props.autoFocus && ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
         if (props.width > 0.0f) ImGui::SetNextItemWidth(props.width);
+        else ImGui::SetNextItemWidth(-1.0f);
 
         const std::string_view initial = props.bind ? std::string_view(*props.bind) : props.value;
         std::string buffer(initial);

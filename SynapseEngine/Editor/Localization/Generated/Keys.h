@@ -112,6 +112,83 @@ namespace Syn
             TextKey volume { "common.volume" };
         } common{};
 
+        struct ContentBrowserKeys {
+            struct FilterKeys {
+                TextKey title { "content_browser.filter.title" };
+            } filter{};
+
+            struct MenuKeys {
+                TextKey copy_full_path { "content_browser.menu.copy_full_path" };
+                TextKey copy_name { "content_browser.menu.copy_name" };
+                TextKey copy_relative_path { "content_browser.menu.copy_relative_path" };
+                TextKey new_folder { "content_browser.menu.new_folder" };
+                TextKey open { "content_browser.menu.open" };
+                TextKey open_folder { "content_browser.menu.open_folder" };
+            } menu{};
+
+            struct NewFolderKeys {
+                TextKey create { "content_browser.new_folder.create" };
+                TextKey placeholder { "content_browser.new_folder.placeholder" };
+                TextKey title { "content_browser.new_folder.title" };
+            } new_folder{};
+
+            struct SettingsKeys {
+                TextKey grid { "content_browser.settings.grid" };
+                TextKey list { "content_browser.settings.list" };
+                TextKey recursive_search { "content_browser.settings.recursive_search" };
+                TextKey restrict_root { "content_browser.settings.restrict_root" };
+                TextKey show_extensions { "content_browser.settings.show_extensions" };
+                TextKey show_folders { "content_browser.settings.show_folders" };
+                TextKey show_hidden { "content_browser.settings.show_hidden" };
+                TextKey sort_by { "content_browser.settings.sort_by" };
+                TextKey thumbnail_size { "content_browser.settings.thumbnail_size" };
+                TextKey title { "content_browser.settings.title" };
+                TextKey view_mode { "content_browser.settings.view_mode" };
+            } settings{};
+
+            struct SortKeys {
+                TextKey name_asc { "content_browser.sort.name_asc" };
+                TextKey name_desc { "content_browser.sort.name_desc" };
+                TextKey size_asc { "content_browser.sort.size_asc" };
+                TextKey size_desc { "content_browser.sort.size_desc" };
+                TextKey type_asc { "content_browser.sort.type_asc" };
+                TextKey type_desc { "content_browser.sort.type_desc" };
+            } sort{};
+
+            struct TooltipKeys {
+                TextKey extension { "content_browser.tooltip.extension" };
+                TextKey path { "content_browser.tooltip.path" };
+                TextKey size { "content_browser.tooltip.size" };
+                TextKey type { "content_browser.tooltip.type" };
+            } tooltip{};
+
+            TextKey back_tip { "content_browser.back_tip" };
+            TextKey clear_filters { "content_browser.clear_filters" };
+            TextKey col_name { "content_browser.col_name" };
+            TextKey col_size { "content_browser.col_size" };
+            TextKey col_type { "content_browser.col_type" };
+            TextKey content_card { "content_browser.content_card" };
+            TextKey empty_filtered { "content_browser.empty_filtered" };
+            TextKey empty_folder { "content_browser.empty_folder" };
+            TextKey empty_folders { "content_browser.empty_folders" };
+            TextKey filter_active_fmt { "content_browser.filter_active_fmt" };
+            TextKey filter_tip { "content_browser.filter_tip" };
+            TextKey folders_card { "content_browser.folders_card" };
+            TextKey forward_tip { "content_browser.forward_tip" };
+            TextKey hide_folders_tip { "content_browser.hide_folders_tip" };
+            TextKey home_tip { "content_browser.home_tip" };
+            TextKey overflow_tip { "content_browser.overflow_tip" };
+            TextKey refresh_tip { "content_browser.refresh_tip" };
+            TextKey search_assets { "content_browser.search_assets" };
+            TextKey search_recursive { "content_browser.search_recursive" };
+            TextKey settings_tip { "content_browser.settings_tip" };
+            TextKey show_folders_tip { "content_browser.show_folders_tip" };
+            TextKey switch_grid_tip { "content_browser.switch_grid_tip" };
+            TextKey switch_list_tip { "content_browser.switch_list_tip" };
+            TextKey up_tip { "content_browser.up_tip" };
+            TextKey window { "content_browser.window" };
+        } content_browser{};
+
         struct HierarchyKeys {
             struct MenuKeys {
                 TextKey animation { "hierarchy.menu.animation" };
@@ -832,6 +909,90 @@ namespace Syn
             TextKey stage_triangles { "statistics.stage_triangles" };
             TextKey window { "statistics.window" };
         } statistics{};
+
+        struct ViewportKeys {
+            struct DebugKeys {
+                TextKey all_combined { "viewport.debug.all_combined" };
+                TextKey enable { "viewport.debug.enable" };
+                TextKey entity_id { "viewport.debug.entity_id" };
+                TextKey lod_level { "viewport.debug.lod_level" };
+                TextKey material_type { "viewport.debug.material_type" };
+                TextKey mesh_index { "viewport.debug.mesh_index" };
+                TextKey meshlet_index { "viewport.debug.meshlet_index" };
+                TextKey mode_section { "viewport.debug.mode_section" };
+                TextKey pipeline_type { "viewport.debug.pipeline_type" };
+                TextKey section { "viewport.debug.section" };
+                TextKey tile_light_count { "viewport.debug.tile_light_count" };
+                TextKey tile_slice_count { "viewport.debug.tile_slice_count" };
+                TextKey triangle_index { "viewport.debug.triangle_index" };
+            } debug{};
+
+            struct GizmoKeys {
+                TextKey enable_snapping { "viewport.gizmo.enable_snapping" };
+                TextKey entity { "viewport.gizmo.entity" };
+                TextKey local { "viewport.gizmo.local" };
+                TextKey mesh { "viewport.gizmo.mesh" };
+                TextKey operation { "viewport.gizmo.operation" };
+                TextKey rotate { "viewport.gizmo.rotate" };
+                TextKey scale { "viewport.gizmo.scale" };
+                TextKey selection_target { "viewport.gizmo.selection_target" };
+                TextKey snapping { "viewport.gizmo.snapping" };
+                TextKey transform_space { "viewport.gizmo.transform_space" };
+                TextKey translate { "viewport.gizmo.translate" };
+                TextKey world { "viewport.gizmo.world" };
+            } gizmo{};
+
+            struct ImageKeys {
+                TextKey ambient_occlusion { "viewport.image.ambient_occlusion" };
+                TextKey aspect_fit { "viewport.image.aspect_fit" };
+                TextKey bloom { "viewport.image.bloom" };
+                TextKey color { "viewport.image.color" };
+                TextKey depth_pyramid_max { "viewport.image.depth_pyramid_max" };
+                TextKey depth_pyramid_min { "viewport.image.depth_pyramid_min" };
+                TextKey dir_depth_atlas { "viewport.image.dir_depth_atlas" };
+                TextKey dir_hzb_max { "viewport.image.dir_hzb_max" };
+                TextKey dir_hzb_min { "viewport.image.dir_hzb_min" };
+                TextKey dir_static_depth_atlas { "viewport.image.dir_static_depth_atlas" };
+                TextKey dir_static_trans_color { "viewport.image.dir_static_trans_color" };
+                TextKey dir_static_trans_depth { "viewport.image.dir_static_trans_depth" };
+                TextKey dir_trans_color { "viewport.image.dir_trans_color" };
+                TextKey dir_trans_depth { "viewport.image.dir_trans_depth" };
+                TextKey emissive { "viewport.image.emissive" };
+                TextKey fill_viewport { "viewport.image.fill_viewport" };
+                TextKey gbuffer_section { "viewport.image.gbuffer_section" };
+                TextKey main { "viewport.image.main" };
+                TextKey metallic { "viewport.image.metallic" };
+                TextKey mip { "viewport.image.mip" };
+                TextKey mipchain_section { "viewport.image.mipchain_section" };
+                TextKey normal { "viewport.image.normal" };
+                TextKey point_hzb_max { "viewport.image.point_hzb_max" };
+                TextKey point_hzb_min { "viewport.image.point_hzb_min" };
+                TextKey point_trans_color { "viewport.image.point_trans_color" };
+                TextKey point_trans_depth { "viewport.image.point_trans_depth" };
+                TextKey preview_atlas { "viewport.image.preview_atlas" };
+                TextKey render_target { "viewport.image.render_target" };
+                TextKey roughness { "viewport.image.roughness" };
+                TextKey shadows_section { "viewport.image.shadows_section" };
+                TextKey spot_hzb_max { "viewport.image.spot_hzb_max" };
+                TextKey spot_hzb_min { "viewport.image.spot_hzb_min" };
+                TextKey spot_trans_color { "viewport.image.spot_trans_color" };
+                TextKey spot_trans_depth { "viewport.image.spot_trans_depth" };
+                TextKey ssao { "viewport.image.ssao" };
+                TextKey transparent_accum { "viewport.image.transparent_accum" };
+                TextKey transparent_reveal { "viewport.image.transparent_reveal" };
+                TextKey viewport_scaling { "viewport.image.viewport_scaling" };
+                TextKey wboit_section { "viewport.image.wboit_section" };
+            } image{};
+
+            TextKey debug_tip { "viewport.debug_tip" };
+            TextKey gizmo_tip { "viewport.gizmo_tip" };
+            TextKey image_tip { "viewport.image_tip" };
+            TextKey target_unavailable { "viewport.target_unavailable" };
+            TextKey title_animation { "viewport.title_animation" };
+            TextKey title_material { "viewport.title_material" };
+            TextKey title_model { "viewport.title_model" };
+            TextKey title_scene { "viewport.title_scene" };
+        } viewport{};
     };
 
     inline constexpr LocalizationKeys keys{};

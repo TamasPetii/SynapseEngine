@@ -32,6 +32,14 @@ namespace Syn::UI
         UiFn<void(bool)> onChange{};
     };
 
+    struct RadioButtonProps {
+        UiText label{};
+        std::string_view id{};
+        bool active = false;
+        bool disabled = false;
+        UiAction onClick{};
+    };
+
     class CheckboxWidget {
     public:
         static WidgetResult operator()(const ToggleProps& props);
@@ -42,6 +50,12 @@ namespace Syn::UI
         static WidgetResult operator()(const ToggleProps& props);
     };
 
+    class RadioButtonWidget {
+    public:
+        static WidgetResult operator()(const RadioButtonProps& props);
+    };
+
     inline constexpr CheckboxWidget Checkbox{};
     inline constexpr ToggleSwitchWidget ToggleSwitch{};
+    inline constexpr RadioButtonWidget RadioButton{};
 }

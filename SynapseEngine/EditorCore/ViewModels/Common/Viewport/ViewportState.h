@@ -15,18 +15,30 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
-#include <string>
+#include "EditorCore/Types/TextureHandle.h"
+#include "Engine/Render/RenderNames.h"
+#include "Engine/Scene/Settings/LightingSettings.h"
+#include "Engine/Vk/Image/ImageViewNames.h"
 #include <cstdint>
 #include <glm/glm.hpp>
 #include <imgui.h>
 #include <ImGuizmo.h>
-#include "EditorCore/Types/TextureHandle.h"
-#include "Engine/Vk/Image/ImageViewNames.h"
-#include "Engine/Render/RenderNames.h"
-#include "Engine/Scene/Settings/LightingSettings.h"
+#include <string>
 
-namespace Syn {
-    struct AnimationViewportState {
+namespace Syn
+{
+    enum class SimulationState : uint8_t {
+        Stopped,
+        Playing,
+        Paused
+    };
+
+    enum class ViewportSelectionMode : uint8_t {
+        Mesh = 0,
+        Entity
+    };
+
+    struct ViewportState {
         uint32_t width = 0;
         uint32_t height = 0;
         uint32_t renderWidth = 0;
@@ -45,7 +57,7 @@ namespace Syn {
         bool isFocused = false;
 
         ImGuizmo::OPERATION gizmoOperation = ImGuizmo::TRANSLATE;
-        ImGuizmo::MODE gizmoMode = ImGuizmo::LOCAL;
+        ImGuizmo::MODE gizmoMode = ImGuizmo::WORLD;
         bool useSnap = false;
 
         glm::vec3 snapTranslate{ 1.0f, 1.0f, 1.0f };
@@ -53,13 +65,24 @@ namespace Syn {
         float snapScale = 0.5f;
 
         uint32_t activeEntity = 0;
+        uint32_t activeModelId = 0xFFFFFFFF;
+        int32_t activeNodeIndex = -1;
         uint32_t activeAnimationId = 0xFFFFFFFF;
+        ViewportSelectionMode selectionMode = ViewportSelectionMode::Mesh;
+        bool isEditingNodeTransform = false;
+        bool hasGizmoTarget = false;
+        glm::vec3 activeNodeLocalPivot{ 0.0f };
 
         glm::mat4 cameraView{ 1.0f };
         glm::mat4 cameraProj{ 1.0f };
         glm::mat4 entityWorldTransform{ 1.0f };
+        glm::mat4 parentWorldTransform{ 1.0f };
+        glm::mat4 activeGizmoTransform{ 1.0f };
+        bool hasParent = false;
 
         bool enableDebugVisibility = false;
         uint32_t debugVisibilityMode = 0;
+
+        SimulationState simState = SimulationState::Stopped;
     };
 }

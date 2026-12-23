@@ -73,6 +73,7 @@
 #include "Media/ProfilerGraphs.h"
 #include "Media/TexturePreview.h"
 #include "Media/TimelineWidgets.h"
+#include "Media/ViewportCanvas.h"
 
 // Utils
 #include "Utils/UiFormat.h"

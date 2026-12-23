@@ -25,17 +25,20 @@ namespace Syn::UI
 {
     void SplitPaneWidget::operator()(const SplitPaneProps& props, UiAction firstPane, UiAction secondPane) {
         const Layout layout = ComputeLayout(props);
+        const ImGuiWindowFlags childFlags = props.noScrollbar
+            ? (ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)
+            : ImGuiWindowFlags_None;
 
         std::string firstId("##SplitA_");
         firstId.append(props.id);
-        if (ImGui::BeginChild(firstId.c_str(), layout.firstSize, ImGuiChildFlags_None, ImGuiWindowFlags_None) && firstPane) firstPane();
+        if (ImGui::BeginChild(firstId.c_str(), layout.firstSize, ImGuiChildFlags_None, childFlags) && firstPane) firstPane();
         ImGui::EndChild();
 
         DrawSplitterBar(props, layout);
 
         std::string secondId("##SplitB_");
         secondId.append(props.id);
-        if (ImGui::BeginChild(secondId.c_str(), layout.secondSize, ImGuiChildFlags_None, ImGuiWindowFlags_None) && secondPane) secondPane();
+        if (ImGui::BeginChild(secondId.c_str(), layout.secondSize, ImGuiChildFlags_None, childFlags) && secondPane) secondPane();
         ImGui::EndChild();
     }
 

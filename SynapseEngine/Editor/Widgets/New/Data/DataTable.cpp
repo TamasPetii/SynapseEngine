@@ -205,6 +205,15 @@ namespace Syn::UI
             }
 
             const auto& cell = props.cells[i];
+            if (cell.icon && cell.icon[0] != '\0') {
+                const float cellY = ImGui::GetCursorScreenPos().y;
+                ImGui::PushStyleColor(ImGuiCol_Text, cell.iconColor.value_or(ResolveToneColor(cell.tone)));
+                ImGui::TextUnformatted(cell.icon);
+                ImGui::PopStyleColor();
+                ImGui::SameLine(0.0f, 8.0f);
+                ImGui::SetCursorScreenPos(ImVec2(ImGui::GetCursorScreenPos().x, cellY));
+            }
+
             if (!cell.badge.empty()) {
                 ImDrawList* dl = ImGui::GetWindowDrawList();
                 const ImVec2 bPos = ImGui::GetCursorScreenPos();

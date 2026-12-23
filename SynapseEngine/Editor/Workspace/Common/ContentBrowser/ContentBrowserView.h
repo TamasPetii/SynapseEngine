@@ -15,18 +15,19 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
+#include "Editor/Manager/IIconManager.h"
 #include "Editor/Workspace/IView.h"
 #include "EditorCore/ViewModels/Common/ContentBrowser/ContentBrowserViewModel.h"
-#include "Editor/Manager/IIconManager.h"
 #include <imgui.h>
-#include <unordered_map>
 #include <string>
 #include <vector>
 
-namespace Syn {
-    class ContentBrowserView : public IView<ContentBrowserViewModel> {
+namespace Syn
+{
+    class ContentBrowserView : public IView<ContentBrowserViewModel>
+    {
     public:
-        explicit ContentBrowserView(IIconManager* iconManager, const std::string& windowTitle);
+        explicit ContentBrowserView(IIconManager* iconManager, std::string windowId);
         ~ContentBrowserView() override = default;
 
         void Draw(ContentBrowserViewModel& vm) override;
@@ -43,15 +44,15 @@ namespace Syn {
             std::string fullPath;
         };
 
-        void RenderTopBar(ContentBrowserViewModel& vm, const ContentBrowserState& state);
-        void RenderBreadCrumbs(ContentBrowserViewModel& vm, const ContentBrowserState& state, float maxWidth);
-        void RenderFilterPopup(ContentBrowserViewModel& vm, const ContentBrowserState& state);
-        void RenderSettingsPopup(ContentBrowserViewModel& vm, const ContentBrowserState& state);
-        void RenderNewFolderPopup(ContentBrowserViewModel& vm);
+        void DrawTopBar(ContentBrowserViewModel& vm, const ContentBrowserState& state);
+        void DrawFilterPopup(ContentBrowserViewModel& vm, const ContentBrowserState& state);
+        void DrawSettingsPopup(ContentBrowserViewModel& vm, const ContentBrowserState& state);
+        void DrawNewFolderModal(ContentBrowserViewModel& vm);
 
-        void RenderFolderTreePanel(ContentBrowserViewModel& vm, const ContentBrowserState& state, float panelBottomY);
-        void RenderContentGrid(ContentBrowserViewModel& vm, const ContentBrowserState& state);
-        void RenderContentList(ContentBrowserViewModel& vm, const ContentBrowserState& state);
+        void DrawFolderTreeCard(ContentBrowserViewModel& vm, const ContentBrowserState& state);
+        void DrawContentCard(ContentBrowserViewModel& vm, const ContentBrowserState& state);
+        void DrawContentGrid(ContentBrowserViewModel& vm, const ContentBrowserState& state);
+        void DrawContentList(ContentBrowserViewModel& vm, const ContentBrowserState& state, float tableHeight);
 
         void DrawEntryTooltip(const FileEntry& entry, const std::string& rootPath) const;
         void DrawEntryContextMenu(ContentBrowserViewModel& vm, const FileEntry& entry, const std::string& rootPath);
@@ -61,17 +62,12 @@ namespace Syn {
         static std::string GetPayloadType(const std::string& extension);
         static std::string GetDisplayTitle(const FileEntry& entry, bool showExtension);
         static std::string GetRelativeDisplayPath(const std::string& path, const std::string& rootPath);
-        static std::string FormatFileSize(uint64_t bytes);
         static std::vector<BreadcrumbSegment> BuildBreadcrumbSegments(const ContentBrowserState& state);
 
     private:
         IIconManager* _iconManager = nullptr;
-
-        std::unordered_map<std::string, bool> _cardStates;
-        float _leftPanelWidth = 235.0f;
-        std::string _windowTitle;
-
-        bool _openNewFolderPopup = false;
-        char _newFolderBuffer[128] = {};
+        std::string _windowId;
+        bool _openNewFolderModal = false;
+        std::string _newFolderName;
     };
 }

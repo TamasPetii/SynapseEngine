@@ -157,4 +157,27 @@ namespace Syn::UI
 
         return res;
     }
+
+    WidgetResult RadioButtonWidget::operator()(const RadioButtonProps& props) {
+        WidgetResult res{};
+        if (GetContext().Search().IsDryRun()) return res;
+
+        const bool pushDisabled = props.disabled && !GetContext().IsDisabled();
+        if (pushDisabled) ImGui::BeginDisabled(true);
+
+        const std::string_view stableId = !props.id.empty() ? props.id : props.label.StableId();
+        if (!stableId.empty()) ImGui::PushID(stableId.data(), stableId.data() + stableId.size());
+        else ImGui::PushID("##Radio");
+
+        const std::string labelOwned(props.label.Resolve());
+        res.clicked = ImGui::RadioButton(labelOwned.c_str(), props.active);
+        res.changed = res.clicked;
+        res.hovered = ImGui::IsItemHovered();
+
+        ImGui::PopID();
+        if (pushDisabled) ImGui::EndDisabled();
+
+        if (res.clicked && props.onClick) props.onClick();
+        return res;
+    }
 }
