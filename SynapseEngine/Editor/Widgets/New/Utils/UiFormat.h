@@ -22,6 +22,7 @@
 namespace Syn::UI
 {
     std::string FormatBytes(uint64_t bytes);
+    std::string FormatBytesOrDash(uint64_t bytes);
     std::string FormatExactBytes(uint64_t bytes);
 
     std::string FormatCompactCount(uint64_t value);
@@ -32,11 +33,14 @@ namespace Syn::UI
 
     std::string FormatMs(double ms, int precision = 3);
     std::string FormatDuration(float seconds);
-    std::string FormatTimecode(float seconds);
+    std::string FormatTimecode(float seconds, bool showMs = false);
 
     std::string FormatSampleRate(uint32_t hz);
     std::string FormatChannels(uint32_t channels, bool verbose = false);
-    std::string FormatDb(float amplitude);
+    float LinearToDb(float amplitude);
+    std::string FormatDb(float amplitude, bool dbfs = false);
 
+    std::string FormatAspectRatio(uint32_t width, uint32_t height);
+    std::string FormatBitrate(int64_t bps);
     std::string FormatVec3Extent(const glm::vec3& min, const glm::vec3& max);
 }

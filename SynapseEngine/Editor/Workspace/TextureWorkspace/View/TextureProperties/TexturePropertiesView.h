@@ -16,28 +16,18 @@
 
 #pragma once
 #include "Editor/Workspace/IView.h"
-#include "Editor/Widgets/CardWidget.h"
 #include "EditorCore/ViewModels/TextureWorkspace/TextureProperties/TexturePropertiesViewModel.h"
-#include <unordered_map>
-#include <string>
-#include <string_view>
 
-namespace Syn {
-    class TexturePropertiesView : public IView<TexturePropertiesViewModel> {
+namespace Syn
+{
+    class TexturePropertiesView : public IView<TexturePropertiesViewModel>
+    {
     public:
         void Draw(TexturePropertiesViewModel& vm) override;
 
     private:
-        void RenderTopBar(UI::CardExpandCommand& outExpandCmd);
-        void RenderOverviewCard(const TexturePropertiesState& state);
-        void RenderFormatCard(const TexturePropertiesState& state);
-        void RenderMemoryCard(const TexturePropertiesState& state);
-
-        void DrawReadOnlyRow(const char* label, const std::string& value, bool mono = true, const char* tooltip = nullptr) const;
-        bool MatchesFilter(std::string_view label, std::string_view value = {}) const;
-
-    private:
-        std::unordered_map<std::string, bool> _cardStates;
-        char _searchBuffer[128] = {};
+        void DrawOverviewCard(const TexturePropertiesState& state) const;
+        void DrawFormatCard(const TexturePropertiesState& state) const;
+        void DrawMemoryCard(const TexturePropertiesState& state) const;
     };
 }

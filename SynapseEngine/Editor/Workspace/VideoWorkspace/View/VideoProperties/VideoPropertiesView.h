@@ -16,29 +16,19 @@
 
 #pragma once
 #include "Editor/Workspace/IView.h"
-#include "Editor/Widgets/CardWidget.h"
 #include "EditorCore/ViewModels/VideoWorkspace/VideoProperties/VideoPropertiesViewModel.h"
-#include <unordered_map>
-#include <string>
-#include <string_view>
 
-namespace Syn {
-    class VideoPropertiesView : public IView<VideoPropertiesViewModel> {
+namespace Syn
+{
+    class VideoPropertiesView : public IView<VideoPropertiesViewModel>
+    {
     public:
         void Draw(VideoPropertiesViewModel& vm) override;
 
     private:
-        void RenderTopBar(UI::CardExpandCommand& outExpandCmd);
-        void RenderOverviewCard(const VideoPropertiesState& state);
-        void RenderStreamCard(const VideoPropertiesState& state);
-        void RenderDecoderCard(const VideoPropertiesState& state);
-        void RenderMemoryCard(const VideoPropertiesState& state);
-
-        void DrawReadOnlyRow(const char* label, const std::string& value, bool mono = false, const char* tooltip = nullptr) const;
-        bool MatchesFilter(std::string_view label, std::string_view value = {}) const;
-
-    private:
-        std::unordered_map<std::string, bool> _cardStates;
-        char _searchBuffer[128] = "";
+        void DrawOverviewCard(const VideoPropertiesState& state) const;
+        void DrawStreamCard(const VideoPropertiesState& state) const;
+        void DrawDecoderCard(const VideoPropertiesState& state) const;
+        void DrawMemoryCard(const VideoPropertiesState& state) const;
     };
 }

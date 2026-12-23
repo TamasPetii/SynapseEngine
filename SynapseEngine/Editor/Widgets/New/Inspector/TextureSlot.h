@@ -18,6 +18,7 @@
 #include "Editor/Widgets/New/Core/UiCallback.h"
 #include "Editor/Widgets/New/Core/UiText.h"
 #include "Editor/Widgets/New/Core/UiTypes.h"
+#include <cstdint>
 #include <imgui.h>
 #include <string_view>
 
@@ -36,6 +37,35 @@ namespace Syn::UI
         UiAction onPreviewHover{};
     };
 
+    struct TextureChannelOption {
+        uint32_t id = 0;
+        std::string_view name{};
+    };
+
+    struct TextureChannelSlotProps {
+        UiText label{};
+        std::string_view id{};
+        ImTextureID preview = 0;
+        uint32_t textureId = 0xFFFFFFFFu;
+        uint32_t invalidTextureId = 0xFFFFFFFFu;
+        std::string_view textureName{};
+        UiSpan<TextureChannelOption> textures{};
+        uint32_t samplerId = 0xFFFFFFFFu;
+        uint32_t invalidSamplerId = 0xFFFFFFFFu;
+        uint32_t defaultSamplerSentinel = 0u;
+        std::string_view samplerName{};
+        UiSpan<TextureChannelOption> samplers{};
+        UiText clearTooltip{};
+        UiText textureLabel{};
+        UiText samplerLabel{};
+        UiText filterPlaceholder{};
+        UiText noTextureText{};
+        UiText defaultLabel{};
+        bool drawBottomDivider = false;
+        UiFn<void(uint32_t)> onTextureChange{};
+        UiFn<void(uint32_t)> onSamplerChange{};
+    };
+
     class TextureSlotWidget {
     public:
         static void operator()(const TextureSlotProps& props);
@@ -45,5 +75,11 @@ namespace Syn::UI
         static void DrawHeader(const TextureSlotProps& props);
     };
 
+    class TextureChannelSlotWidget {
+    public:
+        static void operator()(const TextureChannelSlotProps& props);
+    };
+
     inline constexpr TextureSlotWidget TextureSlot{};
+    inline constexpr TextureChannelSlotWidget TextureChannelSlot{};
 }

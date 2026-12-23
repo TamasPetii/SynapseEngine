@@ -202,8 +202,14 @@ namespace Syn::UI
                         EmptyState({
                             .icon        = hasSearch ? Icon::Search : desc.icon,
                             .title       = hasSearch ? desc.emptyFilteredText : desc.emptyText,
-                            .actionLabel = hasSearch ? desc.clearSearchLabel : UiText{},
-                            .onAction    = [&] { if (desc.onSearch) desc.onSearch(std::string{}); },
+                            .actionLabel = hasSearch ? desc.clearSearchLabel : desc.emptyActionLabel,
+                            .onAction    = [&] {
+                                if (hasSearch) {
+                                    if (desc.onSearch) desc.onSearch(std::string{});
+                                } else if (desc.onEmptyAction) {
+                                    desc.onEmptyAction();
+                                }
+                            },
                         });
                     } else {
                         ItemCardGrid({
@@ -224,6 +230,8 @@ namespace Syn::UI
                     }
                 });
             });
+
+            if (desc.extraWindowContent) desc.extraWindowContent();
         });
     }
 }

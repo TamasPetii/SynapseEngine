@@ -17,27 +17,23 @@
 #pragma once
 #include "Editor/Workspace/IView.h"
 #include "EditorCore/ViewModels/VideoWorkspace/VideoHierarchy/VideoHierarchyViewModel.h"
-#include <unordered_map>
 #include <string>
 
-namespace Syn {
-    class VideoHierarchyView : public IView<VideoHierarchyViewModel> {
+namespace Syn
+{
+    class VideoHierarchyView : public IView<VideoHierarchyViewModel>
+    {
     public:
         void Draw(VideoHierarchyViewModel& vm) override;
 
     private:
-        void RenderTopBar(VideoHierarchyViewModel& vm, const VideoHierarchyState& state);
-        void RenderLoadMenuPopup(VideoHierarchyViewModel& vm);
-        void RenderUrlModal(VideoHierarchyViewModel& vm);
-        void RenderSettingsPopup(VideoHierarchyViewModel& vm, const VideoHierarchyState& state);
-        void RenderVideoGrid(VideoHierarchyViewModel& vm, const VideoHierarchyState& state);
-        void RenderVideoList(VideoHierarchyViewModel& vm, const VideoHierarchyState& state);
+        void DrawLoadMenuPopup(VideoHierarchyViewModel& vm);
+        void DrawUrlModal(VideoHierarchyViewModel& vm);
         void DrawVideoTooltip(const VideoHierarchyNode& node) const;
         void DrawVideoContextMenu(VideoHierarchyViewModel& vm, const VideoHierarchyNode& node) const;
 
     private:
-        std::unordered_map<std::string, bool> _cardStates;
-        bool _openUrlPopupNextFrame = false;
-        char _urlBuffer[512] = "";
+        bool _openUrlModal = false;
+        std::string _urlInput;
     };
 }

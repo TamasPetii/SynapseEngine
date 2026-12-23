@@ -15,21 +15,38 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
+#include "Editor/Widgets/New/Core/UiCallback.h"
+#include "Editor/Widgets/New/Core/UiText.h"
 #include "Editor/Widgets/New/Core/UiTypes.h"
+#include <cstddef>
 #include <imgui.h>
+#include <utility>
 
 namespace Syn::UI
 {
     struct TexturePreviewProps {
         ImTextureID texture = 0;
         float aspectRatio = 1.0f;
+        float maxWidth = 0.0f;
         float maxHeight = 220.0f;
         bool showCheckerboard = true;
-        float checkerCellSize = 10.0f;
+        bool useDeepBg = false;
+        bool hideWhenSearching = true;
+        bool hoverZoom = false;
+        float hoverZoomMax = 240.0f;
+        UiText hoverCaption{};
+        float checkerCellSize = 8.0f;
         ImVec2 uv0 = ImVec2(0.0f, 0.0f);
         ImVec2 uv1 = ImVec2(1.0f, 1.0f);
         ImVec4 tint = ImVec4(1.0f, 1.0f, 1.0f, 1.0f);
         const char* emptyIcon = Icon::Image;
+    };
+
+    struct WaveformPreviewProps {
+        size_t chunkCount = 0;
+        float height = 56.0f;
+        bool hideWhenSearching = true;
+        UiFn<std::pair<float, float>(size_t)> sampleAt{};
     };
 
     class TexturePreviewWidget {
@@ -37,5 +54,11 @@ namespace Syn::UI
         static void operator()(const TexturePreviewProps& props);
     };
 
+    class WaveformPreviewWidget {
+    public:
+        static void operator()(const WaveformPreviewProps& props);
+    };
+
     inline constexpr TexturePreviewWidget TexturePreview{};
+    inline constexpr WaveformPreviewWidget WaveformPreview{};
 }
