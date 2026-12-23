@@ -15,7 +15,7 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #include "TexturePropertiesView.h"
-#include "Editor/Widgets/New/UiWidgets.h"
+#include "Editor/Widgets/UiWidgets.h"
 #include <algorithm>
 #include <format>
 #include <string>

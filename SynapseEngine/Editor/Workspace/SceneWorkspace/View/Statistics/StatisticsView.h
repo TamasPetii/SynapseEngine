@@ -15,7 +15,7 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
-#include "Editor/Widgets/New/Core/UiText.h"
+#include "Editor/Widgets/Core/UiText.h"
 #include "Editor/Workspace/IView.h"
 #include "EditorCore/ViewModels/SceneWorkspace/Statistics/StatisticsViewModel.h"
 #include <cstddef>

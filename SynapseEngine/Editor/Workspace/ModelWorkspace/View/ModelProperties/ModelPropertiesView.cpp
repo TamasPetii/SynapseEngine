@@ -15,7 +15,7 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #include "ModelPropertiesView.h"
-#include "Editor/Widgets/New/UiWidgets.h"
+#include "Editor/Widgets/UiWidgets.h"
 #include <algorithm>
 #include <array>
 #include <format>

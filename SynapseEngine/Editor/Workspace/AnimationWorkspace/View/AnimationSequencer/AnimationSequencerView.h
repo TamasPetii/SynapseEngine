@@ -40,7 +40,6 @@ namespace Syn {
         float XToFrame(float x, float timelineLeft, float timelineWidth) const;
 
     private:
-        bool _cardState = true;
         uint32_t _lastAnimationId = INVALID_ANIMATION_ID;
 
         float _leftPaneWidth = 210.0f;

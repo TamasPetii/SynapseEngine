@@ -15,7 +15,7 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #include "MainMenuView.h"
-#include "Editor/Style/EditorTheme.h"
+#include "Editor/Widgets/Style/EditorTheme.h"
 
 namespace Syn
 {

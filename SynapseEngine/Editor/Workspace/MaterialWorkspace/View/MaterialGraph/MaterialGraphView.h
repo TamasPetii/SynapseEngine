@@ -20,6 +20,7 @@
 #include <imgui.h>
 #include <cstdint>
 #include <glm/glm.hpp>
+#include <string>
 
 namespace ax {
     namespace NodeEditor {
@@ -85,6 +86,6 @@ namespace Syn {
         bool _openTexturePickerPopup = false;
         bool _openColorPickerPopup = false;
 
-        char _texSearchBuffer[128] = {};
+        std::string _texSearchQuery;
     };
 }

@@ -33,7 +33,7 @@
 
 #include "Manager/GuiTextureManager.h"
 #include "Manager/EditorIcons.h"
-#include "Editor/Style/EditorTheme.h"
+#include "Editor/Widgets/Style/EditorTheme.h"
 #include "Engine/Utils/PathUtils.h"
 #include "Editor/Workspace/IGuiWindow.h"
 
