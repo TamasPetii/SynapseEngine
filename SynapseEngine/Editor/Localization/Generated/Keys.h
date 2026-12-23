@@ -1,0 +1,495 @@
+// AUTO-GENERATED from Editor/Localization/Languages/en.json. Do not edit manually.
+// Run `xmake locgen` to regenerate after updating en.json.
+
+#pragma once
+#include "Editor/Localization/TextKey.h"
+
+namespace Syn
+{
+    struct LocalizationKeys {
+        struct CommonKeys {
+            TextKey browse { "common.browse" };
+            TextKey cancel { "common.cancel" };
+            TextKey clear { "common.clear" };
+            TextKey collapse_all { "common.collapse_all" };
+            TextKey copied { "common.copied" };
+            TextKey copy { "common.copy" };
+            TextKey delete_item { "common.delete_item" };
+            TextKey empty { "common.empty" };
+            TextKey expand_all { "common.expand_all" };
+            TextKey grid_view { "common.grid_view" };
+            TextKey hide_item { "common.hide_item" };
+            TextKey list_view { "common.list_view" };
+            TextKey lock_selection { "common.lock_selection" };
+            TextKey loop { "common.loop" };
+            TextKey mute { "common.mute" };
+            TextKey no_results { "common.no_results" };
+            TextKey none { "common.none" };
+            TextKey ok { "common.ok" };
+            TextKey pause { "common.pause" };
+            TextKey play { "common.play" };
+            TextKey refresh { "common.refresh" };
+            TextKey rename { "common.rename" };
+            TextKey reset { "common.reset" };
+            TextKey reset_axis_fmt { "common.reset_axis_fmt" };
+            TextKey search { "common.search" };
+            TextKey search_placeholder { "common.search_placeholder" };
+            TextKey settings { "common.settings" };
+            TextKey show_item { "common.show_item" };
+            TextKey speed { "common.speed" };
+            TextKey step_backward { "common.step_backward" };
+            TextKey step_forward { "common.step_forward" };
+            TextKey stop { "common.stop" };
+            TextKey unlock_selection { "common.unlock_selection" };
+            TextKey unmute { "common.unmute" };
+            TextKey volume { "common.volume" };
+        } common{};
+
+        struct InspectorKeys {
+            struct AnimationKeys {
+                TextKey card { "inspector.animation.card" };
+                TextKey clip { "inspector.animation.clip" };
+                TextKey speed { "inspector.animation.speed" };
+            } animation{};
+
+            struct AudioListenerKeys {
+                TextKey active { "inspector.audio_listener.active" };
+                TextKey card { "inspector.audio_listener.card" };
+            } audio_listener{};
+
+            struct AudioSourceKeys {
+                TextKey card { "inspector.audio_source.card" };
+                TextKey loop { "inspector.audio_source.loop" };
+                TextKey max_distance { "inspector.audio_source.max_distance" };
+                TextKey min_distance { "inspector.audio_source.min_distance" };
+                TextKey pitch { "inspector.audio_source.pitch" };
+                TextKey play { "inspector.audio_source.play" };
+                TextKey sound_index { "inspector.audio_source.sound_index" };
+                TextKey spatialized { "inspector.audio_source.spatialized" };
+                TextKey volume { "inspector.audio_source.volume" };
+            } audio_source{};
+
+            struct BoxColliderKeys {
+                TextKey card { "inspector.box_collider.card" };
+                TextKey half_extents { "inspector.box_collider.half_extents" };
+                TextKey local_offset { "inspector.box_collider.local_offset" };
+            } box_collider{};
+
+            struct CameraKeys {
+                TextKey card { "inspector.camera.card" };
+                TextKey distance { "inspector.camera.distance" };
+                TextKey far_plane { "inspector.camera.far_plane" };
+                TextKey fov { "inspector.camera.fov" };
+                TextKey near_plane { "inspector.camera.near_plane" };
+                TextKey orbit_camera { "inspector.camera.orbit_camera" };
+                TextKey ortho_size { "inspector.camera.ortho_size" };
+                TextKey orthographic { "inspector.camera.orthographic" };
+                TextKey pitch { "inspector.camera.pitch" };
+                TextKey sensitivity { "inspector.camera.sensitivity" };
+                TextKey speed { "inspector.camera.speed" };
+                TextKey yaw { "inspector.camera.yaw" };
+            } camera{};
+
+            struct CapsuleColliderKeys {
+                TextKey card { "inspector.capsule_collider.card" };
+                TextKey half_height { "inspector.capsule_collider.half_height" };
+                TextKey local_offset { "inspector.capsule_collider.local_offset" };
+                TextKey radius { "inspector.capsule_collider.radius" };
+            } capsule_collider{};
+
+            struct ConvexColliderKeys {
+                TextKey card { "inspector.convex_collider.card" };
+                TextKey local_offset { "inspector.convex_collider.local_offset" };
+                TextKey target_lod { "inspector.convex_collider.target_lod" };
+            } convex_collider{};
+
+            struct DirectionLightKeys {
+                TextKey card { "inspector.direction_light.card" };
+                TextKey cascade_splits { "inspector.direction_light.cascade_splits" };
+                TextKey cast_shadows { "inspector.direction_light.cast_shadows" };
+                TextKey color { "inspector.direction_light.color" };
+                TextKey shadow_distance { "inspector.direction_light.shadow_distance" };
+                TextKey strength { "inspector.direction_light.strength" };
+            } direction_light{};
+
+            struct MaterialOverrideKeys {
+                TextKey card { "inspector.material_override.card" };
+                TextKey info { "inspector.material_override.info" };
+                TextKey no_model_info { "inspector.material_override.no_model_info" };
+                TextKey shared_entity { "inspector.material_override.shared_entity" };
+                TextKey slot_fmt { "inspector.material_override.slot_fmt" };
+            } material_override{};
+
+            struct MeshColliderKeys {
+                TextKey card { "inspector.mesh_collider.card" };
+                TextKey local_offset { "inspector.mesh_collider.local_offset" };
+                TextKey target_lod { "inspector.mesh_collider.target_lod" };
+            } mesh_collider{};
+
+            struct ModelKeys {
+                TextKey asset { "inspector.model.asset" };
+                TextKey card { "inspector.model.card" };
+                TextKey cast_shadow { "inspector.model.cast_shadow" };
+                TextKey none_asset { "inspector.model.none_asset" };
+                TextKey receive_shadow { "inspector.model.receive_shadow" };
+            } model{};
+
+            struct PipelineOverrideKeys {
+                TextKey card { "inspector.pipeline_override.card" };
+                TextKey info { "inspector.pipeline_override.info" };
+                TextKey no_model_info { "inspector.pipeline_override.no_model_info" };
+                TextKey shared_entity { "inspector.pipeline_override.shared_entity" };
+                TextKey slot_fmt { "inspector.pipeline_override.slot_fmt" };
+            } pipeline_override{};
+
+            struct PointLightKeys {
+                TextKey card { "inspector.point_light.card" };
+                TextKey cast_shadows { "inspector.point_light.cast_shadows" };
+                TextKey color { "inspector.point_light.color" };
+                TextKey far_plane { "inspector.point_light.far_plane" };
+                TextKey near_plane { "inspector.point_light.near_plane" };
+                TextKey radius { "inspector.point_light.radius" };
+                TextKey strength { "inspector.point_light.strength" };
+                TextKey weaken_dist { "inspector.point_light.weaken_dist" };
+            } point_light{};
+
+            struct RigidBodyKeys {
+                TextKey card { "inspector.rigid_body.card" };
+                TextKey friction { "inspector.rigid_body.friction" };
+                TextKey layer { "inspector.rigid_body.layer" };
+                TextKey mass { "inspector.rigid_body.mass" };
+                TextKey motion_dynamic { "inspector.rigid_body.motion_dynamic" };
+                TextKey motion_kinematic { "inspector.rigid_body.motion_kinematic" };
+                TextKey motion_static { "inspector.rigid_body.motion_static" };
+                TextKey motion_type { "inspector.rigid_body.motion_type" };
+                TextKey restitution { "inspector.rigid_body.restitution" };
+            } rigid_body{};
+
+            struct SphereColliderKeys {
+                TextKey card { "inspector.sphere_collider.card" };
+                TextKey local_offset { "inspector.sphere_collider.local_offset" };
+                TextKey radius { "inspector.sphere_collider.radius" };
+            } sphere_collider{};
+
+            struct SpotLightKeys {
+                TextKey card { "inspector.spot_light.card" };
+                TextKey cast_shadows { "inspector.spot_light.cast_shadows" };
+                TextKey color { "inspector.spot_light.color" };
+                TextKey far_plane { "inspector.spot_light.far_plane" };
+                TextKey inner_angle { "inspector.spot_light.inner_angle" };
+                TextKey near_plane { "inspector.spot_light.near_plane" };
+                TextKey outer_angle { "inspector.spot_light.outer_angle" };
+                TextKey range { "inspector.spot_light.range" };
+                TextKey strength { "inspector.spot_light.strength" };
+                TextKey weaken_dist { "inspector.spot_light.weaken_dist" };
+            } spot_light{};
+
+            struct TagKeys {
+                TextKey card { "inspector.tag.card" };
+                TextKey entity_id { "inspector.tag.entity_id" };
+                TextKey is_active { "inspector.tag.is_active" };
+                TextKey name { "inspector.tag.name" };
+                TextKey name_placeholder { "inspector.tag.name_placeholder" };
+                TextKey tag { "inspector.tag.tag" };
+                TextKey tag_placeholder { "inspector.tag.tag_placeholder" };
+            } tag{};
+
+            struct TransformKeys {
+                TextKey card { "inspector.transform.card" };
+                TextKey position { "inspector.transform.position" };
+                TextKey rotation { "inspector.transform.rotation" };
+                TextKey scale { "inspector.transform.scale" };
+            } transform{};
+
+            TextKey add_component { "inspector.add_component" };
+            TextKey add_mesh_renderer { "inspector.add_mesh_renderer" };
+            TextKey add_point_light { "inspector.add_point_light" };
+            TextKey available_components { "inspector.available_components" };
+            TextKey no_selection { "inspector.no_selection" };
+            TextKey window { "inspector.window" };
+        } inspector{};
+
+        struct SettingsKeys {
+            struct CullingKeys {
+                struct DevicesKeys {
+                    TextKey cpu { "settings.culling.devices.cpu" };
+                    TextKey dir_shadow { "settings.culling.devices.dir_shadow" };
+                    TextKey geometry { "settings.culling.devices.geometry" };
+                    TextKey gpu { "settings.culling.devices.gpu" };
+                    TextKey point_light { "settings.culling.devices.point_light" };
+                    TextKey point_shadow { "settings.culling.devices.point_shadow" };
+                    TextKey section { "settings.culling.devices.section" };
+                    TextKey spot_light { "settings.culling.devices.spot_light" };
+                    TextKey spot_shadow { "settings.culling.devices.spot_shadow" };
+                } devices{};
+
+                struct FrustumKeys {
+                    TextKey chunk { "settings.culling.frustum.chunk" };
+                    TextKey global { "settings.culling.frustum.global" };
+                    TextKey mesh { "settings.culling.frustum.mesh" };
+                    TextKey meshlet { "settings.culling.frustum.meshlet" };
+                    TextKey model { "settings.culling.frustum.model" };
+                    TextKey point_lights { "settings.culling.frustum.point_lights" };
+                    TextKey spot_lights { "settings.culling.frustum.spot_lights" };
+                } frustum{};
+
+                struct LodKeys {
+                    TextKey dir_shadow { "settings.culling.lod.dir_shadow" };
+                    TextKey geometry { "settings.culling.lod.geometry" };
+                    TextKey point_shadow { "settings.culling.lod.point_shadow" };
+                    TextKey section { "settings.culling.lod.section" };
+                    TextKey spot_shadow { "settings.culling.lod.spot_shadow" };
+                } lod{};
+
+                struct OcclusionKeys {
+                    TextKey build_hiz { "settings.culling.occlusion.build_hiz" };
+                    TextKey chunk { "settings.culling.occlusion.chunk" };
+                    TextKey global { "settings.culling.occlusion.global" };
+                    TextKey mesh { "settings.culling.occlusion.mesh" };
+                    TextKey meshlet { "settings.culling.occlusion.meshlet" };
+                    TextKey model { "settings.culling.occlusion.model" };
+                    TextKey point_lights { "settings.culling.occlusion.point_lights" };
+                    TextKey spot_lights { "settings.culling.occlusion.spot_lights" };
+                } occlusion{};
+
+                struct SpatialKeys {
+                    TextKey dir_shadow { "settings.culling.spatial.dir_shadow" };
+                    TextKey geometry { "settings.culling.spatial.geometry" };
+                    TextKey morton_bvh { "settings.culling.spatial.morton_bvh" };
+                    TextKey none { "settings.culling.spatial.none" };
+                    TextKey point_shadow { "settings.culling.spatial.point_shadow" };
+                    TextKey section { "settings.culling.spatial.section" };
+                    TextKey spot_shadow { "settings.culling.spatial.spot_shadow" };
+                    TextKey static_bvh { "settings.culling.spatial.static_bvh" };
+                } spatial{};
+
+                TextKey card { "settings.culling.card" };
+                TextKey meshlet_cone { "settings.culling.meshlet_cone" };
+            } culling{};
+
+            struct DebugKeys {
+                struct BillboardsKeys {
+                    TextKey cameras { "settings.debug.billboards.cameras" };
+                    TextKey directional { "settings.debug.billboards.directional" };
+                    TextKey point { "settings.debug.billboards.point" };
+                    TextKey section { "settings.debug.billboards.section" };
+                    TextKey spot { "settings.debug.billboards.spot" };
+                } billboards{};
+
+                struct ClustersKeys {
+                    TextKey opaque { "settings.debug.clusters.opaque" };
+                    TextKey section { "settings.debug.clusters.section" };
+                    TextKey transparent { "settings.debug.clusters.transparent" };
+                } clusters{};
+
+                struct GeomWireframesKeys {
+                    TextKey mesh_aabb { "settings.debug.geom_wireframes.mesh_aabb" };
+                    TextKey mesh_sphere { "settings.debug.geom_wireframes.mesh_sphere" };
+                    TextKey meshlet_aabb { "settings.debug.geom_wireframes.meshlet_aabb" };
+                    TextKey meshlet_cone { "settings.debug.geom_wireframes.meshlet_cone" };
+                    TextKey meshlet_sphere { "settings.debug.geom_wireframes.meshlet_sphere" };
+                    TextKey morton_chunk { "settings.debug.geom_wireframes.morton_chunk" };
+                    TextKey section { "settings.debug.geom_wireframes.section" };
+                    TextKey static_chunk { "settings.debug.geom_wireframes.static_chunk" };
+                } geom_wireframes{};
+
+                struct GridKeys {
+                    TextKey axis_thickness { "settings.debug.grid.axis_thickness" };
+                    TextKey axis_x { "settings.debug.grid.axis_x" };
+                    TextKey axis_y { "settings.debug.grid.axis_y" };
+                    TextKey axis_z { "settings.debug.grid.axis_z" };
+                    TextKey color { "settings.debug.grid.color" };
+                    TextKey enable { "settings.debug.grid.enable" };
+                    TextKey fade_distance { "settings.debug.grid.fade_distance" };
+                    TextKey line_thickness { "settings.debug.grid.line_thickness" };
+                    TextKey plane_xy { "settings.debug.grid.plane_xy" };
+                    TextKey plane_xz { "settings.debug.grid.plane_xz" };
+                    TextKey plane_yz { "settings.debug.grid.plane_yz" };
+                    TextKey scale { "settings.debug.grid.scale" };
+                    TextKey section { "settings.debug.grid.section" };
+                } grid{};
+
+                struct LightWireframesKeys {
+                    TextKey point_aabb { "settings.debug.light_wireframes.point_aabb" };
+                    TextKey point_sphere { "settings.debug.light_wireframes.point_sphere" };
+                    TextKey section { "settings.debug.light_wireframes.section" };
+                    TextKey spot_aabb { "settings.debug.light_wireframes.spot_aabb" };
+                    TextKey spot_cone { "settings.debug.light_wireframes.spot_cone" };
+                    TextKey spot_pyramid { "settings.debug.light_wireframes.spot_pyramid" };
+                    TextKey spot_sphere { "settings.debug.light_wireframes.spot_sphere" };
+                } light_wireframes{};
+
+                struct OutlineKeys {
+                    TextKey hierarchy { "settings.debug.outline.hierarchy" };
+                    TextKey primary_color { "settings.debug.outline.primary_color" };
+                    TextKey secondary_color { "settings.debug.outline.secondary_color" };
+                    TextKey section { "settings.debug.outline.section" };
+                    TextKey selected { "settings.debug.outline.selected" };
+                    TextKey thickness { "settings.debug.outline.thickness" };
+                } outline{};
+
+                struct PhysicsKeys {
+                    TextKey section { "settings.debug.physics.section" };
+                    TextKey wireframe { "settings.debug.physics.wireframe" };
+                } physics{};
+
+                TextKey camera { "settings.debug.camera" };
+                TextKey card { "settings.debug.card" };
+            } debug{};
+
+            struct PipelineKeys {
+                struct DeferredInfoKeys {
+                    TextKey gbuffer_active { "settings.pipeline.deferred_info.gbuffer_active" };
+                    TextKey mode { "settings.pipeline.deferred_info.mode" };
+                    TextKey section { "settings.pipeline.deferred_info.section" };
+                } deferred_info{};
+
+                struct FwplusKeys {
+                    struct AlgoKeys {
+                        TextKey bitmatrix { "settings.pipeline.fwplus.algo.bitmatrix" };
+                        TextKey double_culling { "settings.pipeline.fwplus.algo.double_culling" };
+                        TextKey linked_list { "settings.pipeline.fwplus.algo.linked_list" };
+                        TextKey radix_sort { "settings.pipeline.fwplus.algo.radix_sort" };
+                    } algo{};
+
+                    struct DispatchKeys {
+                        TextKey collaborative { "settings.pipeline.fwplus.dispatch.collaborative" };
+                        TextKey native { "settings.pipeline.fwplus.dispatch.native" };
+                    } dispatch{};
+
+                    struct HelpKeys {
+                        struct DbacKeys {
+                            TextKey desc { "settings.pipeline.fwplus.help.dbac.desc" };
+                            TextKey title { "settings.pipeline.fwplus.help.dbac.title" };
+                        } dbac{};
+
+                        struct DbbcKeys {
+                            TextKey desc { "settings.pipeline.fwplus.help.dbbc.desc" };
+                            TextKey title { "settings.pipeline.fwplus.help.dbbc.title" };
+                        } dbbc{};
+
+                        struct DbcKeys {
+                            TextKey desc { "settings.pipeline.fwplus.help.dbc.desc" };
+                            TextKey title { "settings.pipeline.fwplus.help.dbc.title" };
+                        } dbc{};
+
+                        struct DhacKeys {
+                            TextKey desc { "settings.pipeline.fwplus.help.dhac.desc" };
+                            TextKey title { "settings.pipeline.fwplus.help.dhac.title" };
+                        } dhac{};
+
+                        struct DhbacKeys {
+                            TextKey desc { "settings.pipeline.fwplus.help.dhbac.desc" };
+                            TextKey title { "settings.pipeline.fwplus.help.dhbac.title" };
+                        } dhbac{};
+
+                        struct VfcKeys {
+                            TextKey desc { "settings.pipeline.fwplus.help.vfc.desc" };
+                            TextKey title { "settings.pipeline.fwplus.help.vfc.title" };
+                        } vfc{};
+
+                        TextKey title { "settings.pipeline.fwplus.help.title" };
+                    } help{};
+
+                    struct ShapeKeys {
+                        TextKey frustum { "settings.pipeline.fwplus.shape.frustum" };
+                        TextKey volume { "settings.pipeline.fwplus.shape.volume" };
+                    } shape{};
+
+                    struct SlicingKeys {
+                        TextKey linear { "settings.pipeline.fwplus.slicing.linear" };
+                        TextKey logarithmic { "settings.pipeline.fwplus.slicing.logarithmic" };
+                    } slicing{};
+
+                    struct TechKeys {
+                        TextKey dbac { "settings.pipeline.fwplus.tech.dbac" };
+                        TextKey dbbc { "settings.pipeline.fwplus.tech.dbbc" };
+                        TextKey dbc { "settings.pipeline.fwplus.tech.dbc" };
+                        TextKey dhac { "settings.pipeline.fwplus.tech.dhac" };
+                        TextKey dhbac { "settings.pipeline.fwplus.tech.dhbac" };
+                        TextKey vfc { "settings.pipeline.fwplus.tech.vfc" };
+                    } tech{};
+
+                    struct ThreadsKeys {
+                        TextKey threads_32 { "settings.pipeline.fwplus.threads.threads_32" };
+                        TextKey threads_64 { "settings.pipeline.fwplus.threads.threads_64" };
+                    } threads{};
+
+                    TextKey collab_threads { "settings.pipeline.fwplus.collab_threads" };
+                    TextKey culling_path { "settings.pipeline.fwplus.culling_path" };
+                    TextKey culling_shape { "settings.pipeline.fwplus.culling_shape" };
+                    TextKey dhbac_hiz_mip { "settings.pipeline.fwplus.dhbac_hiz_mip" };
+                    TextKey dispatch_mode { "settings.pipeline.fwplus.dispatch_mode" };
+                    TextKey max_slices { "settings.pipeline.fwplus.max_slices" };
+                    TextKey opaque_culling { "settings.pipeline.fwplus.opaque_culling" };
+                    TextKey section { "settings.pipeline.fwplus.section" };
+                    TextKey slicing_mode { "settings.pipeline.fwplus.slicing_mode" };
+                    TextKey technique { "settings.pipeline.fwplus.technique" };
+                    TextKey tile_size { "settings.pipeline.fwplus.tile_size" };
+                    TextKey transparent_culling { "settings.pipeline.fwplus.transparent_culling" };
+                } fwplus{};
+
+                struct LightingKeys {
+                    TextKey ambient { "settings.pipeline.lighting.ambient" };
+                    TextKey directional { "settings.pipeline.lighting.directional" };
+                    TextKey emissive { "settings.pipeline.lighting.emissive" };
+                    TextKey emissive_ao { "settings.pipeline.lighting.emissive_ao" };
+                    TextKey point { "settings.pipeline.lighting.point" };
+                    TextKey section { "settings.pipeline.lighting.section" };
+                    TextKey spot { "settings.pipeline.lighting.spot" };
+                } lighting{};
+
+                struct ResolutionKeys {
+                    TextKey full_hd { "settings.pipeline.resolution.full_hd" };
+                    TextKey qhd_2k { "settings.pipeline.resolution.qhd_2k" };
+                    TextKey uhd_4k { "settings.pipeline.resolution.uhd_4k" };
+                    TextKey uhd_8k { "settings.pipeline.resolution.uhd_8k" };
+                    TextKey viewport { "settings.pipeline.resolution.viewport" };
+                } resolution{};
+
+                struct ScalingKeys {
+                    TextKey aspect_fit { "settings.pipeline.scaling.aspect_fit" };
+                    TextKey fill { "settings.pipeline.scaling.fill" };
+                } scaling{};
+
+                TextKey architecture { "settings.pipeline.architecture" };
+                TextKey card { "settings.pipeline.card" };
+                TextKey deferred { "settings.pipeline.deferred" };
+                TextKey forward_plus { "settings.pipeline.forward_plus" };
+                TextKey msaa { "settings.pipeline.msaa" };
+                TextKey msaa_1x { "settings.pipeline.msaa_1x" };
+                TextKey output_section { "settings.pipeline.output_section" };
+                TextKey render_resolution { "settings.pipeline.render_resolution" };
+                TextKey viewport_scaling { "settings.pipeline.viewport_scaling" };
+            } pipeline{};
+
+            struct PostprocessKeys {
+                struct BloomKeys {
+                    TextKey enable { "settings.postprocess.bloom.enable" };
+                    TextKey exposure { "settings.postprocess.bloom.exposure" };
+                    TextKey filter_radius { "settings.postprocess.bloom.filter_radius" };
+                    TextKey knee { "settings.postprocess.bloom.knee" };
+                    TextKey strength { "settings.postprocess.bloom.strength" };
+                    TextKey threshold { "settings.postprocess.bloom.threshold" };
+                } bloom{};
+
+                struct SsaoKeys {
+                    TextKey apply_lights { "settings.postprocess.ssao.apply_lights" };
+                    TextKey bias { "settings.postprocess.ssao.bias" };
+                    TextKey depth_sharpness { "settings.postprocess.ssao.depth_sharpness" };
+                    TextKey enable { "settings.postprocess.ssao.enable" };
+                    TextKey intensity { "settings.postprocess.ssao.intensity" };
+                    TextKey max_distance { "settings.postprocess.ssao.max_distance" };
+                    TextKey radius { "settings.postprocess.ssao.radius" };
+                    TextKey sample_count { "settings.postprocess.ssao.sample_count" };
+                } ssao{};
+
+                TextKey card { "settings.postprocess.card" };
+            } postprocess{};
+
+            TextKey window { "settings.window" };
+        } settings{};
+    };
+
+    inline constexpr LocalizationKeys keys{};
+}

@@ -1,0 +1,432 @@
+{
+  "meta": {
+    "code": "en",
+    "name": "English"
+  },
+  "common": {
+    "expand_all": "Expand All",
+    "collapse_all": "Collapse All",
+    "search": "Search",
+    "search_placeholder": "Search...",
+    "copy": "Copy",
+    "copied": "Copied",
+    "refresh": "Refresh",
+    "settings": "Settings",
+    "clear": "Clear",
+    "reset": "Reset",
+    "ok": "OK",
+    "cancel": "Cancel",
+    "delete_item": "Delete",
+    "rename": "Rename",
+    "empty": "Nothing to display.",
+    "no_results": "No matching items.",
+    "grid_view": "Grid View",
+    "list_view": "List View",
+    "play": "Play",
+    "pause": "Pause",
+    "stop": "Stop",
+    "loop": "Loop",
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "step_backward": "Step Backward",
+    "step_forward": "Step Forward",
+    "speed": "Speed",
+    "volume": "Volume",
+    "browse": "Browse",
+    "none": "None",
+    "lock_selection": "Lock Selection",
+    "unlock_selection": "Unlock Selection",
+    "hide_item": "Hide",
+    "show_item": "Show",
+    "reset_axis_fmt": "Click to reset {} ({:.1f})"
+  },
+  "settings": {
+    "window": "Graphics & Environment",
+    "pipeline": {
+      "card": "Global Pipeline",
+      "output_section": "Output & Pipeline",
+      "render_resolution": "Render Resolution",
+      "viewport_scaling": "Viewport Scaling",
+      "architecture": "Pipeline Architecture",
+      "deferred": "Deferred",
+      "forward_plus": "Forward+",
+      "msaa": "MSAA Samples",
+      "msaa_1x": "1x (Off)",
+      "resolution": {
+        "viewport": "Viewport",
+        "full_hd": "FullHD (1920x1080)",
+        "qhd_2k": "2K (2560x1440)",
+        "uhd_4k": "4K (3840x2160)",
+        "uhd_8k": "8K (7680x4320)"
+      },
+      "scaling": {
+        "aspect_fit": "Aspect Fit",
+        "fill": "Fill Viewport"
+      },
+      "fwplus": {
+        "section": "Forward+ Clustering",
+        "technique": "Technique",
+        "culling_path": "Light Culling Path",
+        "culling_shape": "Cluster Culling Shape",
+        "dispatch_mode": "Light Dispatch Mode",
+        "collab_threads": "Collab Thread Count",
+        "slicing_mode": "Cluster Slicing Mode",
+        "tile_size": "Compute Tile Size",
+        "max_slices": "Max Slices / Tile",
+        "dhbac_hiz_mip": "DHBAC Hi-Z Sample Mip",
+        "opaque_culling": "Opaque Light Culling",
+        "transparent_culling": "Transparent Light Culling",
+        "tech": {
+          "dhbac": "DHBAC (Synapse)",
+          "dhac": "DHAC (Synapse)",
+          "dbac": "DBAC (Synapse)",
+          "dbbc": "DBBC (Wicked)",
+          "dbc": "DBC (Harada)",
+          "vfc": "VFC (DOOM)"
+        },
+        "help": {
+          "title": "Forward+ Light Culling Techniques:",
+          "dhbac": {
+            "title": "DHBAC [Dual-HiZ Bitmask Adaptive Clustered - Synapse Engine]:",
+            "desc": "Opaque Dual-HiZ O(1) tile min/max + configurable-mip Hi-Z occupancy bitmask emitting compact clusters only for occupied slices."
+          },
+          "dhac": {
+            "title": "DHAC [Dual-HiZ Adaptive Clustered - Synapse Engine]:",
+            "desc": "Adaptive Z-sliced clustering using O(1) Min/Max Dual-HiZ pyramid lookups."
+          },
+          "dbac": {
+            "title": "DBAC [Depth-Bounded Adaptive Clustered - Synapse Engine]:",
+            "desc": "Adaptive Z-sliced clustering using per-tile raw depth-buffer min/max reduction."
+          },
+          "dbbc": {
+            "title": "DBBC [Depth-Bounded Bitmask Clustered - Wicked Engine]:",
+            "desc": "Single depth-bounded tile frustum combined with 2.5D depth-slice bitmask culling."
+          },
+          "dbc": {
+            "title": "DBC [Depth-Bounded Clustered - Harada 2012]:",
+            "desc": "Classic depth-bounded Forward+ building a single min/max frustum per tile."
+          },
+          "vfc": {
+            "title": "VFC [View-Frustum Clustered - DOOM 2016]:",
+            "desc": "Full camera view-frustum 3D grid partitioning in X/Y/Z without depth bounds."
+          }
+        },
+        "algo": {
+          "double_culling": "Double Culling",
+          "radix_sort": "Radix Sort",
+          "bitmatrix": "Bitmatrix",
+          "linked_list": "Linked List"
+        },
+        "shape": {
+          "volume": "Volume (AABB / Cone)",
+          "frustum": "Frustum (6 Planes)"
+        },
+        "dispatch": {
+          "collaborative": "Collaborative",
+          "native": "Native 1 Thread"
+        },
+        "threads": {
+          "threads_32": "32 Threads",
+          "threads_64": "64 Threads"
+        },
+        "slicing": {
+          "logarithmic": "Logarithmic",
+          "linear": "Linear"
+        }
+      },
+      "deferred_info": {
+        "section": "Deferred Shading",
+        "mode": "Mode",
+        "gbuffer_active": "G-Buffer Pass Active"
+      },
+      "lighting": {
+        "section": "Lighting & Shading",
+        "ambient": "Ambient Strength",
+        "emissive": "Emissive Strength",
+        "emissive_ao": "Emissive AO",
+        "directional": "Directional Lights",
+        "point": "Point Lights",
+        "spot": "Spot Lights"
+      }
+    },
+    "culling": {
+      "card": "Culling & Optimization",
+      "devices": {
+        "section": "Hardware Culling Devices",
+        "cpu": "CPU",
+        "gpu": "GPU",
+        "geometry": "Main Geometry Culling",
+        "dir_shadow": "DirLight Shadow Culling",
+        "point_light": "Point Light Culling",
+        "point_shadow": "PointLight Shadow Culling",
+        "spot_light": "Spot Light Culling",
+        "spot_shadow": "SpotLight Shadow Culling"
+      },
+      "spatial": {
+        "section": "Spatial Acceleration Structures",
+        "none": "None",
+        "static_bvh": "Static BVH",
+        "morton_bvh": "Morton BVH",
+        "geometry": "Main Geometry",
+        "dir_shadow": "DirLight Shadow",
+        "spot_shadow": "SpotLight Shadow",
+        "point_shadow": "PointLight Shadow"
+      },
+      "frustum": {
+        "global": "Global Frustum Culling",
+        "chunk": "Chunk Level",
+        "model": "Model Level",
+        "mesh": "Mesh Level",
+        "meshlet": "Meshlet Level",
+        "point_lights": "Point Lights",
+        "spot_lights": "Spot Lights"
+      },
+      "occlusion": {
+        "global": "Global Occlusion Culling (Hi-Z)",
+        "build_hiz": "Build Hi-Z Depth Pyramid",
+        "chunk": "Chunk Level",
+        "model": "Model Level",
+        "mesh": "Mesh Level",
+        "meshlet": "Meshlet Level",
+        "point_lights": "Point Lights",
+        "spot_lights": "Spot Lights"
+      },
+      "meshlet_cone": "Meshlet Cone Culling",
+      "lod": {
+        "section": "Dynamic LOD",
+        "geometry": "Main Geometry",
+        "dir_shadow": "DirLight Shadow",
+        "point_shadow": "PointLight Shadow",
+        "spot_shadow": "SpotLight Shadow"
+      }
+    },
+    "postprocess": {
+      "card": "Post-Processing & Effects",
+      "bloom": {
+        "enable": "Enable Bloom",
+        "threshold": "Threshold",
+        "knee": "Knee",
+        "filter_radius": "Filter Radius",
+        "exposure": "Exposure",
+        "strength": "Strength"
+      },
+      "ssao": {
+        "enable": "Enable DP-HVO (SSAO)",
+        "apply_lights": "Apply to Lights",
+        "radius": "Radius",
+        "intensity": "Intensity",
+        "max_distance": "Max Distance",
+        "depth_sharpness": "Depth Sharpness",
+        "bias": "Bias",
+        "sample_count": "Sample Count"
+      }
+    },
+    "debug": {
+      "card": "Debug & Visualization",
+      "camera": "Enable Debug Camera",
+      "billboards": {
+        "section": "Billboards",
+        "cameras": "Cameras",
+        "directional": "Directional Lights",
+        "point": "Point Lights",
+        "spot": "Spot Lights"
+      },
+      "light_wireframes": {
+        "section": "Light Wireframes",
+        "point_sphere": "Point Light Sphere",
+        "point_aabb": "Point Light AABB",
+        "spot_sphere": "Spot Light Sphere",
+        "spot_aabb": "Spot Light AABB",
+        "spot_cone": "Spot Light Cone",
+        "spot_pyramid": "Spot Light Pyramid"
+      },
+      "geom_wireframes": {
+        "section": "Geometry Wireframes",
+        "mesh_aabb": "Mesh AABB",
+        "mesh_sphere": "Mesh Sphere",
+        "meshlet_aabb": "Meshlet AABB",
+        "meshlet_sphere": "Meshlet Sphere",
+        "static_chunk": "Static Chunk AABB",
+        "morton_chunk": "Morton Chunk AABB",
+        "meshlet_cone": "Meshlet Cone"
+      },
+      "clusters": {
+        "section": "Forward+ Clusters",
+        "opaque": "Opaque Clusters",
+        "transparent": "Transparent Clusters"
+      },
+      "physics": {
+        "section": "Physics Colliders",
+        "wireframe": "Physics Debug"
+      },
+      "outline": {
+        "section": "Editor Selection Outlines",
+        "selected": "Selected Entity Outline",
+        "hierarchy": "Hierarchy Outline",
+        "primary_color": "Primary Color",
+        "secondary_color": "Secondary Color",
+        "thickness": "Thickness"
+      },
+      "grid": {
+        "section": "Infinite Grid & Axes",
+        "enable": "Enable Infinite Grid",
+        "scale": "Grid Scale",
+        "fade_distance": "Fade Distance",
+        "line_thickness": "Grid Line Thickness",
+        "axis_thickness": "Axis Line Thickness",
+        "color": "Grid Color",
+        "plane_xz": "Show XZ Plane (Floor)",
+        "plane_xy": "Show XY Plane (Wall)",
+        "plane_yz": "Show YZ Plane (Wall)",
+        "axis_x": "Show X Axis",
+        "axis_y": "Show Y Axis",
+        "axis_z": "Show Z Axis"
+      }
+    }
+  },
+  "inspector": {
+    "window": "Inspector",
+    "no_selection": "No entity selected.",
+    "add_component": "Add",
+    "available_components": "Available Components",
+    "add_point_light": "Point Light",
+    "add_mesh_renderer": "Mesh Renderer",
+    "tag": {
+      "card": "Tag & Identity",
+      "entity_id": "Entity ID",
+      "is_active": "Is Active",
+      "name": "Name",
+      "name_placeholder": "Entity Name",
+      "tag": "Tag",
+      "tag_placeholder": "Untagged"
+    },
+    "transform": {
+      "card": "Transform",
+      "position": "Position",
+      "rotation": "Rotation",
+      "scale": "Scale"
+    },
+    "camera": {
+      "card": "Camera",
+      "orthographic": "Orthographic",
+      "orbit_camera": "Orbit Camera",
+      "yaw": "Yaw",
+      "pitch": "Pitch",
+      "ortho_size": "Ortho Size",
+      "fov": "FOV",
+      "near_plane": "Near Plane",
+      "far_plane": "Far Plane",
+      "speed": "Speed",
+      "sensitivity": "Sensitivity",
+      "distance": "Distance"
+    },
+    "direction_light": {
+      "card": "Directional Light",
+      "color": "Color",
+      "strength": "Strength",
+      "cast_shadows": "Cast Shadows",
+      "shadow_distance": "Shadow Distance",
+      "cascade_splits": "Cascade Splits"
+    },
+    "point_light": {
+      "card": "Point Light",
+      "color": "Color",
+      "strength": "Strength",
+      "radius": "Radius",
+      "weaken_dist": "Weaken Dist",
+      "cast_shadows": "Cast Shadows",
+      "near_plane": "Near Plane",
+      "far_plane": "Far Plane"
+    },
+    "spot_light": {
+      "card": "Spot Light",
+      "color": "Color",
+      "strength": "Strength",
+      "range": "Range",
+      "weaken_dist": "Weaken Dist",
+      "inner_angle": "Inner Angle",
+      "outer_angle": "Outer Angle",
+      "cast_shadows": "Cast Shadows",
+      "near_plane": "Near Plane",
+      "far_plane": "Far Plane"
+    },
+    "audio_listener": {
+      "card": "Audio Listener",
+      "active": "Active"
+    },
+    "audio_source": {
+      "card": "Audio Source",
+      "sound_index": "Sound Index",
+      "play": "Play",
+      "loop": "Loop",
+      "spatialized": "Spatialized",
+      "volume": "Volume",
+      "pitch": "Pitch",
+      "min_distance": "Min Distance",
+      "max_distance": "Max Distance"
+    },
+    "box_collider": {
+      "card": "Box Collider",
+      "half_extents": "Half Extents",
+      "local_offset": "Local Offset"
+    },
+    "sphere_collider": {
+      "card": "Sphere Collider",
+      "radius": "Radius",
+      "local_offset": "Local Offset"
+    },
+    "capsule_collider": {
+      "card": "Capsule Collider",
+      "radius": "Radius",
+      "half_height": "Half Height",
+      "local_offset": "Local Offset"
+    },
+    "convex_collider": {
+      "card": "Convex Collider",
+      "target_lod": "Target LOD",
+      "local_offset": "Local Offset"
+    },
+    "mesh_collider": {
+      "card": "Mesh Collider",
+      "target_lod": "Target LOD",
+      "local_offset": "Local Offset"
+    },
+    "rigid_body": {
+      "card": "Rigid Body",
+      "motion_type": "Motion Type",
+      "motion_static": "Static",
+      "motion_kinematic": "Kinematic",
+      "motion_dynamic": "Dynamic",
+      "mass": "Mass",
+      "friction": "Friction",
+      "restitution": "Restitution",
+      "layer": "Layer"
+    },
+    "model": {
+      "card": "Model Component",
+      "asset": "Model",
+      "none_asset": "None (UINT32_MAX)",
+      "cast_shadow": "Cast Shadow",
+      "receive_shadow": "Receive Shadow"
+    },
+    "animation": {
+      "card": "Animation Component",
+      "speed": "Speed",
+      "clip": "Animation"
+    },
+    "material_override": {
+      "card": "Material Override",
+      "shared_entity": "Shared Entity",
+      "info": "Info",
+      "no_model_info": "No valid ModelComponent found or Model has 0 meshes.",
+      "slot_fmt": "Slot {}"
+    },
+    "pipeline_override": {
+      "card": "Pipeline Override",
+      "shared_entity": "Shared Entity",
+      "info": "Info",
+      "no_model_info": "No valid ModelComponent found or Model has 0 meshes.",
+      "slot_fmt": "Slot {}"
+    }
+  }
+}

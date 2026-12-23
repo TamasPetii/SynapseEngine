@@ -15,51 +15,71 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #include "DirectionLightView.h"
-#include "Editor/Manager/EditorIcons.h"
-#include "Editor/Widgets/CardWidget.h"
-#include "Editor/Widgets/PropertyGrid.h"
-#include <imgui.h>
+#include "Editor/Widgets/New/UiWidgets.h"
 
-namespace Syn {
-
+namespace Syn
+{
     void DirectionLightView::Draw(DirectionLightViewModel& vm) {
         DirectionLightState state = vm.GetState();
-
         if (!state.hasComponent) return;
 
-        constexpr const char* CardTitle = "Directional Light";
-        if (Syn::UI::BeginCard(CardTitle, SYN_ICON_SUN, _isCardOpen))
-        {
-            if (Syn::UI::BeginPropertyGrid("LightPropsGrid"))
-            {
-                if (Syn::UI::PropertyColor3("Color", state.color)) {
-                    vm.Dispatch(SetLightColorIntent{ state.color, !ImGui::IsItemDeactivatedAfterEdit() });
-                }
+        const auto& lightKeys = keys.inspector.direction_light;
 
-                if (Syn::UI::PropertyDragFloat("Strength", state.strength, 0.05f, 0.0f, 1000.0f, "%.2f")) {
-                    vm.Dispatch(SetLightStrengthIntent{ state.strength, !ImGui::IsItemDeactivatedAfterEdit() });
-                }
+        UI::PropertyCard({
+            .title = lightKeys.card,
+            .icon  = UI::Icon::Sun,
+        }, [&](UI::PropertyScope& g) {
+            g.Color3({
+                .label         = lightKeys.color,
+                .value         = state.color,
+                .onChange      = [&](glm::vec3 v) { vm.Dispatch(SetLightColorIntent{ v, true }); },
+                .onDeactivated = [&](glm::vec3 v) { vm.Dispatch(SetLightColorIntent{ v, false }); },
+            });
 
-                Syn::UI::PropertySeparator();
+            g.DragFloat({
+                .label         = lightKeys.strength,
+                .value         = state.strength,
+                .speed         = 0.05f,
+                .min           = 0.0f,
+                .max           = 1000.0f,
+                .format        = "%.2f",
+                .onChange      = [&](float v) { vm.Dispatch(SetLightStrengthIntent{ v, true }); },
+                .onDeactivated = [&](float v) { vm.Dispatch(SetLightStrengthIntent{ v, false }); },
+            });
 
-                bool useShadow = state.useShadow;
-                if (Syn::UI::PropertyCheckbox("Cast Shadows", useShadow)) {
-                    vm.Dispatch(SetLightUseShadowIntent{ useShadow });
-                }
+            g.Separator();
 
-                if (useShadow) {
-                    if (Syn::UI::PropertyDragFloat("Shadow Distance", state.shadowFarPlane, 1.0f, 10.0f, 5000.0f, "%.1f", 1)) {
-                        vm.Dispatch(SetShadowFarPlaneIntent{ state.shadowFarPlane, !ImGui::IsItemDeactivatedAfterEdit() });
-                    }
+            g.Checkbox({
+                .label    = lightKeys.cast_shadows,
+                .value    = state.useShadow,
+                .onChange = [&](bool v) { vm.Dispatch(SetLightUseShadowIntent{ v }); },
+            });
 
-                    if (Syn::UI::PropertyDragFloat4("Cascade Splits", state.cascadeSplits, 0.01f, 0.0f, 1.0f, "%.3f", 1)) {
-                        vm.Dispatch(SetCascadeSplitsIntent{ state.cascadeSplits, !ImGui::IsItemDeactivatedAfterEdit() });
-                    }
-                }
+            if (state.useShadow) {
+                g.Indent([&] {
+                    g.DragFloat({
+                        .label         = lightKeys.shadow_distance,
+                        .value         = state.shadowFarPlane,
+                        .speed         = 1.0f,
+                        .min           = 10.0f,
+                        .max           = 5000.0f,
+                        .format        = "%.1f",
+                        .onChange      = [&](float v) { vm.Dispatch(SetShadowFarPlaneIntent{ v, true }); },
+                        .onDeactivated = [&](float v) { vm.Dispatch(SetShadowFarPlaneIntent{ v, false }); },
+                    });
 
-                Syn::UI::EndPropertyGrid();
+                    g.DragVec4({
+                        .label         = lightKeys.cascade_splits,
+                        .value         = state.cascadeSplits,
+                        .speed         = 0.01f,
+                        .min           = 0.0f,
+                        .max           = 1.0f,
+                        .format        = "%.3f",
+                        .onChange      = [&](glm::vec4 v) { vm.Dispatch(SetCascadeSplitsIntent{ v, true }); },
+                        .onDeactivated = [&](glm::vec4 v) { vm.Dispatch(SetCascadeSplitsIntent{ v, false }); },
+                    });
+                });
             }
-        }
-        Syn::UI::EndCard();
+        });
     }
 }

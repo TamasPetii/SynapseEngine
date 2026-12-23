@@ -15,704 +15,937 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #include "SettingsView.h"
-#include "Editor/Manager/EditorIcons.h"
+#include "Editor/Widgets/New/UiWidgets.h"
 #include "Engine/Render/ComputeGroupSize.h"
-#include "Editor/Widgets/CardWidget.h"
-#include "Editor/Widgets/Controls.h"
-#include "Editor/Widgets/PropertyGrid.h"
-#include "Editor/Widgets/Vector3Widget.h"
-#include "Editor/Style/EditorTheme.h"
 #include <algorithm>
-#include <imgui.h>
-#include <string>
-#include <glm/glm.hpp>
-#include <glm/gtc/type_ptr.hpp>
+#include <array>
+#include <cstdint>
+#include <span>
 
-namespace Syn {
-
+namespace Syn
+{
     void SettingsView::Draw(SettingsViewModel& vm) {
         SettingsState state = vm.GetState();
         SceneSettings settings = state.sceneSettings;
         bool changed = false;
 
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8, 8));
-        const ImGuiWindowFlags windowFlags = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse;
+        UI::InspectorWindow({
+            .title = keys.settings.window,
+            .icon  = UI::Icon::Sliders,
+        }, [&] {
+            DrawGlobalPipelineCard(settings, changed);
+            DrawCullingCard(settings, changed);
+            DrawPostProcessingCard(settings, changed);
+            DrawDebugCard(settings, changed);
+        });
 
-        if (ImGui::Begin(SYN_ICON_SLIDERS_H " Graphics & Environment", nullptr, windowFlags)) {
+        if (changed) vm.Dispatch(UpdateSceneSettingsIntent{ settings });
+    }
 
-            Syn::UI::CardExpandCommand expandCmd = Syn::UI::CardExpandCommand::None;
-            RenderTopBar(expandCmd);
+    void SettingsView::DrawGlobalPipelineCard(SceneSettings& settings, bool& changed) {
+        const auto& pipe = keys.settings.pipeline;
+        const auto& fw = pipe.fwplus;
 
-            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(4.0f, 4.0f));
-            if (ImGui::BeginChild("##SettingsCardsScroll", ImVec2(0.0f, 0.0f), ImGuiChildFlags_AlwaysUseWindowPadding)) {
-                Syn::UI::ScopedCardExpandCommand expandScope(expandCmd);
+        static const std::array<UI::SelectOption<RenderResolutionPreset>, 5> resolutionOptions{{
+            { RenderResolutionPreset::Viewport, pipe.resolution.viewport },
+            { RenderResolutionPreset::FullHD,   pipe.resolution.full_hd  },
+            { RenderResolutionPreset::QHD_2K,   pipe.resolution.qhd_2k   },
+            { RenderResolutionPreset::UHD_4K,   pipe.resolution.uhd_4k   },
+            { RenderResolutionPreset::UHD_8K,   pipe.resolution.uhd_8k   },
+        }};
 
-            auto getCardState = [this](const std::string& name) -> bool& {
-                if (_cardStates.find(name) == _cardStates.end()) _cardStates[name] = true;
-                return _cardStates[name];
-                };
+        static const std::array<UI::SelectOption<ViewportDisplayMode>, 2> displayModeOptions{{
+            { ViewportDisplayMode::AspectFit,    pipe.scaling.aspect_fit },
+            { ViewportDisplayMode::FillViewport, pipe.scaling.fill       },
+        }};
 
-            constexpr const char* CardGlobalPipelineTitle = "Global Pipeline";
-            if (Syn::UI::BeginCard(CardGlobalPipelineTitle, SYN_ICON_GLOBE, getCardState(CardGlobalPipelineTitle))) {
+        static const std::array<UI::SelectOption<PipelineType>, 2> pipelineOptions{{
+            { PipelineType::Deferred,    pipe.deferred     },
+            { PipelineType::ForwardPlus, pipe.forward_plus },
+        }};
 
-                if (Syn::UI::BeginPropertyGrid("GlobalPipelineGrid")) {
-                    Syn::UI::PropertySectionHeader("Output & Pipeline");
+        static const std::array<UI::SelectOption<uint32_t>, 4> msaaOptions{{
+            { 1u, pipe.msaa_1x },
+            { 2u, UI::Raw("2x") },
+            { 4u, UI::Raw("4x") },
+            { 8u, UI::Raw("8x") },
+        }};
 
-                    const char* resolutionNames[] = {
-                        "Viewport",
-                        "FullHD (1920x1080)",
-                        "2K (2560x1440)",
-                        "4K (3840x2160)",
-                        "8K (7680x4320)"
-                    };
-                    int currentResolution = (int)settings.lighting.renderResolution;
+        static const std::array<UI::SelectOption<ForwardPlusTechnique>, 6> techniqueOptions{{
+            { ForwardPlusTechnique::DHBAC, fw.tech.dhbac },
+            { ForwardPlusTechnique::DHAC,  fw.tech.dhac  },
+            { ForwardPlusTechnique::DBAC,  fw.tech.dbac  },
+            { ForwardPlusTechnique::DBBC,  fw.tech.dbbc  },
+            { ForwardPlusTechnique::DBC,   fw.tech.dbc   },
+            { ForwardPlusTechnique::VFC,   fw.tech.vfc   },
+        }};
 
-                    Syn::UI::BeginProperty("Render Resolution");
-                    if (ImGui::Combo("##RenderResolution", &currentResolution, resolutionNames, IM_ARRAYSIZE(resolutionNames))) {
-                        settings.lighting.renderResolution = (RenderResolutionPreset)currentResolution;
-                        changed = true;
-                    }
+        static const std::array<UI::SelectOption<ClusterLightCullingAlgorithm>, 4> cullingAlgoOptions{{
+            { ClusterLightCullingAlgorithm::DoubleCulling, fw.algo.double_culling },
+            { ClusterLightCullingAlgorithm::RadixSort,     fw.algo.radix_sort     },
+            { ClusterLightCullingAlgorithm::Bitmatrix,     fw.algo.bitmatrix      },
+            { ClusterLightCullingAlgorithm::LinkedList,    fw.algo.linked_list    },
+        }};
 
-                    const char* displayModeNames[] = {
-                        "Aspect Fit",
-                        "Fill Viewport"
-                    };
-                    int currentDisplayMode = (int)settings.lighting.viewportDisplayMode;
+        static const std::array<UI::SelectOption<ClusterLightCullingShape>, 2> cullingShapeOptions{{
+            { ClusterLightCullingShape::Volume,  fw.shape.volume  },
+            { ClusterLightCullingShape::Frustum, fw.shape.frustum },
+        }};
 
-                    Syn::UI::BeginProperty("Viewport Scaling");
-                    if (ImGui::Combo("##ViewportScaling", &currentDisplayMode, displayModeNames, IM_ARRAYSIZE(displayModeNames))) {
-                        settings.lighting.viewportDisplayMode = (ViewportDisplayMode)currentDisplayMode;
-                        changed = true;
-                    }
+        static const std::array<UI::SelectOption<ClusterLightDispatchMode>, 2> dispatchModeOptions{{
+            { ClusterLightDispatchMode::Collaborative, fw.dispatch.collaborative },
+            { ClusterLightDispatchMode::Native,        fw.dispatch.native        },
+        }};
 
-                    const char* pipelineNames[] = { "Deferred", "Forward+" };
-                    int currentPipeline = (int)settings.lighting.pipelineType;
+        static const std::array<UI::SelectOption<ClusterCollaborativeThreadCount>, 2> collabThreadOptions{{
+            { ClusterCollaborativeThreadCount::Threads32, fw.threads.threads_32 },
+            { ClusterCollaborativeThreadCount::Threads64, fw.threads.threads_64 },
+        }};
 
-                    Syn::UI::BeginProperty("Pipeline Architecture");
-                    if (ImGui::Combo("##Pipeline", &currentPipeline, pipelineNames, IM_ARRAYSIZE(pipelineNames))) {
-                        settings.lighting.pipelineType = (PipelineType)currentPipeline;
-                        changed = true;
-                    }
+        static const std::array<UI::SelectOption<ClusterSlicingMode>, 2> slicingModeOptions{{
+            { ClusterSlicingMode::Logarithmic, fw.slicing.logarithmic },
+            { ClusterSlicingMode::Linear,      fw.slicing.linear      },
+        }};
 
-                    if (settings.lighting.pipelineType == PipelineType::ForwardPlus)
-                    {
-                        const char* msaaNames[] = { "1x (Off)", "2x", "4x", "8x" };
-                        const uint32_t msaaValues[] = { 1, 2, 4, 8 };
-                        int currentMsaaIndex = 0;
-                        for (int i = 0; i < IM_ARRAYSIZE(msaaValues); ++i) {
-                            if (settings.lighting.msaaSamples == msaaValues[i]) {
-                                currentMsaaIndex = i;
-                                break;
-                            }
-                        }
+        static const std::array<UI::SelectOption<uint32_t>, 7> tileSizeOptions{{
+            { ComputeGroupSize::Image8D,   UI::Raw("8")   },
+            { ComputeGroupSize::Image16D,  UI::Raw("16")  },
+            { ComputeGroupSize::Image32D,  UI::Raw("32")  },
+            { ComputeGroupSize::Image64D,  UI::Raw("64")  },
+            { ComputeGroupSize::Image128D, UI::Raw("128") },
+            { ComputeGroupSize::Image256D, UI::Raw("256") },
+            { ComputeGroupSize::Image512D, UI::Raw("512") },
+        }};
 
-                        Syn::UI::BeginProperty("MSAA Samples");
-                        if (ImGui::Combo("##FwPlusMsaa", &currentMsaaIndex, msaaNames, IM_ARRAYSIZE(msaaNames))) {
-                            settings.lighting.msaaSamples = msaaValues[currentMsaaIndex];
-                            changed = true;
-                        }
+        static const std::array<UI::SelectOption<uint32_t>, 9> maxSliceOptions{{
+            { 1u,  UI::Raw("1")  },
+            { 2u,  UI::Raw("2")  },
+            { 4u,  UI::Raw("4")  },
+            { 8u,  UI::Raw("8")  },
+            { 16u, UI::Raw("16") },
+            { 24u, UI::Raw("24") },
+            { 32u, UI::Raw("32") },
+            { 48u, UI::Raw("48") },
+            { 64u, UI::Raw("64") },
+        }};
 
-                        Syn::UI::PropertySeparator();
-                        Syn::UI::PropertySectionHeader("Forward+ Clustering");
+        static const std::array<UI::SelectOption<uint32_t>, 10> hizSampleMipOptions{{
+            { 0u, UI::Raw("Mip 0 (1x1)")     },
+            { 1u, UI::Raw("Mip 1 (2x2)")     },
+            { 2u, UI::Raw("Mip 2 (4x4)")     },
+            { 3u, UI::Raw("Mip 3 (8x8)")     },
+            { 4u, UI::Raw("Mip 4 (16x16)")   },
+            { 5u, UI::Raw("Mip 5 (32x32)")   },
+            { 6u, UI::Raw("Mip 6 (64x64)")   },
+            { 7u, UI::Raw("Mip 7 (128x128)") },
+            { 8u, UI::Raw("Mip 8 (256x256)") },
+            { 9u, UI::Raw("Mip 9 (512x512)") },
+        }};
 
-                        const char* techniqueNames[] = {
-                            "DHBAC (Synapse)",
-                            "DHAC (Synapse)",
-                            "DBAC (Synapse)",
-                            "DBBC (Wicked)",
-                            "DBC (Harada)",
-                            "VFC (DOOM)"
-                        };
+        auto& lighting = settings.lighting;
 
-                        int currentTechnique = (int)settings.lighting.forwardPlusTechnique;
+        UI::PropertyCard({
+            .title   = pipe.card,
+            .icon    = UI::Icon::Globe,
+            .changed = &changed,
+        }, [&](UI::PropertyScope& g) {
+            g.Section(pipe.output_section, [&] {
+                g.Select<RenderResolutionPreset>({
+                    .label   = pipe.render_resolution,
+                    .bind    = &lighting.renderResolution,
+                    .options = resolutionOptions,
+                });
 
-                        Syn::UI::BeginProperty("Technique", 1);
+                g.Select<ViewportDisplayMode>({
+                    .label   = pipe.viewport_scaling,
+                    .bind    = &lighting.viewportDisplayMode,
+                    .options = displayModeOptions,
+                });
 
-                        const float buttonSize = ImGui::GetFrameHeight();
-                        const float spacing = ImGui::GetStyle().ItemInnerSpacing.x;
+                g.Select<PipelineType>({
+                    .label   = pipe.architecture,
+                    .bind    = &lighting.pipelineType,
+                    .options = pipelineOptions,
+                });
 
-                        ImGui::PushStyleColor(ImGuiCol_Text, Syn::UI::GetTheme().palette.error);
-                        if (ImGui::Button("?##TechHelp", ImVec2(buttonSize, buttonSize))) {
-                            ImGui::OpenPopup("ForwardPlusHelpPopup");
-                        }
-                        ImGui::PopStyleColor();
-                        const bool isHelpHovered = ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort);
+                if (lighting.pipelineType == PipelineType::ForwardPlus) {
+                    g.Select<uint32_t>({
+                        .label   = pipe.msaa,
+                        .bind    = &lighting.msaaSamples,
+                        .options = msaaOptions,
+                    });
+                }
+            });
 
-                        ImGui::SameLine(0.0f, spacing);
-                        ImGui::SetNextItemWidth(-FLT_MIN);
-                        if (ImGui::Combo("##FwPlusTechnique", &currentTechnique, techniqueNames, IM_ARRAYSIZE(techniqueNames))) {
-                            settings.lighting.forwardPlusTechnique = (ForwardPlusTechnique)currentTechnique;
-                            changed = true;
-                        }
+            g.Separator();
 
-                        auto drawHelpContent = []() {
-                            const auto& p = Syn::UI::GetTheme().palette;
-                            const ImVec4 synBlue = p.accentText;
-                            const ImVec4 synRed = p.error;
+            if (lighting.pipelineType == PipelineType::ForwardPlus) {
+                g.Section(fw.section, [&] {
+                    g.Indent([&] {
+                        g.Custom(fw.technique, [&] {
+                            UI::IconButton({
+                                .icon      = "?",
+                                .iconColor = UI::ResolveToneColor(UI::TextTone::Error),
+                                .onClick   = [&] { UI::OpenPopup(fw.help.title.id); },
+                            });
 
-                            ImGui::PushTextWrapPos(ImGui::GetFontSize() * 42.0f);
-                            ImGui::TextColored(synRed, "Forward+ Light Culling Techniques:");
-                            ImGui::Separator();
+                            UI::OnHover([&] {
+                                UI::Tooltip([&] { DrawForwardPlusHelpContent(); });
+                            });
 
-                            auto drawTechItem = [&](const char* title, const char* desc) {
-                                ImGui::PushStyleColor(ImGuiCol_Text, synBlue);
-                                ImGui::Bullet();
-                                ImGui::PopStyleColor();
+                            UI::SameLine(4.0f);
+                            UI::FillWidth();
 
-                                ImGui::BeginGroup();
-                                ImGui::TextColored(synBlue, "%s", title);
-                                ImGui::TextUnformatted(desc);
-                                ImGui::EndGroup();
-                                };
+                            g.Mark(UI::Select<ForwardPlusTechnique>({
+                                .bind    = &lighting.forwardPlusTechnique,
+                                .options = techniqueOptions,
+                            }));
 
-                            drawTechItem(
-                                "DHBAC [Dual-HiZ Bitmask Adaptive Clustered - Synapse Engine]:",
-                                "Opaque Dual-HiZ O(1) tile min/max + configurable-mip Hi-Z occupancy bitmask emitting compact clusters only for occupied slices."
-                            );
-                            ImGui::Spacing();
+                            UI::Popup({
+                                .id = fw.help.title.id,
+                            }, [&] {
+                                DrawForwardPlusHelpContent();
+                            });
+                        });
 
-                            drawTechItem(
-                                "DHAC [Dual-HiZ Adaptive Clustered - Synapse Engine]:",
-                                "Adaptive Z-sliced clustering using O(1) Min/Max Dual-HiZ pyramid lookups."
-                            );
-                            ImGui::Spacing();
+                        g.Select<ClusterLightCullingAlgorithm>({
+                            .label   = fw.culling_path,
+                            .bind    = &lighting.clusterLightCullingAlgorithm,
+                            .options = cullingAlgoOptions,
+                        });
 
-                            drawTechItem(
-                                "DBAC [Depth-Bounded Adaptive Clustered - Synapse Engine]:",
-                                "Adaptive Z-sliced clustering using per-tile raw depth-buffer min/max reduction."
-                            );
-                            ImGui::Spacing();
+                        g.Select<ClusterLightCullingShape>({
+                            .label   = fw.culling_shape,
+                            .bind    = &lighting.clusterLightCullingShape,
+                            .options = cullingShapeOptions,
+                        });
 
-                            drawTechItem(
-                                "DBBC [Depth-Bounded Bitmask Clustered - Wicked Engine]:",
-                                "Single depth-bounded tile frustum combined with 2.5D depth-slice bitmask culling."
-                            );
-                            ImGui::Spacing();
+                        g.Select<ClusterLightDispatchMode>({
+                            .label   = fw.dispatch_mode,
+                            .bind    = &lighting.clusterLightDispatchMode,
+                            .options = dispatchModeOptions,
+                        });
 
-                            drawTechItem(
-                                "DBC [Depth-Bounded Clustered - Harada 2012]:",
-                                "Classic depth-bounded Forward+ building a single min/max frustum per tile."
-                            );
-                            ImGui::Spacing();
+                        g.Select<ClusterCollaborativeThreadCount>({
+                            .label   = fw.collab_threads,
+                            .bind    = &lighting.clusterCollaborativeThreadCount,
+                            .options = collabThreadOptions,
+                        });
 
-                            drawTechItem(
-                                "VFC [View-Frustum Clustered - DOOM 2016]:",
-                                "Full camera view-frustum 3D grid partitioning in X/Y/Z without depth bounds."
-                            );
+                        g.Select<ClusterSlicingMode>({
+                            .label   = fw.slicing_mode,
+                            .bind    = &lighting.clusterSlicingMode,
+                            .options = slicingModeOptions,
+                        });
 
-                            ImGui::PopTextWrapPos();
-                            };
+                        g.Select<uint32_t>({
+                            .label   = fw.tile_size,
+                            .bind    = &lighting.tileSize,
+                            .options = tileSizeOptions,
+                        });
 
-                        if (isHelpHovered) {
-                            ImGui::BeginTooltip();
-                            drawHelpContent();
-                            ImGui::EndTooltip();
-                        }
+                        g.Select<uint32_t>({
+                            .label   = fw.max_slices,
+                            .bind    = &lighting.maxSlicesPerTile,
+                            .options = maxSliceOptions,
+                        });
 
-                        if (ImGui::BeginPopup("ForwardPlusHelpPopup")) {
-                            drawHelpContent();
-                            ImGui::EndPopup();
-                        }
-
-                        const char* cullingAlgoNames[] = {
-                            "Double Culling",
-                            "Radix Sort",
-                            "Bitmatrix",
-                            "Linked List"
-                        };
-                        int currentAlgo = (int)settings.lighting.clusterLightCullingAlgorithm;
-
-                        Syn::UI::BeginProperty("Light Culling Path", 1);
-                        if (ImGui::Combo("##FwPlusLightCullingAlgo", &currentAlgo, cullingAlgoNames, IM_ARRAYSIZE(cullingAlgoNames))) {
-                            settings.lighting.clusterLightCullingAlgorithm = (ClusterLightCullingAlgorithm)currentAlgo;
-                            changed = true;
-                        }
-
-                        const char* cullingShapeNames[] = {
-                            "Volume (AABB / Cone)",
-                            "Frustum (6 Planes)"
-                        };
-                        int currentCullingShape = (int)settings.lighting.clusterLightCullingShape;
-
-                        Syn::UI::BeginProperty("Cluster Culling Shape", 1);
-                        if (ImGui::Combo("##FwPlusCullingShape", &currentCullingShape, cullingShapeNames, IM_ARRAYSIZE(cullingShapeNames))) {
-                            settings.lighting.clusterLightCullingShape = (ClusterLightCullingShape)currentCullingShape;
-                            changed = true;
-                        }
-
-                        const char* dispatchModeNames[] = {
-                            "Collaborative",
-                            "Native 1 Thread"
-                        };
-                        int currentDispatchMode = (int)settings.lighting.clusterLightDispatchMode;
-
-                        Syn::UI::BeginProperty("Light Dispatch Mode", 1);
-                        if (ImGui::Combo("##FwPlusLightDispatchMode", &currentDispatchMode, dispatchModeNames, IM_ARRAYSIZE(dispatchModeNames))) {
-                            settings.lighting.clusterLightDispatchMode = (ClusterLightDispatchMode)currentDispatchMode;
-                            changed = true;
-                        }
-
-                        const char* collabThreadNames[] = {
-                            "32 Threads",
-                            "64 Threads"
-                        };
-                        int currentCollabThreads = (int)settings.lighting.clusterCollaborativeThreadCount;
-
-                        Syn::UI::BeginProperty("Collab Thread Count", 1);
-                        if (ImGui::Combo("##FwPlusCollabThreads", &currentCollabThreads, collabThreadNames, IM_ARRAYSIZE(collabThreadNames))) {
-                            settings.lighting.clusterCollaborativeThreadCount = (ClusterCollaborativeThreadCount)currentCollabThreads;
-                            changed = true;
-                        }
-
-                        const char* slicingModeNames[] = {
-                            "Logarithmic",
-                            "Linear"
-                        };
-                        int currentSlicingMode = (int)settings.lighting.clusterSlicingMode;
-
-                        Syn::UI::BeginProperty("Cluster Slicing Mode", 1);
-                        if (ImGui::Combo("##FwPlusSlicingMode", &currentSlicingMode, slicingModeNames, IM_ARRAYSIZE(slicingModeNames))) {
-                            settings.lighting.clusterSlicingMode = (ClusterSlicingMode)currentSlicingMode;
-                            changed = true;
-                        }
-
-                        const char* sliderNames[] = { "8", "16", "32", "64", "128", "256", "512" };
-
-                        const uint32_t sizes[] = {
-                            ComputeGroupSize::Image8D,
-                            ComputeGroupSize::Image16D,
-                            ComputeGroupSize::Image32D,
-                            ComputeGroupSize::Image64D,
-                            ComputeGroupSize::Image128D,
-                            ComputeGroupSize::Image256D,
-                            ComputeGroupSize::Image512D
-                        };
-
-                        int currentTileSizeIndex = 2; // default 32
-                        for (int i = 0; i < IM_ARRAYSIZE(sizes); ++i) {
-                            if (settings.lighting.tileSize == sizes[i]) {
-                                currentTileSizeIndex = i; break;
-                            }
-                        }
-
-                        Syn::UI::BeginProperty("Compute Tile Size", 1);
-                        if (ImGui::Combo("##TileSize", &currentTileSizeIndex, sliderNames, IM_ARRAYSIZE(sliderNames))) {
-                            settings.lighting.tileSize = sizes[currentTileSizeIndex];
-                            changed = true;
-                        }
-
-                        const char* maxSliceNames[] = { "1", "2", "4", "8", "16", "24", "32", "48", "64" };
-                        const uint32_t maxSliceValues[] = { 1, 2, 4, 8, 16, 24, 32, 48, 64 };
-                        int currentMaxSlicesIndex = 6; // default 32
-                        for (int i = 0; i < IM_ARRAYSIZE(maxSliceValues); ++i) {
-                            if (settings.lighting.maxSlicesPerTile == maxSliceValues[i]) {
-                                currentMaxSlicesIndex = i;
-                                break;
-                            }
-                        }
-
-                        Syn::UI::BeginProperty("Max Slices / Tile", 1);
-                        if (ImGui::Combo("##FwPlusMaxSlices", &currentMaxSlicesIndex, maxSliceNames, IM_ARRAYSIZE(maxSliceNames))) {
-                            settings.lighting.maxSlicesPerTile = maxSliceValues[currentMaxSlicesIndex];
-                            changed = true;
-                        }
-
-                        if (settings.lighting.forwardPlusTechnique == ForwardPlusTechnique::DHBAC) {
-                            const char* hizSampleMipNames[] = {
-                                "Mip 0 (1x1)",
-                                "Mip 1 (2x2)",
-                                "Mip 2 (4x4)",
-                                "Mip 3 (8x8)",
-                                "Mip 4 (16x16)",
-                                "Mip 5 (32x32)",
-                                "Mip 6 (64x64)",
-                                "Mip 7 (128x128)",
-                                "Mip 8 (256x256)",
-                                "Mip 9 (512x512)"
-                            };
-
+                        if (lighting.forwardPlusTechnique == ForwardPlusTechnique::DHBAC) {
                             int maxAllowedMip = 0;
-                            uint32_t ts = settings.lighting.tileSize;
-                            while (ts > 1u && maxAllowedMip < IM_ARRAYSIZE(hizSampleMipNames) - 1) {
-                                ts >>= 1u;
+                            uint32_t tileSize = lighting.tileSize;
+                            while (tileSize > 1u && maxAllowedMip < static_cast<int>(hizSampleMipOptions.size()) - 1) {
+                                tileSize >>= 1u;
                                 ++maxAllowedMip;
                             }
 
-                            int currentSampleMip = std::clamp(static_cast<int>(settings.lighting.dhbacHizSampleMip), 0, maxAllowedMip);
-                            if (currentSampleMip != static_cast<int>(settings.lighting.dhbacHizSampleMip)) {
-                                settings.lighting.dhbacHizSampleMip = static_cast<uint32_t>(currentSampleMip);
+                            const uint32_t clampedMip = static_cast<uint32_t>(std::clamp(static_cast<int>(lighting.dhbacHizSampleMip), 0, maxAllowedMip));
+                            if (clampedMip != lighting.dhbacHizSampleMip) {
+                                lighting.dhbacHizSampleMip = clampedMip;
                                 changed = true;
                             }
 
-                            Syn::UI::BeginProperty("DHBAC Hi-Z Sample Mip", 1);
-                            if (ImGui::Combo("##FwPlusDhbacHizSampleMip", &currentSampleMip, hizSampleMipNames, maxAllowedMip + 1)) {
-                                settings.lighting.dhbacHizSampleMip = static_cast<uint32_t>(currentSampleMip);
-                                changed = true;
-                            }
+                            const auto availableMips = std::span<const UI::SelectOption<uint32_t>>(hizSampleMipOptions).first(static_cast<size_t>(maxAllowedMip + 1));
+
+                            g.Select<uint32_t>({
+                                .label   = fw.dhbac_hiz_mip,
+                                .bind    = &lighting.dhbacHizSampleMip,
+                                .options = availableMips,
+                            });
                         }
 
-                        changed |= Syn::UI::PropertyCheckbox("Opaque Light Culling", settings.lighting.enableForwardPlusOpaqueClustering, 1);
-                        changed |= Syn::UI::PropertyCheckbox("Transparent Light Culling", settings.lighting.enableForwardPlusTransparentClustering, 1);
-                    }
-                    else
-                    {
-                        Syn::UI::PropertySeparator();
-                        Syn::UI::PropertySectionHeader("Deferred Shading");
-                        Syn::UI::BeginProperty("Mode", 1);
-                        ImGui::TextColored(Syn::UI::GetTheme().palette.textMuted, "G-Buffer Pass Active");
-                    }
+                        g.Checkbox({
+                            .label = fw.opaque_culling,
+                            .bind  = &lighting.enableForwardPlusOpaqueClustering,
+                        });
 
-                    Syn::UI::PropertySeparator();
-                    Syn::UI::PropertySectionHeader("Lighting & Shading");
-
-                    changed |= Syn::UI::PropertySliderFloat("Ambient Strength", settings.lighting.ambientStrength, 0.0f, 1.0f);
-                    changed |= Syn::UI::PropertySliderFloat("Emissive Strength", settings.lighting.emissiveStrength, 0.0f, 10.0f);
-                    changed |= Syn::UI::PropertyCheckbox("Emissive AO", settings.lighting.enableEmissiveAo);
-                    changed |= Syn::UI::PropertyCheckbox("Directional Lights", settings.lighting.enableDirectionalLights);
-                    changed |= Syn::UI::PropertyCheckbox("Point Lights", settings.lighting.enablePointLights);
-                    changed |= Syn::UI::PropertyCheckbox("Spot Lights", settings.lighting.enableSpotLights);
-
-                    Syn::UI::EndPropertyGrid();
-                }
+                        g.Checkbox({
+                            .label = fw.transparent_culling,
+                            .bind  = &lighting.enableForwardPlusTransparentClustering,
+                        });
+                    });
+                });
+            } else {
+                g.Section(pipe.deferred_info.section, [&] {
+                    g.Indent([&] {
+                        g.ReadOnly({
+                            .label = pipe.deferred_info.mode,
+                            .value = pipe.deferred_info.gbuffer_active,
+                            .tone  = UI::TextTone::Muted,
+                        });
+                    });
+                });
             }
 
-            Syn::UI::EndCard();
-
-            constexpr const char* CardCullingTitle = "Culling & Optimization";
-            if (Syn::UI::BeginCard(CardCullingTitle, SYN_ICON_CROP, getCardState(CardCullingTitle))) {
-
-                if (Syn::UI::BeginPropertyGrid("CullingGrid")) {
-
-                    Syn::UI::PropertySectionHeader("Hardware Culling Devices");
-
-                    const char* deviceNames[] = { SYN_ICON_MICROCHIP " CPU", SYN_ICON_DESKTOP " GPU" };
-
-                    auto DrawDeviceProperty = [&](const char* label, CullingDeviceType& device) {
-                        int currentDevice = (int)device;
-                        Syn::UI::BeginProperty(label);
-                        if (ImGui::Combo(std::string("##" + std::string(label)).c_str(), &currentDevice, deviceNames, IM_ARRAYSIZE(deviceNames))) {
-                            device = (CullingDeviceType)currentDevice;
-                            return true;
-                        }
-                        return false;
-                        };
-
-                    changed |= DrawDeviceProperty("Main Geometry Culling", settings.culling.geometryCullingDevice);
-                    changed |= DrawDeviceProperty("DirLight Shadow Culling", settings.culling.directionLightShadowCullingDevice);
-                    changed |= DrawDeviceProperty("Point Light Culling", settings.culling.pointLightCullingDevice);
-                    changed |= DrawDeviceProperty("PointLight Shadow Culling", settings.culling.pointLightShadowCullingDevice);
-                    changed |= DrawDeviceProperty("Spot Light Culling", settings.culling.spotLightCullingDevice);
-                    changed |= DrawDeviceProperty("SpotLight Shadow Culling", settings.culling.spotLightShadowCullingDevice);
-
-                    Syn::UI::PropertySeparator();
-
-                    Syn::UI::PropertySectionHeader("Spatial Acceleration Structures");
-
-                    const char* spatialAccNames[] = { "None", "Static BVH", "Morton BVH" };
-                    auto DrawSpatialAccProperty = [&](const char* label, SpatialAccelerationType& type) {
-                        int currentType = (int)type;
-                        Syn::UI::BeginProperty(label);
-                        if (ImGui::Combo(std::string("##" + std::string(label)).c_str(), &currentType, spatialAccNames, IM_ARRAYSIZE(spatialAccNames))) {
-                            type = (SpatialAccelerationType)currentType;
-                            return true;
-                        }
-                        return false;
-                        };
-
-                    changed |= DrawSpatialAccProperty("Main Geometry", settings.culling.geometrySpatialAcceleration);
-                    changed |= DrawSpatialAccProperty("DirLight Shadow", settings.culling.directionLightShadowSpatialAcceleration);
-                    changed |= DrawSpatialAccProperty("SpotLight Shadow", settings.culling.spotLightShadowSpatialAcceleration);
-                    changed |= DrawSpatialAccProperty("PointLight Shadow", settings.culling.pointLightShadowSpatialAcceleration);
-
-                    Syn::UI::PropertySeparator();
-
-                    changed |= Syn::UI::PropertyCheckbox("Global Frustum Culling", settings.culling.enableFrustumCulling);
-                    if (settings.culling.enableFrustumCulling) {
-                        changed |= Syn::UI::PropertyCheckbox("Chunk Level##Frustum", settings.culling.enableChunkFrustumCulling, 1);
-                        changed |= Syn::UI::PropertyCheckbox("Model Level##Frustum", settings.culling.enableModelFrustumCulling, 1);
-                        changed |= Syn::UI::PropertyCheckbox("Mesh Level##Frustum", settings.culling.enableMeshFrustumCulling, 1);
-                        changed |= Syn::UI::PropertyCheckbox("Meshlet Level##Frustum", settings.culling.enableMeshletFrustumCulling, 1);
-                        changed |= Syn::UI::PropertyCheckbox("Point Lights##Frustum", settings.culling.enablePointLightFrustumCulling, 1);
-                        changed |= Syn::UI::PropertyCheckbox("Spot Lights##Frustum", settings.culling.enableSpotLightFrustumCulling, 1);
-                    }
-
-                    Syn::UI::PropertySeparator();
-
-                    changed |= Syn::UI::PropertyCheckbox("Global Occlusion Culling (Hi-Z)", settings.culling.enableOcclusionCulling);
-                    if (settings.culling.enableOcclusionCulling) {
-                        changed |= Syn::UI::PropertyCheckbox("Build Hi-Z Depth Pyramid", settings.culling.enableHiz, 1);
-                        changed |= Syn::UI::PropertyCheckbox("Chunk Level##Occlusion", settings.culling.enableChunkOcclusionCulling, 1);
-                        changed |= Syn::UI::PropertyCheckbox("Model Level##Occlusion", settings.culling.enableModelOcclusionCulling, 1);
-                        changed |= Syn::UI::PropertyCheckbox("Mesh Level##Occlusion", settings.culling.enableMeshOcclusionCulling, 1);
-                        changed |= Syn::UI::PropertyCheckbox("Meshlet Level##Occlusion", settings.culling.enableMeshletOcclusionCulling, 1);
-                        changed |= Syn::UI::PropertyCheckbox("Point Lights##Occlusion", settings.culling.enablePointLightOcclusionCulling, 1);
-                        changed |= Syn::UI::PropertyCheckbox("Spot Lights##Occlusion", settings.culling.enableSpotLightOcclusionCulling, 1);
-                    }
-
-                    Syn::UI::PropertySeparator();
-
-                    changed |= Syn::UI::PropertyCheckbox("Meshlet Cone Culling", settings.culling.enableMeshletConeCulling);
-
-                    Syn::UI::PropertySeparator();
-
-                    Syn::UI::PropertySectionHeader("Dynamic LOD");
-                    changed |= Syn::UI::PropertyCheckbox("Main Geometry##DynamicLod", settings.culling.enableGeometryDynamicLod);
-                    changed |= Syn::UI::PropertyCheckbox("DirLight Shadow##DynamicLod", settings.culling.enableDirectionLightShadowDynamicLod);
-                    changed |= Syn::UI::PropertyCheckbox("PointLight Shadow##DynamicLod", settings.culling.enablePointLightShadowDynamicLod);
-                    changed |= Syn::UI::PropertyCheckbox("SpotLight Shadow##DynamicLod", settings.culling.enableSpotLightShadowDynamicLod);
-
-                    Syn::UI::EndPropertyGrid();
-                }
-            }
-            Syn::UI::EndCard();
-
-            constexpr const char* CardPostProcessingTitle = "Post-Processing & Effects";
-            if (Syn::UI::BeginCard(CardPostProcessingTitle, SYN_ICON_MAGIC, getCardState(CardPostProcessingTitle))) {
-
-                if (Syn::UI::BeginPropertyGrid("PostProcessGrid")) {
-                    changed |= Syn::UI::PropertyCheckbox("Enable Bloom", settings.postProcess.enableBloom);
-                    if (settings.postProcess.enableBloom) {
-                        changed |= Syn::UI::PropertyDragFloat("Threshold", settings.postProcess.bloomThreshold, 0.01f, 0.0f, 10.0f, "%.3f", 1);
-                        changed |= Syn::UI::PropertyDragFloat("Knee", settings.postProcess.bloomKnee, 0.01f, 0.0f, 1.0f, "%.3f", 1);
-                        changed |= Syn::UI::PropertyDragFloat("Filter Radius", settings.postProcess.bloomFilterRadius, 0.001f, 0.0f, 0.1f, "%.4f", 1);
-                        changed |= Syn::UI::PropertyDragFloat("Exposure", settings.postProcess.bloomExposure, 0.01f, 0.1f, 10.0f, "%.3f", 1);
-                        changed |= Syn::UI::PropertyDragFloat("Strength", settings.postProcess.bloomStrength, 0.01f, 0.0f, 5.0f, "%.3f", 1);
-                    }
-
-                    Syn::UI::PropertySeparator();
-
-                    changed |= Syn::UI::PropertyCheckbox("Enable DP-HVO (SSAO)", settings.postProcess.enableSsao);
-                    if (settings.postProcess.enableSsao) {
-                        changed |= Syn::UI::PropertyCheckbox("Apply to Lights", settings.postProcess.enableSsaoLight, 1);
-                        changed |= Syn::UI::PropertyDragFloat("Radius", settings.postProcess.aoRadius, 0.01f, 0.0f, 100.f, "%.3f", 1);
-                        changed |= Syn::UI::PropertyDragFloat("Intensity", settings.postProcess.aoIntensity, 0.1f, 0.0f, 100.f, "%.3f", 1);
-                        changed |= Syn::UI::PropertyDragFloat("Max Distance", settings.postProcess.maxOcclusionDistance, 0.1f, 0.0f, 100.f, "%.3f", 1);
-                        changed |= Syn::UI::PropertyDragFloat("Depth Sharpness", settings.postProcess.depthSharpness, 0.05f, 0.0f, 100.f, "%.3f", 1);
-                        changed |= Syn::UI::PropertyDragFloat("Bias", settings.postProcess.bias, 0.001f, 0.0f, 100.f, "%.4f", 1);
-
-                        Syn::UI::BeginProperty("Sample Count", 1);
-                        changed |= ImGui::DragInt("##SampleCount", &settings.postProcess.sampleCount, 1.0f, 1, 100);
-                    }
-
-                    Syn::UI::EndPropertyGrid();
-                }
-            }
-            Syn::UI::EndCard();
-
-            /*
-            constexpr const char* CardEnvironmentTitle = "Environment Settings";
-            if (Syn::UI::BeginCard(CardEnvironmentTitle, SYN_ICON_SUN, getCardState(CardEnvironmentTitle))) {
-                if (Syn::UI::BeginPropertyGrid("EnvironmentGrid")) {
-                    drawSectionHeader("Skybox Render");
-
-                    changed |= Syn::UI::PropertyCheckbox("Enable Sky", settings.environment.enableSky);
-
-                    if (settings.environment.enableSky) {
-                        const char* skyModes[] = { "None", "Equirectangular", "Octahedral", "Procedural" };
-                        int currentMode = (int)settings.environment.skyMode;
-                        Syn::UI::BeginProperty("Sky Mode");
-                        if (ImGui::Combo("##SkyMode", &currentMode, skyModes, IM_ARRAYSIZE(skyModes))) {
-                            settings.environment.skyMode = (SkyMode)currentMode;
-                            changed = true;
-                        }
-
-                        if (settings.environment.skyMode == SkyMode::EquirectangularTexture || settings.environment.skyMode == SkyMode::OctahedralTexture) {
-
-                            const auto& textures = state.availableSkyTextures;
-                            std::vector<const char*> textureNames;
-                            int currentTextureIdx = -1;
-
-                            textureNames.push_back("None");
-                            if (settings.environment.skyTextureId == UINT32_MAX) currentTextureIdx = 0;
-
-                            for (int i = 0; i < textures.size(); ++i) {
-                                textureNames.push_back(textures[i].second.c_str());
-                                if (textures[i].first == settings.environment.skyTextureId) {
-                                    currentTextureIdx = i + 1;
-                                }
-                            }
-
-                            Syn::UI::BeginProperty("Sky Texture");
-                            if (ImGui::Combo("##SkyTexture", &currentTextureIdx, textureNames.data(), textureNames.size())) {
-                                if (currentTextureIdx == 0) {
-                                    settings.environment.skyTextureId = UINT32_MAX;
-                                }
-                                else {
-                                    settings.environment.skyTextureId = textures[currentTextureIdx - 1].first;
-                                }
-                                changed = true;
-                            }
-                        }
-
-                        changed |= Syn::UI::PropertyDragFloat("Intensity", settings.environment.skyIntensity, 0.05f, 0.0f, 100.0f, "%.2f", 1);
-                        changed |= Syn::UI::PropertyDragFloat("Exposure", settings.environment.skyExposureEV, 0.05f, -100.0f, 100.0f, "%.2f", 1);
-
-                        Syn::UI::BeginProperty("Tint");
-                        if (ImGui::ColorEdit3("##SkyTint", glm::value_ptr(settings.environment.skyTint), ImGuiColorEditFlags_NoInputs)) {
-                            changed = true;
-                        }
-
-                        Syn::UI::BeginProperty("Rotation");
-                        bool rotDeactivated = false;
-                        if (Syn::UI::DrawVec3Control("SkyRot", settings.environment.skyRotation, 0.0f, rotDeactivated)) {
-                            changed = true;
-                        }
-                    }
-
-                    Syn::UI::PropertySeparator();
-                    drawSectionHeader("Fog & Atmospherics");
-                    changed |= Syn::UI::PropertyCheckbox("Enable Fog", settings.environment.enableFog);
-                    if (settings.environment.enableFog) {
-                        Syn::UI::BeginProperty("Fog Color");
-                        if (ImGui::ColorEdit3("##FogColor", glm::value_ptr(settings.environment.fogColor), ImGuiColorEditFlags_NoInputs)) {
-                            changed = true;
-                        }
-                        changed |= Syn::UI::PropertyDragFloat("Fog Density", settings.environment.fogDensity, 0.001f, 0.0f, 1.0f, "%.4f", 1);
-                    }
-
-                    Syn::UI::EndPropertyGrid();
-                }
-            }
-            Syn::UI::EndCard();
-            */
-
-            constexpr const char* CardDebugTitle = "Debug & Visualization";
-            if (Syn::UI::BeginCard(CardDebugTitle, SYN_ICON_BUG, getCardState(CardDebugTitle))) {
-
-                if (Syn::UI::BeginPropertyGrid("DebugGrid")) {
-                    changed |= Syn::UI::PropertyCheckbox("Enable Debug Camera", settings.debug.useDebugCamera);
-
-                    Syn::UI::PropertySeparator();
-
-                    Syn::UI::PropertySectionHeader("Billboards");
-                    changed |= Syn::UI::PropertyCheckbox("Cameras", settings.debug.enableBillboardCameras);
-                    changed |= Syn::UI::PropertyCheckbox("Directional Lights", settings.debug.enableBillboardDirectionalLights);
-                    changed |= Syn::UI::PropertyCheckbox("Point Lights", settings.debug.enableBillboardPointLights);
-                    changed |= Syn::UI::PropertyCheckbox("Spot Lights", settings.debug.enableBillboardSpotLights);
-
-                    Syn::UI::PropertySeparator();
-
-                    Syn::UI::PropertySectionHeader("Light Wireframes");
-                    changed |= Syn::UI::PropertyCheckbox("Point Light Sphere", settings.debug.enablePointLightSphereWireframe);
-                    changed |= Syn::UI::PropertyCheckbox("Point Light AABB", settings.debug.enablePointLightAabbWireframe);
-                    changed |= Syn::UI::PropertyCheckbox("Spot Light Sphere", settings.debug.enableSpotLightSphereWireframe);
-                    changed |= Syn::UI::PropertyCheckbox("Spot Light AABB", settings.debug.enableSpotLightAabbWireframe);
-                    changed |= Syn::UI::PropertyCheckbox("Spot Light Cone", settings.debug.enableSpotLightConeWireframe);
-                    changed |= Syn::UI::PropertyCheckbox("Spot Light Pyramid", settings.debug.enableSpotLightPyramidWireframe);
-
-                    Syn::UI::PropertySeparator();
-
-                    Syn::UI::PropertySectionHeader("Geometry Wireframes");
-                    changed |= Syn::UI::PropertyCheckbox("Mesh AABB", settings.debug.enableWireframeMeshAabb);
-                    changed |= Syn::UI::PropertyCheckbox("Mesh Sphere", settings.debug.enableWireframeMeshSphere);
-                    changed |= Syn::UI::PropertyCheckbox("Meshlet AABB", settings.debug.enableWireframeMeshletAabb);
-                    changed |= Syn::UI::PropertyCheckbox("Meshlet Sphere", settings.debug.enableWireframeMeshletSphere);
-                    changed |= Syn::UI::PropertyCheckbox("Static Chunk AABB", settings.debug.enableStaticChunkAabbWireframe);
-                    changed |= Syn::UI::PropertyCheckbox("Morton Chunk AABB", settings.debug.enableMortonChunkAabbWireframe);
-                    changed |= Syn::UI::PropertyCheckbox("Meshlet Cone", settings.debug.enableWireframeMeshletCone);
-
-                    Syn::UI::PropertySeparator();
-
-                    Syn::UI::PropertySectionHeader("Forward+ Clusters");
-                    changed |= Syn::UI::PropertyCheckbox("Opaque Clusters", settings.debug.enableForwardPlusOpaqueClusterWireframe);
-                    changed |= Syn::UI::PropertyCheckbox("Transparent Clusters", settings.debug.enableForwardPlusTransparentClusterWireframe);
-
-                    Syn::UI::PropertySeparator();
-
-                    Syn::UI::PropertySectionHeader("Physics Colliders");
-                    changed |= Syn::UI::PropertyCheckbox("Physics Debug", settings.debug.enablePhysicsWireframe);
-
-                    Syn::UI::PropertySeparator();
-
-                    Syn::UI::PropertySectionHeader("Editor Selection Outlines");
-                    changed |= Syn::UI::PropertyCheckbox("Selected Entity Outline", settings.debug.enableSelectedOutline);
-                    changed |= Syn::UI::PropertyCheckbox("Hierarchy Outline", settings.debug.enableSelectedHierarchyOutline);
-
-                    Syn::UI::BeginProperty("Primary Color");
-                    if (ImGui::ColorEdit4("##OutlinePrimary", glm::value_ptr(settings.debug.outlinePrimaryColor), ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaPreview)) {
-                        changed = true;
-                    }
-
-                    Syn::UI::BeginProperty("Secondary Color");
-                    if (ImGui::ColorEdit4("##OutlineSecondary", glm::value_ptr(settings.debug.outlineSecondaryColor), ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaPreview)) {
-                        changed = true;
-                    }
-
-                    changed |= Syn::UI::PropertyDragFloat("Thickness", settings.debug.outlineThickness, 0.1f, 1.0f, 10.0f, "%.1f", 1);
-
-                    Syn::UI::PropertySeparator();
-
-                    Syn::UI::PropertySectionHeader("Infinite Grid & Axes");
-                    changed |= Syn::UI::PropertyCheckbox("Enable Infinite Grid", settings.debug.enableInfiniteGrid);
-
-                    if (settings.debug.enableInfiniteGrid) {
-                        changed |= Syn::UI::PropertyDragFloat("Grid Scale", settings.debug.gridScale, 0.1f, 0.1f, 100.0f, "%.1f", 1);
-                        changed |= Syn::UI::PropertyDragFloat("Fade Distance", settings.debug.fadeDistance, 1.0f, 10.0f, 1000.0f, "%.1f", 1);
-                        changed |= Syn::UI::PropertyDragFloat("Grid Line Thickness", settings.debug.gridThickness, 0.05f, 0.1f, 10.0f, "%.2f", 1);
-                        changed |= Syn::UI::PropertyDragFloat("Axis Line Thickness", settings.debug.axisThickness, 0.05f, 0.1f, 10.0f, "%.2f", 1);
-
-                        Syn::UI::BeginProperty("Grid Color", 1);
-                        if (ImGui::ColorEdit4("##GridColorPicker", glm::value_ptr(settings.debug.gridColor), ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaPreview)) {
-                            changed = true;
-                        }
-
-                        changed |= Syn::UI::PropertyCheckbox("Show XZ Plane (Floor)", settings.debug.gridShowXZ, 1);
-                        changed |= Syn::UI::PropertyCheckbox("Show XY Plane (Wall)", settings.debug.gridShowXY, 1);
-                        changed |= Syn::UI::PropertyCheckbox("Show YZ Plane (Wall)", settings.debug.gridShowYZ, 1);
-
-                        changed |= Syn::UI::PropertyCheckbox("Show X Axis", settings.debug.gridShowAxisX, 1);
-                        ImGui::SameLine();
-                        if (ImGui::ColorEdit4("##AxisXColorPicker", glm::value_ptr(settings.debug.axisXColor), ImGuiColorEditFlags_NoInputs)) {
-                            changed = true;
-                        }
-
-                        changed |= Syn::UI::PropertyCheckbox("Show Y Axis", settings.debug.gridShowAxisY, 1);
-                        ImGui::SameLine();
-                        if (ImGui::ColorEdit4("##AxisYColorPicker", glm::value_ptr(settings.debug.axisYColor), ImGuiColorEditFlags_NoInputs)) {
-                            changed = true;
-                        }
-
-                        changed |= Syn::UI::PropertyCheckbox("Show Z Axis", settings.debug.gridShowAxisZ, 1);
-                        ImGui::SameLine();
-                        if (ImGui::ColorEdit4("##AxisZColorPicker", glm::value_ptr(settings.debug.axisZColor), ImGuiColorEditFlags_NoInputs)) {
-                            changed = true;
-                        }
-                    }
-
-                    Syn::UI::EndPropertyGrid();
-                }
-            }
-            Syn::UI::EndCard();
-
-            }
-            ImGui::EndChild();
-            ImGui::PopStyleVar();
-
-            if (changed) {
-                vm.Dispatch(UpdateSceneSettingsIntent{ settings });
-            }
-        }
-        ImGui::End();
-        ImGui::PopStyleVar();
+            g.Separator();
+
+            g.Section(pipe.lighting.section, [&] {
+                g.SliderFloat({
+                    .label = pipe.lighting.ambient,
+                    .bind  = &lighting.ambientStrength,
+                    .min   = 0.0f,
+                    .max   = 1.0f,
+                });
+
+                g.SliderFloat({
+                    .label = pipe.lighting.emissive,
+                    .bind  = &lighting.emissiveStrength,
+                    .min   = 0.0f,
+                    .max   = 10.0f,
+                });
+
+                g.Checkbox({
+                    .label = pipe.lighting.emissive_ao,
+                    .bind  = &lighting.enableEmissiveAo,
+                });
+
+                g.Checkbox({
+                    .label = pipe.lighting.directional,
+                    .bind  = &lighting.enableDirectionalLights,
+                });
+
+                g.Checkbox({
+                    .label = pipe.lighting.point,
+                    .bind  = &lighting.enablePointLights,
+                });
+
+                g.Checkbox({
+                    .label = pipe.lighting.spot,
+                    .bind  = &lighting.enableSpotLights,
+                });
+            });
+        });
     }
 
-    void SettingsView::RenderTopBar(UI::CardExpandCommand& outExpandCmd) {
-        const float barHeight = ImGui::GetFrameHeight();
-        ImGui::BeginChild("SettingsTopBar", ImVec2(0.0f, barHeight), false, ImGuiWindowFlags_NoScrollbar);
+    void SettingsView::DrawCullingCard(SceneSettings& settings, bool& changed) {
+        const auto& cullKeys = keys.settings.culling;
 
-        if (Syn::UI::IconButton("##ExpandAllSettings", SYN_ICON_EXPAND_ALL, "Expand All")) {
-            outExpandCmd = Syn::UI::CardExpandCommand::ExpandAll;
-        }
+        static const std::array<UI::SelectOption<CullingDeviceType>, 2> deviceOptions{{
+            { CullingDeviceType::CPU, cullKeys.devices.cpu, UI::Icon::Microchip },
+            { CullingDeviceType::GPU, cullKeys.devices.gpu, UI::Icon::Desktop   },
+        }};
 
-        ImGui::SameLine(0.0f, 3.0f);
-        if (Syn::UI::IconButton("##CollapseAllSettings", SYN_ICON_COLLAPSE_ALL, "Collapse All")) {
-            outExpandCmd = Syn::UI::CardExpandCommand::CollapseAll;
-        }
+        static const std::array<UI::SelectOption<SpatialAccelerationType>, 3> spatialOptions{{
+            { SpatialAccelerationType::None,      cullKeys.spatial.none       },
+            { SpatialAccelerationType::StaticBvh, cullKeys.spatial.static_bvh },
+            { SpatialAccelerationType::MortonBvh, cullKeys.spatial.morton_bvh },
+        }};
 
-        ImGui::SameLine();
-        Syn::UI::SearchInput("##SearchSettings", "Search...", _searchBuffer, IM_ARRAYSIZE(_searchBuffer));
+        auto& culling = settings.culling;
 
-        ImGui::EndChild();
-        ImGui::Spacing();
+        UI::PropertyCard({
+            .title   = cullKeys.card,
+            .icon    = UI::Icon::Crop,
+            .changed = &changed,
+        }, [&](UI::PropertyScope& g) {
+            g.Section(cullKeys.devices.section, [&] {
+                auto drawDevice = [&](TextKey label, CullingDeviceType& target) {
+                    g.Select<CullingDeviceType>({
+                        .label   = label,
+                        .bind    = &target,
+                        .options = deviceOptions,
+                    });
+                };
+
+                drawDevice(cullKeys.devices.geometry,     culling.geometryCullingDevice);
+                drawDevice(cullKeys.devices.dir_shadow,   culling.directionLightShadowCullingDevice);
+                drawDevice(cullKeys.devices.point_light,  culling.pointLightCullingDevice);
+                drawDevice(cullKeys.devices.point_shadow, culling.pointLightShadowCullingDevice);
+                drawDevice(cullKeys.devices.spot_light,   culling.spotLightCullingDevice);
+                drawDevice(cullKeys.devices.spot_shadow,  culling.spotLightShadowCullingDevice);
+            });
+
+            g.Separator();
+
+            g.Section(cullKeys.spatial.section, [&] {
+                auto drawSpatial = [&](TextKey label, SpatialAccelerationType& target) {
+                    g.Select<SpatialAccelerationType>({
+                        .label   = label,
+                        .bind    = &target,
+                        .options = spatialOptions,
+                    });
+                };
+
+                drawSpatial(cullKeys.spatial.geometry,     culling.geometrySpatialAcceleration);
+                drawSpatial(cullKeys.spatial.dir_shadow,   culling.directionLightShadowSpatialAcceleration);
+                drawSpatial(cullKeys.spatial.spot_shadow,  culling.spotLightShadowSpatialAcceleration);
+                drawSpatial(cullKeys.spatial.point_shadow, culling.pointLightShadowSpatialAcceleration);
+            });
+
+            g.Separator();
+
+            g.Checkbox({
+                .label = cullKeys.frustum.global,
+                .bind  = &culling.enableFrustumCulling,
+            });
+
+            if (culling.enableFrustumCulling) {
+                g.Indent([&] {
+                    g.Checkbox({
+                        .label = cullKeys.frustum.chunk,
+                        .bind  = &culling.enableChunkFrustumCulling,
+                    });
+
+                    g.Checkbox({
+                        .label = cullKeys.frustum.model,
+                        .bind  = &culling.enableModelFrustumCulling,
+                    });
+
+                    g.Checkbox({
+                        .label = cullKeys.frustum.mesh,
+                        .bind  = &culling.enableMeshFrustumCulling,
+                    });
+
+                    g.Checkbox({
+                        .label = cullKeys.frustum.meshlet,
+                        .bind  = &culling.enableMeshletFrustumCulling,
+                    });
+
+                    g.Checkbox({
+                        .label = cullKeys.frustum.point_lights,
+                        .bind  = &culling.enablePointLightFrustumCulling,
+                    });
+
+                    g.Checkbox({
+                        .label = cullKeys.frustum.spot_lights,
+                        .bind  = &culling.enableSpotLightFrustumCulling,
+                    });
+                });
+            }
+
+            g.Separator();
+
+            g.Checkbox({
+                .label = cullKeys.occlusion.global,
+                .bind  = &culling.enableOcclusionCulling,
+            });
+
+            if (culling.enableOcclusionCulling) {
+                g.Indent([&] {
+                    g.Checkbox({
+                        .label = cullKeys.occlusion.build_hiz,
+                        .bind  = &culling.enableHiz,
+                    });
+
+                    g.Checkbox({
+                        .label = cullKeys.occlusion.chunk,
+                        .bind  = &culling.enableChunkOcclusionCulling,
+                    });
+
+                    g.Checkbox({
+                        .label = cullKeys.occlusion.model,
+                        .bind  = &culling.enableModelOcclusionCulling,
+                    });
+
+                    g.Checkbox({
+                        .label = cullKeys.occlusion.mesh,
+                        .bind  = &culling.enableMeshOcclusionCulling,
+                    });
+
+                    g.Checkbox({
+                        .label = cullKeys.occlusion.meshlet,
+                        .bind  = &culling.enableMeshletOcclusionCulling,
+                    });
+
+                    g.Checkbox({
+                        .label = cullKeys.occlusion.point_lights,
+                        .bind  = &culling.enablePointLightOcclusionCulling,
+                    });
+
+                    g.Checkbox({
+                        .label = cullKeys.occlusion.spot_lights,
+                        .bind  = &culling.enableSpotLightOcclusionCulling,
+                    });
+                });
+            }
+
+            g.Separator();
+
+            g.Checkbox({
+                .label = cullKeys.meshlet_cone,
+                .bind  = &culling.enableMeshletConeCulling,
+            });
+
+            g.Separator();
+
+            g.Section(cullKeys.lod.section, [&] {
+                g.Checkbox({
+                    .label = cullKeys.lod.geometry,
+                    .bind  = &culling.enableGeometryDynamicLod,
+                });
+
+                g.Checkbox({
+                    .label = cullKeys.lod.dir_shadow,
+                    .bind  = &culling.enableDirectionLightShadowDynamicLod,
+                });
+
+                g.Checkbox({
+                    .label = cullKeys.lod.point_shadow,
+                    .bind  = &culling.enablePointLightShadowDynamicLod,
+                });
+
+                g.Checkbox({
+                    .label = cullKeys.lod.spot_shadow,
+                    .bind  = &culling.enableSpotLightShadowDynamicLod,
+                });
+            });
+        });
+    }
+
+    void SettingsView::DrawPostProcessingCard(SceneSettings& settings, bool& changed) {
+        const auto& postKeys = keys.settings.postprocess;
+        auto& post = settings.postProcess;
+
+        UI::PropertyCard({
+            .title   = postKeys.card,
+            .icon    = UI::Icon::Magic,
+            .changed = &changed,
+        }, [&](UI::PropertyScope& g) {
+            g.Checkbox({
+                .label = postKeys.bloom.enable,
+                .bind  = &post.enableBloom,
+            });
+
+            if (post.enableBloom) {
+                g.Indent([&] {
+                    g.DragFloat({
+                        .label  = postKeys.bloom.threshold,
+                        .bind   = &post.bloomThreshold,
+                        .speed  = 0.01f,
+                        .min    = 0.0f,
+                        .max    = 10.0f,
+                        .format = "%.3f",
+                    });
+
+                    g.DragFloat({
+                        .label  = postKeys.bloom.knee,
+                        .bind   = &post.bloomKnee,
+                        .speed  = 0.01f,
+                        .min    = 0.0f,
+                        .max    = 1.0f,
+                        .format = "%.3f",
+                    });
+
+                    g.DragFloat({
+                        .label  = postKeys.bloom.filter_radius,
+                        .bind   = &post.bloomFilterRadius,
+                        .speed  = 0.001f,
+                        .min    = 0.0f,
+                        .max    = 0.1f,
+                        .format = "%.4f",
+                    });
+
+                    g.DragFloat({
+                        .label  = postKeys.bloom.exposure,
+                        .bind   = &post.bloomExposure,
+                        .speed  = 0.01f,
+                        .min    = 0.1f,
+                        .max    = 10.0f,
+                        .format = "%.3f",
+                    });
+
+                    g.DragFloat({
+                        .label  = postKeys.bloom.strength,
+                        .bind   = &post.bloomStrength,
+                        .speed  = 0.01f,
+                        .min    = 0.0f,
+                        .max    = 5.0f,
+                        .format = "%.3f",
+                    });
+                });
+            }
+
+            g.Separator();
+
+            g.Checkbox({
+                .label = postKeys.ssao.enable,
+                .bind  = &post.enableSsao,
+            });
+
+            if (post.enableSsao) {
+                g.Indent([&] {
+                    g.Checkbox({
+                        .label = postKeys.ssao.apply_lights,
+                        .bind  = &post.enableSsaoLight,
+                    });
+
+                    g.DragFloat({
+                        .label  = postKeys.ssao.radius,
+                        .bind   = &post.aoRadius,
+                        .speed  = 0.01f,
+                        .min    = 0.0f,
+                        .max    = 100.0f,
+                        .format = "%.3f",
+                    });
+
+                    g.DragFloat({
+                        .label  = postKeys.ssao.intensity,
+                        .bind   = &post.aoIntensity,
+                        .speed  = 0.1f,
+                        .min    = 0.0f,
+                        .max    = 100.0f,
+                        .format = "%.3f",
+                    });
+
+                    g.DragFloat({
+                        .label  = postKeys.ssao.max_distance,
+                        .bind   = &post.maxOcclusionDistance,
+                        .speed  = 0.1f,
+                        .min    = 0.0f,
+                        .max    = 100.0f,
+                        .format = "%.3f",
+                    });
+
+                    g.DragFloat({
+                        .label  = postKeys.ssao.depth_sharpness,
+                        .bind   = &post.depthSharpness,
+                        .speed  = 0.05f,
+                        .min    = 0.0f,
+                        .max    = 100.0f,
+                        .format = "%.3f",
+                    });
+
+                    g.DragFloat({
+                        .label  = postKeys.ssao.bias,
+                        .bind   = &post.bias,
+                        .speed  = 0.001f,
+                        .min    = 0.0f,
+                        .max    = 100.0f,
+                        .format = "%.4f",
+                    });
+
+                    g.DragInt({
+                        .label = postKeys.ssao.sample_count,
+                        .bind  = &post.sampleCount,
+                        .speed = 1.0f,
+                        .min   = 1,
+                        .max   = 100,
+                    });
+                });
+            }
+        });
+    }
+
+    void SettingsView::DrawDebugCard(SceneSettings& settings, bool& changed) {
+        const auto& dbgKeys = keys.settings.debug;
+        auto& debug = settings.debug;
+        constexpr ImGuiColorEditFlags alphaSwatchFlags = ImGuiColorEditFlags_NoInputs | ImGuiColorEditFlags_AlphaPreview;
+
+        UI::PropertyCard({
+            .title   = dbgKeys.card,
+            .icon    = UI::Icon::Bug,
+            .changed = &changed,
+        }, [&](UI::PropertyScope& g) {
+            g.Checkbox({
+                .label = dbgKeys.camera,
+                .bind  = &debug.useDebugCamera,
+            });
+
+            g.Separator();
+
+            g.Section(dbgKeys.billboards.section, [&] {
+                g.Checkbox({
+                    .label = dbgKeys.billboards.cameras,
+                    .bind  = &debug.enableBillboardCameras,
+                });
+
+                g.Checkbox({
+                    .label = dbgKeys.billboards.directional,
+                    .bind  = &debug.enableBillboardDirectionalLights,
+                });
+
+                g.Checkbox({
+                    .label = dbgKeys.billboards.point,
+                    .bind  = &debug.enableBillboardPointLights,
+                });
+
+                g.Checkbox({
+                    .label = dbgKeys.billboards.spot,
+                    .bind  = &debug.enableBillboardSpotLights,
+                });
+            });
+
+            g.Separator();
+
+            g.Section(dbgKeys.light_wireframes.section, [&] {
+                g.Checkbox({
+                    .label = dbgKeys.light_wireframes.point_sphere,
+                    .bind  = &debug.enablePointLightSphereWireframe,
+                });
+
+                g.Checkbox({
+                    .label = dbgKeys.light_wireframes.point_aabb,
+                    .bind  = &debug.enablePointLightAabbWireframe,
+                });
+
+                g.Checkbox({
+                    .label = dbgKeys.light_wireframes.spot_sphere,
+                    .bind  = &debug.enableSpotLightSphereWireframe,
+                });
+
+                g.Checkbox({
+                    .label = dbgKeys.light_wireframes.spot_aabb,
+                    .bind  = &debug.enableSpotLightAabbWireframe,
+                });
+
+                g.Checkbox({
+                    .label = dbgKeys.light_wireframes.spot_cone,
+                    .bind  = &debug.enableSpotLightConeWireframe,
+                });
+
+                g.Checkbox({
+                    .label = dbgKeys.light_wireframes.spot_pyramid,
+                    .bind  = &debug.enableSpotLightPyramidWireframe,
+                });
+            });
+
+            g.Separator();
+
+            g.Section(dbgKeys.geom_wireframes.section, [&] {
+                g.Checkbox({
+                    .label = dbgKeys.geom_wireframes.mesh_aabb,
+                    .bind  = &debug.enableWireframeMeshAabb,
+                });
+
+                g.Checkbox({
+                    .label = dbgKeys.geom_wireframes.mesh_sphere,
+                    .bind  = &debug.enableWireframeMeshSphere,
+                });
+
+                g.Checkbox({
+                    .label = dbgKeys.geom_wireframes.meshlet_aabb,
+                    .bind  = &debug.enableWireframeMeshletAabb,
+                });
+
+                g.Checkbox({
+                    .label = dbgKeys.geom_wireframes.meshlet_sphere,
+                    .bind  = &debug.enableWireframeMeshletSphere,
+                });
+
+                g.Checkbox({
+                    .label = dbgKeys.geom_wireframes.static_chunk,
+                    .bind  = &debug.enableStaticChunkAabbWireframe,
+                });
+
+                g.Checkbox({
+                    .label = dbgKeys.geom_wireframes.morton_chunk,
+                    .bind  = &debug.enableMortonChunkAabbWireframe,
+                });
+
+                g.Checkbox({
+                    .label = dbgKeys.geom_wireframes.meshlet_cone,
+                    .bind  = &debug.enableWireframeMeshletCone,
+                });
+            });
+
+            g.Separator();
+
+            g.Section(dbgKeys.clusters.section, [&] {
+                g.Checkbox({
+                    .label = dbgKeys.clusters.opaque,
+                    .bind  = &debug.enableForwardPlusOpaqueClusterWireframe,
+                });
+
+                g.Checkbox({
+                    .label = dbgKeys.clusters.transparent,
+                    .bind  = &debug.enableForwardPlusTransparentClusterWireframe,
+                });
+            });
+
+            g.Separator();
+
+            g.Section(dbgKeys.physics.section, [&] {
+                g.Checkbox({
+                    .label = dbgKeys.physics.wireframe,
+                    .bind  = &debug.enablePhysicsWireframe,
+                });
+            });
+
+            g.Separator();
+
+            g.Section(dbgKeys.outline.section, [&] {
+                g.Checkbox({
+                    .label = dbgKeys.outline.selected,
+                    .bind  = &debug.enableSelectedOutline,
+                });
+
+                g.Checkbox({
+                    .label = dbgKeys.outline.hierarchy,
+                    .bind  = &debug.enableSelectedHierarchyOutline,
+                });
+
+                g.Color4({
+                    .label = dbgKeys.outline.primary_color,
+                    .bind  = &debug.outlinePrimaryColor,
+                    .flags = alphaSwatchFlags,
+                });
+
+                g.Color4({
+                    .label = dbgKeys.outline.secondary_color,
+                    .bind  = &debug.outlineSecondaryColor,
+                    .flags = alphaSwatchFlags,
+                });
+
+                g.Indent([&] {
+                    g.DragFloat({
+                        .label  = dbgKeys.outline.thickness,
+                        .bind   = &debug.outlineThickness,
+                        .speed  = 0.1f,
+                        .min    = 1.0f,
+                        .max    = 10.0f,
+                        .format = "%.1f",
+                    });
+                });
+            });
+
+            g.Separator();
+
+            g.Section(dbgKeys.grid.section, [&] {
+                g.Checkbox({
+                    .label = dbgKeys.grid.enable,
+                    .bind  = &debug.enableInfiniteGrid,
+                });
+
+                if (debug.enableInfiniteGrid) {
+                    g.Indent([&] {
+                        g.DragFloat({
+                            .label  = dbgKeys.grid.scale,
+                            .bind   = &debug.gridScale,
+                            .speed  = 0.1f,
+                            .min    = 0.1f,
+                            .max    = 100.0f,
+                            .format = "%.1f",
+                        });
+
+                        g.DragFloat({
+                            .label  = dbgKeys.grid.fade_distance,
+                            .bind   = &debug.fadeDistance,
+                            .speed  = 1.0f,
+                            .min    = 10.0f,
+                            .max    = 1000.0f,
+                            .format = "%.1f",
+                        });
+
+                        g.DragFloat({
+                            .label  = dbgKeys.grid.line_thickness,
+                            .bind   = &debug.gridThickness,
+                            .speed  = 0.05f,
+                            .min    = 0.1f,
+                            .max    = 10.0f,
+                            .format = "%.2f",
+                        });
+
+                        g.DragFloat({
+                            .label  = dbgKeys.grid.axis_thickness,
+                            .bind   = &debug.axisThickness,
+                            .speed  = 0.05f,
+                            .min    = 0.1f,
+                            .max    = 10.0f,
+                            .format = "%.2f",
+                        });
+
+                        g.Color4({
+                            .label = dbgKeys.grid.color,
+                            .bind  = &debug.gridColor,
+                            .flags = alphaSwatchFlags,
+                        });
+
+                        g.Checkbox({
+                            .label = dbgKeys.grid.plane_xz,
+                            .bind  = &debug.gridShowXZ,
+                        });
+
+                        g.Checkbox({
+                            .label = dbgKeys.grid.plane_xy,
+                            .bind  = &debug.gridShowXY,
+                        });
+
+                        g.Checkbox({
+                            .label = dbgKeys.grid.plane_yz,
+                            .bind  = &debug.gridShowYZ,
+                        });
+
+                        auto drawAxisRow = [&](TextKey label, bool& enabled, glm::vec4& color) {
+                            g.Custom(label, [&] {
+                                g.Mark(UI::Checkbox({
+                                    .bind = &enabled,
+                                }));
+
+                                UI::SameLine();
+
+                                g.Mark(UI::ColorEdit4({
+                                    .bind  = &color,
+                                    .flags = ImGuiColorEditFlags_NoInputs,
+                                }));
+                            });
+                        };
+
+                        drawAxisRow(dbgKeys.grid.axis_x, debug.gridShowAxisX, debug.axisXColor);
+                        drawAxisRow(dbgKeys.grid.axis_y, debug.gridShowAxisY, debug.axisYColor);
+                        drawAxisRow(dbgKeys.grid.axis_z, debug.gridShowAxisZ, debug.axisZColor);
+                    });
+                }
+            });
+        });
+    }
+
+    void SettingsView::DrawForwardPlusHelpContent() {
+        struct HelpEntry {
+            TextKey title;
+            TextKey desc;
+        };
+
+        static constexpr std::array<HelpEntry, 6> entries{{
+            { keys.settings.pipeline.fwplus.help.dhbac.title, keys.settings.pipeline.fwplus.help.dhbac.desc },
+            { keys.settings.pipeline.fwplus.help.dhac.title,  keys.settings.pipeline.fwplus.help.dhac.desc  },
+            { keys.settings.pipeline.fwplus.help.dbac.title,  keys.settings.pipeline.fwplus.help.dbac.desc  },
+            { keys.settings.pipeline.fwplus.help.dbbc.title,  keys.settings.pipeline.fwplus.help.dbbc.desc  },
+            { keys.settings.pipeline.fwplus.help.dbc.title,   keys.settings.pipeline.fwplus.help.dbc.desc   },
+            { keys.settings.pipeline.fwplus.help.vfc.title,   keys.settings.pipeline.fwplus.help.vfc.desc   },
+        }};
+
+        UI::TextWrap(42.0f, [&] {
+            UI::Text({
+                .text     = keys.settings.pipeline.fwplus.help.title,
+                .tone     = UI::TextTone::Error,
+                .semiBold = true,
+            });
+            UI::Divider();
+
+            for (size_t i = 0; i < entries.size(); ++i) {
+                if (i > 0) UI::Space();
+
+                UI::Bullet(UI::TextTone::Accent);
+                UI::Group([&] {
+                    UI::Text({
+                        .text = entries[i].title,
+                        .tone = UI::TextTone::Accent,
+                    });
+                    UI::Text({
+                        .text = entries[i].desc,
+                        .tone = UI::TextTone::Primary,
+                    });
+                });
+            }
+        });
     }
 }

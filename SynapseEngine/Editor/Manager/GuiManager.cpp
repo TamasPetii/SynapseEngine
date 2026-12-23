@@ -26,6 +26,7 @@
 #include "Engine/ServiceLocator.h"
 #include "Engine/FrameContext.h"
 #include "Editor/FileDialog/ImGuiFileDialogImpl.h"
+#include "Editor/Localization/LanguageManager.h"
 #include "Editor/Style/EditorTheme.h"
 #include "Editor/Widgets/SurfaceWidgets.h"
 #include "Editor/Widgets/TitlebarWidget.h"
@@ -126,6 +127,9 @@ namespace Syn {
         if (io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable) {
             SetupSecondaryViewportWorkaround();
         }
+
+        const auto localizationDir = (std::filesystem::path(SYN_PROJECT_ROOT) / "Editor" / "Localization" / "Languages").lexically_normal();
+        LanguageManager::Instance().Initialize(localizationDir);
 
         SetStyle();
     }

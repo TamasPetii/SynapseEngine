@@ -15,35 +15,41 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #include "SphereColliderView.h"
-#include "Editor/Manager/EditorIcons.h"
-#include "Editor/Widgets/CardWidget.h"
-#include "Editor/Widgets/PropertyGrid.h"
-#include <imgui.h>
+#include "Editor/Widgets/New/UiWidgets.h"
 
-namespace Syn {
-
+namespace Syn
+{
     void SphereColliderView::Draw(SphereColliderViewModel& vm) {
         SphereColliderState state = vm.GetState();
-
         if (!state.hasComponent) return;
 
-        constexpr const char* CardTitle = "Sphere Collider";
+        const auto& sphereKeys = keys.inspector.sphere_collider;
 
-        if (Syn::UI::BeginCard(CardTitle, SYN_ICON_SPHERE_COLLIDER, _isCardOpen))
-        {
-            if (Syn::UI::BeginPropertyGrid("SphereColliderGrid"))
-            {
-                if (Syn::UI::PropertyDragFloat("Radius", state.radius, 0.1f, 0.0f, 1000.0f, "%.2f")) {
-                    vm.Dispatch(SetSphereColliderRadiusIntent{ state.radius, !ImGui::IsItemDeactivatedAfterEdit() });
-                }
+        UI::PropertyCard({
+            .title = sphereKeys.card,
+            .icon  = UI::Icon::SphereCollider,
+        }, [&](UI::PropertyScope& g) {
+            g.DragFloat({
+                .label         = sphereKeys.radius,
+                .value         = state.radius,
+                .speed         = 0.1f,
+                .min           = 0.0f,
+                .max           = 1000.0f,
+                .format        = "%.2f",
+                .onChange      = [&](float v) { vm.Dispatch(SetSphereColliderRadiusIntent{ v, true }); },
+                .onDeactivated = [&](float v) { vm.Dispatch(SetSphereColliderRadiusIntent{ v, false }); },
+            });
 
-                if (Syn::UI::PropertyDragFloat3("Local Offset", state.localOffset, 0.1f, -1000.0f, 1000.0f, "%.2f")) {
-                    vm.Dispatch(SetSphereColliderLocalOffsetIntent{ state.localOffset, !ImGui::IsItemDeactivatedAfterEdit() });
-                }
-
-                Syn::UI::EndPropertyGrid();
-            }
-        }
-        Syn::UI::EndCard();
+            g.DragVec3({
+                .label         = sphereKeys.local_offset,
+                .value         = state.localOffset,
+                .speed         = 0.1f,
+                .min           = -1000.0f,
+                .max           = 1000.0f,
+                .format        = "%.2f",
+                .onChange      = [&](glm::vec3 v) { vm.Dispatch(SetSphereColliderLocalOffsetIntent{ v, true }); },
+                .onDeactivated = [&](glm::vec3 v) { vm.Dispatch(SetSphereColliderLocalOffsetIntent{ v, false }); },
+            });
+        });
     }
 }
