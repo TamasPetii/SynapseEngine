@@ -21,7 +21,7 @@
 #include "GuiTextureManager.h"
 #include "EditorCore/Api/IFileDialogApi.h"
 #include "Editor/Core/Windows/Window.h"
-#include "Editor/Widgets/TitlebarWidget.h"
+#include "Editor/Widgets/Layout/Titlebar.h"
 #include "Editor/Workspace/IGuiWindow.h"
 #include "Editor/Workspace/IWorkspace.h"
 #include <unordered_map>

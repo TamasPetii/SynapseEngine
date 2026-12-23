@@ -15,7 +15,7 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #include "AudioSourceView.h"
-#include "Editor/Widgets/New/UiWidgets.h"
+#include "Editor/Widgets/UiWidgets.h"
 
 namespace Syn
 {

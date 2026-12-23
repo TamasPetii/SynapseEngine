@@ -16,10 +16,9 @@
 
 #include "MaterialGraphView.h"
 #include "Editor/Manager/EditorIcons.h"
-#include "Editor/Style/EditorTheme.h"
-#include "Editor/Style/DrawPrimitives.h"
-#include "Editor/Widgets/Controls.h"
-#include "Editor/Widgets/SurfaceWidgets.h"
+#include "Editor/Widgets/Style/EditorTheme.h"
+#include "Editor/Widgets/Style/DrawPrimitives.h"
+#include "Editor/Widgets/UiWidgets.h"
 #include <imgui_node_editor.h>
 #include <algorithm>
 #include <cctype>
@@ -86,7 +85,7 @@ namespace Syn {
                     const std::string prefix = std::string(icon) + "  ";
                     const float prefixW = ImGui::CalcTextSize(prefix.c_str()).x;
                     const float availTitleW = std::max(24.0f, width - prefixW);
-                    const std::string fittedTitle = Syn::UI::EllipsizeText(title, availTitleW);
+                    const std::string fittedTitle = Syn::UI::TruncateWithEllipsis(title, availTitleW);
                     ImGui::TextColored(p.textPrimary, "%s%s", prefix.c_str(), fittedTitle.c_str());
                 }
 
@@ -241,17 +240,17 @@ namespace Syn {
             const ImVec2 panelSize(std::max(1.0f, canvasAvail.x), std::max(1.0f, canvasAvail.y));
 
             const ImGuiWindowFlags insetFlags = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse;
-            if (Syn::UI::BeginInsetPanel("MaterialGraphFrame", panelSize, ImVec2(0.0f, 0.0f), insetFlags)) {
+            UI::InsetPanel({
+                .id      = "MaterialGraphFrame",
+                .size    = panelSize,
+                .padding = ImVec2(0.0f, 0.0f),
+                .flags   = insetFlags,
+            }, [&] {
                 if (!state.isMaterialSelected) {
-                    const auto& p = Syn::UI::GetTheme().palette;
-                    const char* msg = "Select a material to inspect or edit its node graph.";
-                    const ImVec2 textSize = ImGui::CalcTextSize(msg);
-                    const ImVec2 avail = ImGui::GetContentRegionAvail();
-                    ImGui::SetCursorPos(ImVec2(
-                        std::max(12.0f, (avail.x - textSize.x) * 0.5f),
-                        std::max(18.0f, (avail.y - textSize.y) * 0.45f)
-                    ));
-                    ImGui::TextColored(p.textMuted, "%s", msg);
+                    UI::EmptyState({
+                        .icon  = UI::Icon::ProjectDiagram,
+                        .title = UI::Raw("Select a material to inspect or edit its node graph."),
+                    });
                 } else {
                     const ImVec2 frameScreenMin = ImGui::GetCursorScreenPos();
                     const ImVec2 innerSize = ImGui::GetContentRegionAvail();
@@ -322,8 +321,7 @@ namespace Syn {
                     ed::End();
                     ed::SetCurrentEditor(nullptr);
                 }
-            }
-            Syn::UI::EndInsetPanel();
+            });
         }
 
         ImGui::End();
@@ -333,23 +331,29 @@ namespace Syn {
     void MaterialGraphView::RenderTopBar(MaterialGraphViewModel& vm, const MaterialGraphState& state) {
         const auto& p = Syn::UI::GetTheme().palette;
         const float barH = ImGui::GetFrameHeight();
-        const ImVec2 btnSize(barH + 2.0f, barH);
+        const float btnW = barH + 2.0f;
         constexpr float kGap = 3.0f;
 
         ImGui::BeginChild("##MaterialGraphTopBar", ImVec2(0.0f, barH), false,
             ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
 
         ImGui::BeginDisabled(!state.isMaterialSelected);
-        if (Syn::UI::BeveledButton(SYN_ICON_PLUS " Add Node", ImVec2(0.0f, barH))) {
-            _newNodeSourcePinId = 0;
-            const float cascade = static_cast<float>(_toolbarSpawnCascade % 6) * 26.0f;
-            _toolbarSpawnCascade++;
-            _popupSpawnCanvasPos = glm::vec2(
-                _visibleCanvasCenter.x - 160.0f + cascade,
-                _visibleCanvasCenter.y - 80.0f + cascade
-            );
-            ImGui::OpenPopup("GraphToolbarAddPopup");
-        }
+        UI::Button({
+            .label   = UI::Raw("Add Node"),
+            .id      = "mat.graph.add",
+            .icon    = UI::Icon::Plus,
+            .height  = barH,
+            .onClick = [&] {
+                _newNodeSourcePinId = 0;
+                const float cascade = static_cast<float>(_toolbarSpawnCascade % 6) * 26.0f;
+                _toolbarSpawnCascade++;
+                _popupSpawnCanvasPos = glm::vec2(
+                    _visibleCanvasCenter.x - 160.0f + cascade,
+                    _visibleCanvasCenter.y - 80.0f + cascade
+                );
+                ImGui::OpenPopup("GraphToolbarAddPopup");
+            },
+        });
 
         BeginStyledPopup();
         if (ImGui::BeginPopup("GraphToolbarAddPopup")) {
@@ -359,19 +363,34 @@ namespace Syn {
         EndStyledPopup();
 
         ImGui::SameLine(0.0f, kGap + 4.0f);
-        if (Syn::UI::IconButton("##GraphAutoLayout", SYN_ICON_PROJECT_DIAGRAM, "Auto Layout Nodes", false, btnSize)) {
-            vm.Dispatch(RequestAutoLayoutIntent{});
-        }
+        UI::IconButton({
+            .id      = "mat.graph.layout",
+            .icon    = UI::Icon::ProjectDiagram,
+            .tooltip = UI::Raw("Auto Layout Nodes"),
+            .width   = btnW,
+            .height  = barH,
+            .onClick = [&] { vm.Dispatch(RequestAutoLayoutIntent{}); },
+        });
 
         ImGui::SameLine(0.0f, kGap);
-        if (Syn::UI::IconButton("##GraphFitView", SYN_ICON_ARROWS_ALT, "Fit Graph to View", false, btnSize)) {
-            _pendingFitView = true;
-        }
+        UI::IconButton({
+            .id      = "mat.graph.fit",
+            .icon    = UI::Icon::ArrowsAlt,
+            .tooltip = UI::Raw("Fit Graph to View"),
+            .width   = btnW,
+            .height  = barH,
+            .onClick = [&] { _pendingFitView = true; },
+        });
 
         ImGui::SameLine(0.0f, kGap);
-        if (Syn::UI::IconButton("##GraphRefresh", SYN_ICON_SYNC, "Rebuild Graph from Material", false, btnSize)) {
-            vm.Dispatch(RefreshMaterialGraphIntent{});
-        }
+        UI::IconButton({
+            .id      = "mat.graph.refresh",
+            .icon    = UI::Icon::Sync,
+            .tooltip = UI::Raw("Rebuild Graph from Material"),
+            .width   = btnW,
+            .height  = barH,
+            .onClick = [&] { vm.Dispatch(RefreshMaterialGraphIntent{}); },
+        });
         ImGui::EndDisabled();
 
         if (state.isMaterialSelected) {
@@ -379,7 +398,7 @@ namespace Syn {
             if (availRight > 60.0f) {
                 const std::string fullBadge = std::format("{}  {} (#{})",
                     SYN_ICON_BRUSH, state.selectedMaterialName, state.selectedMaterialId);
-                const std::string displayBadge = Syn::UI::EllipsizeText(fullBadge, availRight);
+                const std::string displayBadge = Syn::UI::TruncateWithEllipsis(fullBadge, availRight);
                 const float textW = ImGui::CalcTextSize(displayBadge.c_str()).x;
                 const float rightX = ImGui::GetWindowContentRegionMax().x - textW - 6.0f;
 
@@ -497,7 +516,7 @@ namespace Syn {
         // Ellipsized material subtitle centered cleanly inside fixed node width
         if (!node.name.empty()) {
             ImGui::Dummy(ImVec2(0.0f, 3.0f));
-            const std::string sub = Syn::UI::EllipsizeText(node.name, kNodeWidth - 6.0f);
+            const std::string sub = Syn::UI::TruncateWithEllipsis(node.name, kNodeWidth - 6.0f);
             const float subW = ImGui::CalcTextSize(sub.c_str()).x;
             ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.0f, (kNodeWidth - subW) * 0.5f));
             ImGui::TextColored(p.textMuted, "%s", sub.c_str());
@@ -567,13 +586,17 @@ namespace Syn {
         ImGui::Dummy(ImVec2(kPreviewSize, kPreviewSize));
         ImGui::Spacing();
 
-        // Fixed-width texture selector button (auto-ellipsized inside BeveledButton)
         const std::string displayTex = node.name.empty() ? "Select Texture..." : node.name;
-        if (Syn::UI::BeveledButton((displayTex + "##TexPickBtn").c_str(), ImVec2(kNodeWidth, 0.0f))) {
-            _texturePickerNodeId = node.id;
-            _texSearchBuffer[0] = '\0';
-            _openTexturePickerPopup = true;
-        }
+        UI::Button({
+            .label   = UI::Raw(displayTex),
+            .id      = "TexPickBtn",
+            .width   = kNodeWidth,
+            .onClick = [&] {
+                _texturePickerNodeId = node.id;
+                _texSearchQuery.clear();
+                _openTexturePickerPopup = true;
+            },
+        });
 
         ImGui::Spacing();
 
@@ -633,11 +656,15 @@ namespace Syn {
         NodeCardScope card(node.id, kNodeWidth, SYN_ICON_SLIDERS_H, node.name, scalarAccent);
         const ImVec2 contentStart = card.ContentStart();
 
-        float val = node.scalarValue;
-        ImGui::SetNextItemWidth(kNodeWidth);
-        if (Syn::UI::SliderFloat("##ScalarVal", &val, node.scalarMin, node.scalarMax, "%.2f")) {
-            vm.Dispatch(SetScalarNodeValueIntent{ node.id, val });
-        }
+        UI::SliderFloat({
+            .id       = "ScalarVal",
+            .value    = node.scalarValue,
+            .min      = node.scalarMin,
+            .max      = node.scalarMax,
+            .format   = "%.2f",
+            .width    = kNodeWidth,
+            .onChange = [&](float v) { vm.Dispatch(SetScalarNodeValueIntent{ node.id, v }); },
+        });
 
         ImGui::Spacing();
 
@@ -778,7 +805,7 @@ namespace Syn {
                 if (node->type == GraphNodeType::Texture) {
                     if (ImGui::MenuItem(SYN_ICON_IMAGE "  Change Texture...")) {
                         _texturePickerNodeId = node->id;
-                        _texSearchBuffer[0] = '\0';
+                        _texSearchQuery.clear();
                         _openTexturePickerPopup = true;
                     }
                     ImGui::Separator();
@@ -848,14 +875,19 @@ namespace Syn {
                 ImGui::TextColored(p.textPrimary, SYN_ICON_IMAGE "  Select Texture");
             }
             ImGui::Spacing();
-            Syn::UI::SearchInput("##GraphTexSearch", "Filter textures...", _texSearchBuffer, sizeof(_texSearchBuffer));
+            UI::SearchBar({
+                .id          = "GraphTexSearch",
+                .value       = _texSearchQuery,
+                .placeholder = UI::Raw("Filter textures..."),
+                .onChange    = [&](std::string q) { _texSearchQuery = std::move(q); },
+            });
             ImGui::Spacing();
             ImGui::Separator();
             ImGui::Spacing();
 
             const GraphNodeData* curNode = vm.FindNode(_texturePickerNodeId);
             const uint32_t currentTexId = curNode ? curNode->engineResourceId : INVALID_TEXTURE_ID;
-            const std::string filterLow = ToLowerStr(_texSearchBuffer);
+            const std::string filterLow = ToLowerStr(_texSearchQuery);
 
             if (ImGui::BeginChild("##GraphTexList", ImVec2(0.0f, 240.0f), false)) {
                 if (filterLow.empty() || std::string("none").find(filterLow) != std::string::npos) {

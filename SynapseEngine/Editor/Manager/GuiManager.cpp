@@ -27,9 +27,8 @@
 #include "Engine/FrameContext.h"
 #include "Editor/FileDialog/ImGuiFileDialogImpl.h"
 #include "Editor/Localization/LanguageManager.h"
-#include "Editor/Style/EditorTheme.h"
-#include "Editor/Widgets/SurfaceWidgets.h"
-#include "Editor/Widgets/TitlebarWidget.h"
+#include "Editor/Widgets/Style/EditorTheme.h"
+#include "Editor/Widgets/Layout/Titlebar.h"
 #include "EditorIcons.h"
 #include <algorithm>
 

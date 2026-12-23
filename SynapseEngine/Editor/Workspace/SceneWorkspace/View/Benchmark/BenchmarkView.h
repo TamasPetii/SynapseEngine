@@ -17,8 +17,8 @@
 #pragma once
 #include "Editor/Workspace/IView.h"
 #include "EditorCore/ViewModels/SceneWorkspace/Benchmark/BenchmarkViewModel.h"
-#include "Editor/Widgets/New/Core/UiText.h"
-#include "Editor/Widgets/New/Core/UiTypes.h"
+#include "Editor/Widgets/Core/UiText.h"
+#include "Editor/Widgets/Core/UiTypes.h"
 #include <vector>
 
 namespace Syn

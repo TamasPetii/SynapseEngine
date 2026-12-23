@@ -15,7 +15,7 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
-#include "Editor/Widgets/New/Core/UiTypes.h"
+#include "Editor/Widgets/Core/UiTypes.h"
 #include "Editor/Workspace/IView.h"
 #include "EditorCore/ViewModels/SceneWorkspace/Memory/MemoryViewModel.h"
 #include <cstdint>

@@ -16,16 +16,13 @@
 
 #include "AnimationSequencerView.h"
 #include "Editor/Manager/EditorIcons.h"
-#include "Editor/Style/EditorTheme.h"
-#include "Editor/Style/DrawPrimitives.h"
-#include "Editor/Widgets/CardWidget.h"
-#include "Editor/Widgets/Controls.h"
-#include "Editor/Widgets/SurfaceWidgets.h"
+#include "Editor/Widgets/Style/EditorTheme.h"
+#include "Editor/Widgets/Style/DrawPrimitives.h"
+#include "Editor/Widgets/UiWidgets.h"
 
 #include <imgui.h>
 #include <algorithm>
 #include <cmath>
-#include <cstring>
 #include <format>
 
 namespace Syn {
@@ -126,34 +123,32 @@ namespace Syn {
         const ImGuiWindowFlags windowFlags = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse;
 
         if (ImGui::Begin(SYN_ICON_CLOCK " Sequencer", nullptr, windowFlags)) {
-            const float mainContentBottomY = ImGui::GetWindowPos().y + ImGui::GetWindowContentRegionMax().y;
-
             RenderTransportBar(vm, state);
             ImGui::Spacing();
 
-            if (Syn::UI::BeginCard("Timeline", SYN_ICON_FILM, _cardState)) {
-                const float areaH = std::max(120.0f, mainContentBottomY - ImGui::GetCursorScreenPos().y - 12.0f);
+            UI::Card({
+                .title = UI::Raw("Timeline"),
+                .id    = "seq.timeline",
+                .icon  = UI::Icon::Film,
+            }, [&] {
+                const float areaH = UI::RemainingHeight(12.0f, 120.0f);
 
-                if (Syn::UI::BeginInsetPanel("##AnimSequencerInset", ImVec2(0.0f, areaH), ImVec2(0.0f, 0.0f),
-                    ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse))
-                {
+                UI::InsetPanel({
+                    .id      = "seq.inset",
+                    .size    = ImVec2(0.0f, areaH),
+                    .padding = ImVec2(0.0f, 0.0f),
+                    .flags   = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse,
+                }, [&] {
                     if (state.hasAnimation && !state.tracks.empty()) {
                         RenderTimelineArea(vm, state, areaH);
                     } else {
-                        const auto& p = Syn::UI::GetTheme().palette;
-                        const char* msg = "Select an animation to inspect and edit its timeline tracks.";
-                        const ImVec2 ts = ImGui::CalcTextSize(msg);
-                        const ImVec2 avail = ImGui::GetContentRegionAvail();
-                        ImGui::SetCursorPos(ImVec2(
-                            std::max(12.0f, (avail.x - ts.x) * 0.5f),
-                            std::max(18.0f, (avail.y - ts.y) * 0.45f)
-                        ));
-                        ImGui::TextColored(p.textMuted, "%s", msg);
+                        UI::EmptyState({
+                            .icon  = UI::Icon::Film,
+                            .title = UI::Raw("Select an animation to inspect and edit its timeline tracks."),
+                        });
                     }
-                }
-                Syn::UI::EndInsetPanel();
-            }
-            Syn::UI::EndCard();
+                });
+            });
         }
 
         ImGui::End();
@@ -164,7 +159,7 @@ namespace Syn {
         const auto& theme = Syn::UI::GetTheme();
         const auto& p = theme.palette;
         const float barH = ImGui::GetFrameHeight();
-        const ImVec2 btnSize(barH + 2.0f, barH);
+        const float btnW = barH + 2.0f;
         constexpr float kGap = 3.0f;
 
         ImGui::BeginChild("##SeqTransportBar", ImVec2(0.0f, barH), false,
@@ -172,35 +167,60 @@ namespace Syn {
 
         ImGui::BeginDisabled(!state.hasAnimation);
 
-        // Playback transport cluster
-        if (Syn::UI::IconButton("##SeqFirst", SYN_ICON_FAST_BACKWARD, "First Frame", false, btnSize)) {
-            vm.Dispatch(SequencerScrubFrameIntent{ state.startFrame, true });
-        }
+        UI::IconButton({
+            .id      = "seq.first",
+            .icon    = UI::Icon::FastBackward,
+            .tooltip = UI::Raw("First Frame"),
+            .width   = btnW,
+            .height  = barH,
+            .onClick = [&] { vm.Dispatch(SequencerScrubFrameIntent{ state.startFrame, true }); },
+        });
         ImGui::SameLine(0.0f, kGap);
-        if (Syn::UI::IconButton("##SeqPrev", SYN_ICON_STEP_BACKWARD, "Previous Frame", false, btnSize)) {
-            vm.Dispatch(SequencerStepFrameIntent{ -1 });
-        }
+        UI::IconButton({
+            .id      = "seq.prev",
+            .icon    = UI::Icon::StepBackward,
+            .tooltip = UI::Raw("Previous Frame"),
+            .width   = btnW,
+            .height  = barH,
+            .onClick = [&] { vm.Dispatch(SequencerStepFrameIntent{ -1 }); },
+        });
         ImGui::SameLine(0.0f, kGap);
-        if (Syn::UI::IconButton("##SeqPlayPause",
-            state.isPlaying ? SYN_ICON_PAUSE : SYN_ICON_PLAY,
-            state.isPlaying ? "Pause" : "Play",
-            false, btnSize,
-            state.isPlaying ? &p.success : nullptr))
-        {
-            vm.Dispatch(SequencerTogglePlayIntent{});
-        }
+        UI::IconButton({
+            .id        = "seq.play",
+            .icon      = state.isPlaying ? UI::Icon::Pause : UI::Icon::Play,
+            .tooltip   = UI::Raw(state.isPlaying ? "Pause" : "Play"),
+            .width     = btnW,
+            .height    = barH,
+            .iconColor = state.isPlaying ? std::optional<ImVec4>(p.success) : std::nullopt,
+            .onClick   = [&] { vm.Dispatch(SequencerTogglePlayIntent{}); },
+        });
         ImGui::SameLine(0.0f, kGap);
-        if (Syn::UI::IconButton("##SeqStop", SYN_ICON_STOP, "Stop & Rewind", false, btnSize)) {
-            vm.Dispatch(SequencerStopIntent{});
-        }
+        UI::IconButton({
+            .id      = "seq.stop",
+            .icon    = UI::Icon::Stop,
+            .tooltip = UI::Raw("Stop & Rewind"),
+            .width   = btnW,
+            .height  = barH,
+            .onClick = [&] { vm.Dispatch(SequencerStopIntent{}); },
+        });
         ImGui::SameLine(0.0f, kGap);
-        if (Syn::UI::IconButton("##SeqNext", SYN_ICON_STEP_FORWARD, "Next Frame", false, btnSize)) {
-            vm.Dispatch(SequencerStepFrameIntent{ 1 });
-        }
+        UI::IconButton({
+            .id      = "seq.next",
+            .icon    = UI::Icon::StepForward,
+            .tooltip = UI::Raw("Next Frame"),
+            .width   = btnW,
+            .height  = barH,
+            .onClick = [&] { vm.Dispatch(SequencerStepFrameIntent{ 1 }); },
+        });
         ImGui::SameLine(0.0f, kGap);
-        if (Syn::UI::IconButton("##SeqLast", SYN_ICON_FAST_FORWARD, "Last Frame", false, btnSize)) {
-            vm.Dispatch(SequencerScrubFrameIntent{ state.endFrame, true });
-        }
+        UI::IconButton({
+            .id      = "seq.last",
+            .icon    = UI::Icon::FastForward,
+            .tooltip = UI::Raw("Last Frame"),
+            .width   = btnW,
+            .height  = barH,
+            .onClick = [&] { vm.Dispatch(SequencerScrubFrameIntent{ state.endFrame, true }); },
+        });
 
         // Frame scrubber & time readout
         ImGui::SameLine(0.0f, 10.0f);
@@ -242,41 +262,63 @@ namespace Syn {
 
         // Track controls + search + right-aligned actions
         ImGui::SameLine(0.0f, 10.0f);
-        if (Syn::UI::IconButton("##SeqExpandAll", SYN_ICON_EXPAND_ALL, "Expand All Tracks", false, btnSize)) {
-            vm.Dispatch(SequencerExpandAllIntent{});
-        }
+        UI::IconButton({
+            .id      = "seq.expand",
+            .icon    = UI::Icon::ExpandAll,
+            .tooltip = UI::Raw("Expand All Tracks"),
+            .width   = btnW,
+            .height  = barH,
+            .onClick = [&] { vm.Dispatch(SequencerExpandAllIntent{}); },
+        });
         ImGui::SameLine(0.0f, kGap);
-        if (Syn::UI::IconButton("##SeqCollapseAll", SYN_ICON_COLLAPSE_ALL, "Collapse All Tracks", false, btnSize)) {
-            vm.Dispatch(SequencerCollapseAllIntent{});
-        }
+        UI::IconButton({
+            .id      = "seq.collapse",
+            .icon    = UI::Icon::CollapseAll,
+            .tooltip = UI::Raw("Collapse All Tracks"),
+            .width   = btnW,
+            .height  = barH,
+            .onClick = [&] { vm.Dispatch(SequencerCollapseAllIntent{}); },
+        });
 
         ImGui::SameLine(0.0f, 6.0f);
-        const float rightBtnsW = (btnSize.x * 2.0f) + kGap + 6.0f;
+        const float rightBtnsW = (btnW * 2.0f) + kGap + 6.0f;
         const float availForSearch = ImGui::GetContentRegionAvail().x - rightBtnsW;
         if (availForSearch >= 70.0f) {
-            char searchBuf[128];
-            std::strncpy(searchBuf, state.searchQuery.c_str(), sizeof(searchBuf));
-            searchBuf[sizeof(searchBuf) - 1] = '\0';
-            if (Syn::UI::SearchInput("##SearchSeqTracks", "Filter tracks...", searchBuf, sizeof(searchBuf), availForSearch)) {
-                vm.Dispatch(SequencerSetSearchIntent{ std::string(searchBuf) });
-            }
+            UI::SearchBar({
+                .id          = "seq.search",
+                .value       = state.searchQuery,
+                .placeholder = UI::Raw("Filter tracks..."),
+                .width       = availForSearch,
+                .onChange    = [&](std::string q) { vm.Dispatch(SequencerSetSearchIntent{ std::move(q) }); },
+            });
             ImGui::SameLine(0.0f, 6.0f);
         }
 
         const bool canAddKey = (state.selectedTrackIndex >= 0);
-        ImGui::BeginDisabled(!canAddKey);
-        if (Syn::UI::IconButton("##SeqAddKey", SYN_ICON_PLUS, "Insert Keyframe at Playhead", false, btnSize)) {
-            const AnimationChannelType ch = (state.selectedChannel != AnimationChannelType::None)
-                ? state.selectedChannel
-                : AnimationChannelType::Position;
-            vm.Dispatch(SequencerInsertKeyframeIntent{ state.selectedTrackIndex, ch, state.currentFrame });
-        }
-        ImGui::EndDisabled();
+        UI::IconButton({
+            .id       = "seq.add_key",
+            .icon     = UI::Icon::Plus,
+            .tooltip  = UI::Raw("Insert Keyframe at Playhead"),
+            .disabled = !canAddKey,
+            .width    = btnW,
+            .height   = barH,
+            .onClick  = [&] {
+                const AnimationChannelType ch = (state.selectedChannel != AnimationChannelType::None)
+                    ? state.selectedChannel
+                    : AnimationChannelType::Position;
+                vm.Dispatch(SequencerInsertKeyframeIntent{ state.selectedTrackIndex, ch, state.currentFrame });
+            },
+        });
 
         ImGui::SameLine(0.0f, kGap);
-        if (Syn::UI::IconButton("##SeqFitView", SYN_ICON_FIT_VIEW, "Fit Timeline Range", false, btnSize)) {
-            ResetViewRange(state);
-        }
+        UI::IconButton({
+            .id      = "seq.fit",
+            .icon    = UI::Icon::FitView,
+            .tooltip = UI::Raw("Fit Timeline Range"),
+            .width   = btnW,
+            .height  = barH,
+            .onClick = [&] { ResetViewRange(state); },
+        });
 
         ImGui::EndDisabled();
         ImGui::EndChild();
@@ -542,7 +584,7 @@ namespace Syn {
 
                     const float nameX = iconX + std::max(18.0f, iconSz.x) + 7.0f;
                     const float maxNameW = std::max(20.0f, lMax.x - nameX - 10.0f);
-                    const std::string fitted = Syn::UI::EllipsizeText(track.name, maxNameW);
+                    const std::string fitted = Syn::UI::TruncateWithEllipsis(track.name, maxNameW);
                     {
                         Syn::UI::ScopedFont lblFont(isRowSelected ? theme.fonts.medium : theme.fonts.regular);
                         const ImVec2 ts = ImGui::CalcTextSize(fitted.c_str());

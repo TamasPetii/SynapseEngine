@@ -15,8 +15,8 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #include "TextureHierarchyView.h"
-#include "Editor/Style/EditorTheme.h"
-#include "Editor/Widgets/New/UiWidgets.h"
+#include "Editor/Widgets/Style/EditorTheme.h"
+#include "Editor/Widgets/UiWidgets.h"
 #include <array>
 #include <format>
 #include <string>
