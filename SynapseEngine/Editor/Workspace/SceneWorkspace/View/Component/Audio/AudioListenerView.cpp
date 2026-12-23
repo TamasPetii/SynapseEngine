@@ -15,33 +15,25 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #include "AudioListenerView.h"
-#include "Editor/Manager/EditorIcons.h" 
-#include "Editor/Widgets/CardWidget.h"
-#include "Editor/Widgets/PropertyGrid.h"
-#include <imgui.h>
+#include "Editor/Widgets/New/UiWidgets.h"
 
-namespace Syn {
-
+namespace Syn
+{
     void AudioListenerView::Draw(AudioListenerViewModel& vm) {
         AudioListenerState state = vm.GetState();
-
         if (!state.hasComponent) return;
 
-        constexpr const char* CardTitle = "Audio Listener";
+        const auto& listenerKeys = keys.inspector.audio_listener;
 
-        if (Syn::UI::BeginCard(CardTitle, SYN_ICON_AUDIO, _isCardOpen))
-        {
-            if (Syn::UI::BeginPropertyGrid("AudioListenerGrid"))
-            {
-                Syn::UI::BeginProperty("Active");
-                bool activeState = state.active;
-                if (ImGui::Checkbox("##Active", &activeState)) {
-                    vm.Dispatch(SetAudioListenerActiveIntent{ activeState });
-                }
-
-                Syn::UI::EndPropertyGrid();
-            }
-        }
-        Syn::UI::EndCard();
+        UI::PropertyCard({
+            .title = listenerKeys.card,
+            .icon  = UI::Icon::Audio,
+        }, [&](UI::PropertyScope& g) {
+            g.Checkbox({
+                .label    = listenerKeys.active,
+                .value    = state.active,
+                .onChange = [&](bool active) { vm.Dispatch(SetAudioListenerActiveIntent{ active }); },
+            });
+        });
     }
 }

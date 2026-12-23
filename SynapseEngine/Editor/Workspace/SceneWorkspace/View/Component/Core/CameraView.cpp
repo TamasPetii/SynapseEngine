@@ -15,82 +15,138 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #include "CameraView.h"
-#include "Editor/Manager/EditorIcons.h"
-#include "Editor/Widgets/CardWidget.h"
-#include "Editor/Widgets/PropertyGrid.h"
-#include <imgui.h>
+#include "Editor/Widgets/New/UiWidgets.h"
 
-namespace Syn {
-
+namespace Syn
+{
     void CameraView::Draw(CameraViewModel& vm) {
         CameraState state = vm.GetState();
-
         if (!state.hasComponent) return;
 
-        constexpr const char* CardTitle = "Camera";
+        const auto& camKeys = keys.inspector.camera;
 
-        if (Syn::UI::BeginCard(CardTitle, SYN_ICON_CAMERA, _isCardOpen))
-        {
-            if (Syn::UI::BeginPropertyGrid("CameraGrid"))
-            {
-                if (Syn::UI::PropertyCheckbox("Orthographic", state.isOrthographic)) {
-                    vm.Dispatch(SetCameraIsOrthographicIntent{ state.isOrthographic });
-                }
+        UI::PropertyCard({
+            .title = camKeys.card,
+            .icon  = UI::Icon::Camera,
+        }, [&](UI::PropertyScope& g) {
+            g.Checkbox({
+                .label    = camKeys.orthographic,
+                .value    = state.isOrthographic,
+                .onChange = [&](bool v) { vm.Dispatch(SetCameraIsOrthographicIntent{ v }); },
+            });
 
-                if (Syn::UI::PropertyCheckbox("Orbit Camera", state.useOrbit)) {
-                    vm.Dispatch(SetCameraUseOrbitIntent{ state.useOrbit });
-                }
+            g.Checkbox({
+                .label    = camKeys.orbit_camera,
+                .value    = state.useOrbit,
+                .onChange = [&](bool v) { vm.Dispatch(SetCameraUseOrbitIntent{ v }); },
+            });
 
-                Syn::UI::PropertySeparator();
+            g.Separator();
 
-                if (Syn::UI::PropertyDragFloat("Yaw", state.yaw, 0.1f, -360.0f, 360.0f, "%.2f")) {
-                    vm.Dispatch(SetCameraYawIntent{ state.yaw, !ImGui::IsItemDeactivatedAfterEdit() });
-                }
+            g.DragFloat({
+                .label         = camKeys.yaw,
+                .value         = state.yaw,
+                .speed         = 0.1f,
+                .min           = -360.0f,
+                .max           = 360.0f,
+                .format        = "%.2f",
+                .onChange      = [&](float v) { vm.Dispatch(SetCameraYawIntent{ v, true }); },
+                .onDeactivated = [&](float v) { vm.Dispatch(SetCameraYawIntent{ v, false }); },
+            });
 
-                if (Syn::UI::PropertyDragFloat("Pitch", state.pitch, 0.1f, -89.0f, 89.0f, "%.2f")) {
-                    vm.Dispatch(SetCameraPitchIntent{ state.pitch, !ImGui::IsItemDeactivatedAfterEdit() });
-                }
+            g.DragFloat({
+                .label         = camKeys.pitch,
+                .value         = state.pitch,
+                .speed         = 0.1f,
+                .min           = -89.0f,
+                .max           = 89.0f,
+                .format        = "%.2f",
+                .onChange      = [&](float v) { vm.Dispatch(SetCameraPitchIntent{ v, true }); },
+                .onDeactivated = [&](float v) { vm.Dispatch(SetCameraPitchIntent{ v, false }); },
+            });
 
-                Syn::UI::PropertySeparator();
+            g.Separator();
 
-                if (state.isOrthographic)
-                {
-                    if (Syn::UI::PropertyDragFloat("Ortho Size", state.orthoSize, 0.1f, 1.0f, 1000.0f, "%.2f")) {
-                        vm.Dispatch(SetCameraOrthoSizeIntent{ state.orthoSize, !ImGui::IsItemDeactivatedAfterEdit() });
-                    }
-                }
-                else
-                {
-                    if (Syn::UI::PropertyDragFloat("FOV", state.fov, 0.1f, 1.0f, 179.0f, "%.2f")) {
-                        vm.Dispatch(SetCameraFovIntent{ state.fov, !ImGui::IsItemDeactivatedAfterEdit() });
-                    }
-                }
-
-                if (Syn::UI::PropertyDragFloat("Near Plane", state.nearPlane, 0.01f, 0.001f, 100.0f, "%.3f")) {
-                    vm.Dispatch(SetCameraNearPlaneIntent{ state.nearPlane, !ImGui::IsItemDeactivatedAfterEdit() });
-                }
-
-                if (Syn::UI::PropertyDragFloat("Far Plane", state.farPlane, 1.0f, 1.0f, 10000.0f, "%.1f")) {
-                    vm.Dispatch(SetCameraFarPlaneIntent{ state.farPlane, !ImGui::IsItemDeactivatedAfterEdit() });
-                }
-
-                Syn::UI::PropertySeparator();
-
-                if (Syn::UI::PropertyDragFloat("Speed", state.speed, 0.1f, 0.0f, 100.0f, "%.2f")) {
-                    vm.Dispatch(SetCameraSpeedIntent{ state.speed, !ImGui::IsItemDeactivatedAfterEdit() });
-                }
-
-                if (Syn::UI::PropertyDragFloat("Sensitivity", state.sensitivity, 0.01f, 0.0f, 10.0f, "%.3f")) {
-                    vm.Dispatch(SetCameraSensitivityIntent{ state.sensitivity, !ImGui::IsItemDeactivatedAfterEdit() });
-                }
-
-                if (Syn::UI::PropertyDragFloat("Distance", state.distance, 0.1f, 0.0f, 500.0f, "%.2f")) {
-                    vm.Dispatch(SetCameraDistanceIntent{ state.distance, !ImGui::IsItemDeactivatedAfterEdit() });
-                }
-
-                Syn::UI::EndPropertyGrid();
+            if (state.isOrthographic) {
+                g.DragFloat({
+                    .label         = camKeys.ortho_size,
+                    .value         = state.orthoSize,
+                    .speed         = 0.1f,
+                    .min           = 1.0f,
+                    .max           = 1000.0f,
+                    .format        = "%.2f",
+                    .onChange      = [&](float v) { vm.Dispatch(SetCameraOrthoSizeIntent{ v, true }); },
+                    .onDeactivated = [&](float v) { vm.Dispatch(SetCameraOrthoSizeIntent{ v, false }); },
+                });
+            } else {
+                g.DragFloat({
+                    .label         = camKeys.fov,
+                    .value         = state.fov,
+                    .speed         = 0.1f,
+                    .min           = 1.0f,
+                    .max           = 179.0f,
+                    .format        = "%.2f",
+                    .onChange      = [&](float v) { vm.Dispatch(SetCameraFovIntent{ v, true }); },
+                    .onDeactivated = [&](float v) { vm.Dispatch(SetCameraFovIntent{ v, false }); },
+                });
             }
-        }
-        Syn::UI::EndCard();
+
+            g.DragFloat({
+                .label         = camKeys.near_plane,
+                .value         = state.nearPlane,
+                .speed         = 0.01f,
+                .min           = 0.001f,
+                .max           = 100.0f,
+                .format        = "%.3f",
+                .onChange      = [&](float v) { vm.Dispatch(SetCameraNearPlaneIntent{ v, true }); },
+                .onDeactivated = [&](float v) { vm.Dispatch(SetCameraNearPlaneIntent{ v, false }); },
+            });
+
+            g.DragFloat({
+                .label         = camKeys.far_plane,
+                .value         = state.farPlane,
+                .speed         = 1.0f,
+                .min           = 1.0f,
+                .max           = 10000.0f,
+                .format        = "%.1f",
+                .onChange      = [&](float v) { vm.Dispatch(SetCameraFarPlaneIntent{ v, true }); },
+                .onDeactivated = [&](float v) { vm.Dispatch(SetCameraFarPlaneIntent{ v, false }); },
+            });
+
+            g.Separator();
+
+            g.DragFloat({
+                .label         = camKeys.speed,
+                .value         = state.speed,
+                .speed         = 0.1f,
+                .min           = 0.0f,
+                .max           = 100.0f,
+                .format        = "%.2f",
+                .onChange      = [&](float v) { vm.Dispatch(SetCameraSpeedIntent{ v, true }); },
+                .onDeactivated = [&](float v) { vm.Dispatch(SetCameraSpeedIntent{ v, false }); },
+            });
+
+            g.DragFloat({
+                .label         = camKeys.sensitivity,
+                .value         = state.sensitivity,
+                .speed         = 0.01f,
+                .min           = 0.0f,
+                .max           = 10.0f,
+                .format        = "%.3f",
+                .onChange      = [&](float v) { vm.Dispatch(SetCameraSensitivityIntent{ v, true }); },
+                .onDeactivated = [&](float v) { vm.Dispatch(SetCameraSensitivityIntent{ v, false }); },
+            });
+
+            g.DragFloat({
+                .label         = camKeys.distance,
+                .value         = state.distance,
+                .speed         = 0.1f,
+                .min           = 0.0f,
+                .max           = 500.0f,
+                .format        = "%.2f",
+                .onChange      = [&](float v) { vm.Dispatch(SetCameraDistanceIntent{ v, true }); },
+                .onDeactivated = [&](float v) { vm.Dispatch(SetCameraDistanceIntent{ v, false }); },
+            });
+        });
     }
 }

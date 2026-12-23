@@ -272,6 +272,11 @@ target("EditorCore")
 target("Editor")
     set_kind("binary")
 
+    before_build(function (target)
+        import("locgen", { rootdir = path.join(os.projectdir(), "Tools", "LocGen") })
+        locgen.generate(os.projectdir())
+    end)
+
     add_files(
         "Editor/**.cpp", 
         "../External/ImGuiFileDialog/*.cpp", 
@@ -312,3 +317,13 @@ target("UnitTests")
     add_files("UnitTests/**.cpp")
     add_headerfiles("UnitTests/**.h", "UnitTests/**.hpp")
     add_deps("Engine")
+
+task("locgen")
+    set_menu {
+        usage = "xmake locgen",
+        description = "Generate C++ localization key tree from Editor/Localization/Languages/en.json"
+    }
+    on_run(function ()
+        import("locgen", { rootdir = path.join(os.projectdir(), "Tools", "LocGen") })
+        locgen.generate(os.projectdir())
+    end)
