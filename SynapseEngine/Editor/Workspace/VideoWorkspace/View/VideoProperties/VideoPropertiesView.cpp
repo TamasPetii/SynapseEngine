@@ -15,353 +15,219 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #include "VideoPropertiesView.h"
-#include "Editor/Manager/EditorIcons.h"
-#include "Editor/Style/EditorTheme.h"
-#include "Editor/Style/DrawPrimitives.h"
-#include "Editor/Widgets/Controls.h"
-#include "Editor/Widgets/PropertyGrid.h"
-#include "Editor/Widgets/SurfaceWidgets.h"
-
-#include <imgui.h>
+#include "Editor/Widgets/New/UiWidgets.h"
 #include <algorithm>
 #include <cctype>
 #include <cmath>
 #include <format>
-#include <numeric>
+#include <string>
 
-namespace Syn {
-    namespace {
-        std::string ToLowerStr(std::string_view input) {
-            std::string out(input);
-            std::transform(out.begin(), out.end(), out.begin(),
-                [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-            return out;
-        }
-
-        std::string FormatByteSize(uint64_t bytes) {
-            if (bytes == 0) return "0 B";
-            constexpr double kKB = 1024.0;
-            constexpr double kMB = kKB * 1024.0;
-            constexpr double kGB = kMB * 1024.0;
-            if (bytes >= static_cast<uint64_t>(kGB)) return std::format("{:.2f} GB", static_cast<double>(bytes) / kGB);
-            if (bytes >= static_cast<uint64_t>(kMB)) return std::format("{:.2f} MB", static_cast<double>(bytes) / kMB);
-            if (bytes >= static_cast<uint64_t>(kKB)) return std::format("{:.1f} KB", static_cast<double>(bytes) / kKB);
-            return std::format("{} B", bytes);
-        }
-
-        std::string FormatTimecode(float seconds) {
-            if (seconds <= 0.0f) return "00:00.00";
-            const int totalCs = static_cast<int>(std::lround(seconds * 100.0f));
-            const int mins = totalCs / 6000;
-            const int secs = (totalCs / 100) % 60;
-            const int cs = totalCs % 100;
-            return std::format("{:02d}:{:02d}.{:02d}", mins, secs, cs);
-        }
-
-        std::string FormatAspectRatio(uint32_t w, uint32_t h) {
-            if (w == 0 || h == 0) return {};
-            const uint32_t g = std::gcd(w, h);
-            return std::format("{}:{}", w / g, h / g);
-        }
-
-        std::string FormatBitrate(int64_t bps) {
-            if (bps <= 0) return "-";
-            if (bps >= 1'000'000) return std::format("{:.2f} Mbps", static_cast<double>(bps) / 1'000'000.0);
-            if (bps >= 1'000)     return std::format("{:.0f} kbps", static_cast<double>(bps) / 1'000.0);
-            return std::format("{} bps", bps);
-        }
-
-        std::string FormatCodecDisplay(const std::string& raw) {
-            if (raw.empty()) return "Unknown";
-            std::string up = raw;
-            std::transform(up.begin(), up.end(), up.begin(),
-                [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
-            if (up == "H264") return "H.264 / AVC";
-            if (up == "HEVC" || up == "H265") return "H.265 / HEVC";
-            return up;
-        }
+namespace Syn
+{
+    static std::string FormatCodecDisplay(const std::string& raw) {
+        if (raw.empty()) return std::string(LanguageManager::Instance().Get(keys.video.properties.codec_unknown));
+        std::string up = raw;
+        std::transform(up.begin(), up.end(), up.begin(), [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+        if (up == "H264") return "H.264 / AVC";
+        if (up == "HEVC" || up == "H265") return "H.265 / HEVC";
+        return up;
     }
 
     void VideoPropertiesView::Draw(VideoPropertiesViewModel& vm) {
         const VideoPropertiesState& state = vm.GetState();
 
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f, 8.0f));
-        const ImGuiWindowFlags windowFlags = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse;
-
-        if (ImGui::Begin(SYN_ICON_INFO_CIRCLE " Video Properties", nullptr, windowFlags)) {
-            Syn::UI::CardExpandCommand expandCmd = Syn::UI::CardExpandCommand::None;
-            RenderTopBar(expandCmd);
-
-            if (!state.hasSelection) {
-                const auto& p = Syn::UI::GetTheme().palette;
-                const char* msg = "Select a video clip to inspect its properties.";
-                const ImVec2 textSize = ImGui::CalcTextSize(msg);
-                const ImVec2 avail = ImGui::GetContentRegionAvail();
-                ImGui::SetCursorPos(ImVec2(
-                    std::max(12.0f, (avail.x - textSize.x) * 0.5f),
-                    std::max(24.0f, (avail.y - textSize.y) * 0.35f)
-                ));
-                ImGui::TextColored(p.textMuted, "%s", msg);
-                ImGui::End();
-                ImGui::PopStyleVar();
-                return;
-            }
-
-            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(4.0f, 4.0f));
-            if (ImGui::BeginChild("##VideoPropsCardsScroll", ImVec2(0.0f, 0.0f), ImGuiChildFlags_AlwaysUseWindowPadding)) {
-                Syn::UI::ScopedCardExpandCommand expandScope(expandCmd);
-
-                RenderOverviewCard(state);
-                RenderStreamCard(state);
-                RenderDecoderCard(state);
-                RenderMemoryCard(state);
-            }
-            ImGui::EndChild();
-            ImGui::PopStyleVar();
-        }
-
-        ImGui::End();
-        ImGui::PopStyleVar();
+        UI::InspectorWindow({
+            .title                   = keys.video.properties.window,
+            .icon                    = UI::Icon::InfoCircle,
+            .searchPlaceholder       = keys.video.properties.search_placeholder,
+            .disableToolbarWhenEmpty = true,
+            .isEmpty                 = !state.hasSelection,
+            .emptyState              = {
+                .icon  = UI::Icon::Video,
+                .title = keys.video.properties.no_selection,
+            },
+        }, [&] {
+            DrawOverviewCard(state);
+            DrawStreamCard(state);
+            DrawDecoderCard(state);
+            DrawMemoryCard(state);
+        });
     }
 
-    void VideoPropertiesView::RenderTopBar(UI::CardExpandCommand& outExpandCmd) {
-        const float barH = ImGui::GetFrameHeight();
-        const ImVec2 btnSize(barH + 2.0f, barH);
-
-        ImGui::BeginChild("##VideoPropsTopBar", ImVec2(0.0f, barH), false,
-            ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
-
-        if (Syn::UI::IconButton("##ExpandAllVideoProps", SYN_ICON_EXPAND_ALL, "Expand All", false, btnSize)) {
-            outExpandCmd = Syn::UI::CardExpandCommand::ExpandAll;
-        }
-        ImGui::SameLine(0.0f, 3.0f);
-        if (Syn::UI::IconButton("##CollapseAllVideoProps", SYN_ICON_COLLAPSE_ALL, "Collapse All", false, btnSize)) {
-            outExpandCmd = Syn::UI::CardExpandCommand::CollapseAll;
-        }
-        ImGui::SameLine(0.0f, 6.0f);
-        Syn::UI::SearchInput("##SearchVideoProps", "Search properties...", _searchBuffer, sizeof(_searchBuffer));
-
-        ImGui::EndChild();
-        ImGui::Spacing();
-    }
-
-    void VideoPropertiesView::RenderOverviewCard(const VideoPropertiesState& state) {
+    void VideoPropertiesView::DrawOverviewCard(const VideoPropertiesState& state) const {
         const auto& m = state.metadata;
-        const bool showName = MatchesFilter("Asset Name", m.name);
-        const bool showId   = MatchesFilter("Video ID", std::format("#{}", m.id));
-        const bool showExt  = MatchesFilter("Container", m.extension);
-        const bool showPath = !m.path.empty() && MatchesFilter("Source Path", m.path);
-        const bool hasFilter = (_searchBuffer[0] != '\0');
+        const float aspect = (m.width > 0 && m.height > 0)
+            ? static_cast<float>(m.width) / static_cast<float>(m.height)
+            : 16.0f / 9.0f;
 
-        if (hasFilter && !showName && !showId && !showExt && !showPath) return;
+        UI::Card({
+            .title = keys.video.properties.overview_card,
+            .icon  = UI::Icon::Video,
+        }, [&] {
+            UI::TexturePreview({
+                .texture          = state.previewHandle,
+                .aspectRatio      = aspect,
+                .maxWidth         = 196.0f,
+                .maxHeight        = 110.0f,
+                .showCheckerboard = false,
+                .useDeepBg        = true,
+                .emptyIcon        = UI::Icon::Video,
+            });
 
-        auto& open = _cardStates.try_emplace("Overview", true).first->second;
-        if (Syn::UI::BeginCard("Overview", SYN_ICON_VIDEO, open)) {
-            const auto& theme = Syn::UI::GetTheme();
-            const auto& p = theme.palette;
+            UI::PropertyGrid({
+                .id = keys.video.properties.overview_card.id,
+            }, [&](UI::PropertyScope& g) {
+                g.ReadOnly({
+                    .label   = keys.video.properties.asset_name,
+                    .value   = UI::Raw(m.name),
+                    .tooltip = UI::Raw(m.name),
+                });
 
-            if (!hasFilter) {
-                const float availW = std::max(80.0f, ImGui::GetContentRegionAvail().x);
-                const float boxW = std::min(availW, 196.0f);
-                const float boxH = 110.0f;
-                ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(0.0f, (availW - boxW) * 0.5f));
-                const ImVec2 boxMin = ImGui::GetCursorScreenPos();
-                const ImVec2 boxMax(boxMin.x + boxW, boxMin.y + boxH);
-                ImDrawList* dl = ImGui::GetWindowDrawList();
+                g.ReadOnly({
+                    .label = keys.video.properties.video_id,
+                    .value = UI::Raw(std::format("#{}", m.id)),
+                    .mono  = true,
+                });
 
-                Syn::UI::DrawInsetWell(dl, boxMin, boxMax, Syn::UI::ToU32(p.bgDeepest), Syn::UI::ToU32(p.borderDark), 6.0f);
+                g.ReadOnly({
+                    .label = keys.video.properties.container,
+                    .value = UI::Raw(m.extension),
+                    .mono  = true,
+                });
 
-                if (state.previewHandle != InvalidTextureHandle) {
-                    const float innerW = boxW - 4.0f;
-                    const float innerH = boxH - 4.0f;
-                    float drawW = innerW;
-                    float drawH = innerH;
-                    if (m.width > 0 && m.height > 0) {
-                        const float aspect = static_cast<float>(m.width) / static_cast<float>(m.height);
-                        if (innerW / innerH > aspect) {
-                            drawW = innerH * aspect;
-                        } else {
-                            drawH = innerW / aspect;
-                        }
-                    }
-                    const ImVec2 imgMin(boxMin.x + (boxW - drawW) * 0.5f, boxMin.y + (boxH - drawH) * 0.5f);
-                    const ImVec2 imgMax(imgMin.x + drawW, imgMin.y + drawH);
-                    dl->AddImageRounded(state.previewHandle, imgMin, imgMax, ImVec2(0.0f, 0.0f), ImVec2(1.0f, 1.0f), IM_COL32_WHITE, 4.0f);
-                } else {
-                    const ImVec2 gs = ImGui::CalcTextSize(SYN_ICON_VIDEO);
-                    dl->AddText(ImVec2(boxMin.x + (boxW - gs.x) * 0.5f, boxMin.y + (boxH - gs.y) * 0.5f),
-                        Syn::UI::ToU32(p.textMuted), SYN_ICON_VIDEO);
+                if (!m.path.empty()) {
+                    g.ReadOnly({
+                        .label    = keys.video.properties.source_path,
+                        .value    = UI::Raw(m.path),
+                        .tone     = UI::TextTone::Muted,
+                        .mono     = true,
+                        .copyable = true,
+                    });
                 }
-
-                ImGui::Dummy(ImVec2(boxW, boxH));
-                ImGui::Spacing();
-            }
-
-            if (Syn::UI::BeginPropertyGrid("##VideoOverviewGrid")) {
-                if (showName) DrawReadOnlyRow("Asset Name", m.name, false, m.name.c_str());
-                if (showId)   DrawReadOnlyRow("Video ID", std::format("#{}", m.id), true);
-                if (showExt)  DrawReadOnlyRow("Container", m.extension, true);
-                if (showPath) {
-                    ImGui::TableNextRow();
-                    ImGui::TableSetColumnIndex(0);
-                    ImGui::AlignTextToFramePadding();
-                    ImGui::TextColored(p.textSecondary, "Source Path");
-
-                    ImGui::TableSetColumnIndex(1);
-                    const float btnW = ImGui::GetFrameHeight();
-                    const float availW = std::max(40.0f, ImGui::GetContentRegionAvail().x - btnW - 4.0f);
-                    const std::string shortPath = Syn::UI::EllipsizeText(m.path, availW);
-                    ImGui::AlignTextToFramePadding();
-                    {
-                        Syn::UI::ScopedFont mono(theme.fonts.mono);
-                        ImGui::TextColored(p.textMuted, "%s", shortPath.c_str());
-                    }
-                    if (ImGui::IsItemHovered()) {
-                        ImGui::SetTooltip("%s", m.path.c_str());
-                    }
-                    ImGui::SameLine(0.0f, 4.0f);
-                    if (Syn::UI::IconButton("##CopyVideoPath", SYN_ICON_COPY, "Copy full path", false, ImVec2(btnW, btnW))) {
-                        ImGui::SetClipboardText(m.path.c_str());
-                    }
-                }
-                Syn::UI::EndPropertyGrid();
-            }
-        }
-        Syn::UI::EndCard();
+            });
+        });
     }
 
-    void VideoPropertiesView::RenderStreamCard(const VideoPropertiesState& state) {
+    void VideoPropertiesView::DrawStreamCard(const VideoPropertiesState& state) const {
         const auto& m = state.metadata;
 
         std::string resStr = (m.width > 0 && m.height > 0) ? std::format("{} x {}", m.width, m.height) : "-";
-        if (const std::string aspect = FormatAspectRatio(m.width, m.height); !aspect.empty()) {
+        if (const std::string aspect = UI::FormatAspectRatio(m.width, m.height); !aspect.empty()) {
             resStr += std::format(" ({})", aspect);
         }
 
         const std::string fpsStr = (m.frameRate > 0.0) ? std::format("{:.2f} fps", m.frameRate) : "-";
-        const std::string durStr = (m.durationSeconds > 0.0f) ? FormatTimecode(m.durationSeconds) : "Live / Unknown";
-        const std::string durTip = (m.durationSeconds > 0.0f) ? std::format("{:.3f} seconds", m.durationSeconds) : "";
         const uint64_t estFrames = (m.frameRate > 0.0 && m.durationSeconds > 0.0f)
             ? static_cast<uint64_t>(std::llround(m.frameRate * static_cast<double>(m.durationSeconds)))
             : 0;
-        const std::string framesStr = (estFrames > 0) ? std::format("{}", estFrames) : "-";
-        const std::string codecStr = FormatCodecDisplay(m.codecName);
-        const std::string bitrateStr = FormatBitrate(m.bitRate);
+        const std::string framesStr = (estFrames > 0) ? std::to_string(estFrames) : "-";
 
-        const bool showRes     = MatchesFilter("Resolution", resStr);
-        const bool showFps     = MatchesFilter("Frame Rate", fpsStr);
-        const bool showDur     = MatchesFilter("Duration", durStr);
-        const bool showFrames  = MatchesFilter("Total Frames", framesStr);
-        const bool showCodec   = MatchesFilter("Codec", codecStr);
-        const bool showBitrate = MatchesFilter("Bitrate", bitrateStr);
+        UI::PropertyCard({
+            .title = keys.video.properties.stream_card,
+            .icon  = UI::Icon::Film,
+        }, [&](UI::PropertyScope& g) {
+            g.ReadOnly({
+                .label = keys.video.properties.resolution,
+                .value = UI::Raw(resStr),
+                .mono  = true,
+            });
 
-        if (_searchBuffer[0] != '\0' &&
-            !showRes && !showFps && !showDur && !showFrames && !showCodec && !showBitrate) {
-            return;
-        }
+            g.ReadOnly({
+                .label = keys.video.properties.frame_rate,
+                .value = UI::Raw(fpsStr),
+                .mono  = true,
+            });
 
-        auto& open = _cardStates.try_emplace("Video Stream", true).first->second;
-        if (Syn::UI::BeginCard("Video Stream", SYN_ICON_FILM, open)) {
-            if (Syn::UI::BeginPropertyGrid("##VideoStreamGrid")) {
-                if (showRes)     DrawReadOnlyRow("Resolution", resStr, true);
-                if (showFps)     DrawReadOnlyRow("Frame Rate", fpsStr, true);
-                if (showDur)     DrawReadOnlyRow("Duration", durStr, true, durTip.empty() ? nullptr : durTip.c_str());
-                if (showFrames)  DrawReadOnlyRow("Total Frames", framesStr, true);
-                if (showCodec)   DrawReadOnlyRow("Codec", codecStr, false);
-                if (showBitrate) DrawReadOnlyRow("Bitrate", bitrateStr, true);
-                Syn::UI::EndPropertyGrid();
-            }
-        }
-        Syn::UI::EndCard();
+            g.ReadOnly({
+                .label   = keys.video.properties.duration,
+                .value   = (m.durationSeconds > 0.0f) ? UI::Raw(UI::FormatTimecode(m.durationSeconds)) : UI::UiText(keys.video.properties.live_unknown),
+                .mono    = true,
+                .tooltip = (m.durationSeconds > 0.0f) ? UI::Raw(std::format("{:.3f} s", m.durationSeconds)) : UI::UiText{},
+            });
+
+            g.ReadOnly({
+                .label = keys.video.properties.total_frames,
+                .value = UI::Raw(framesStr),
+                .mono  = true,
+            });
+
+            g.ReadOnly({
+                .label = keys.video.properties.codec,
+                .value = UI::Raw(FormatCodecDisplay(m.codecName)),
+            });
+
+            g.ReadOnly({
+                .label = keys.video.properties.bitrate,
+                .value = UI::Raw(UI::FormatBitrate(m.bitRate)),
+                .mono  = true,
+            });
+        });
     }
 
-    void VideoPropertiesView::RenderDecoderCard(const VideoPropertiesState& state) {
+    void VideoPropertiesView::DrawDecoderCard(const VideoPropertiesState& state) const {
+        const auto& m = state.metadata;
+        const std::string_view modeText = LanguageManager::Instance().Get(
+            m.isLooping ? keys.video.properties.mode_loop : keys.video.properties.mode_once
+        );
+
+        UI::PropertyCard({
+            .title = keys.video.properties.decoder_card,
+            .icon  = UI::Icon::Sliders,
+        }, [&](UI::PropertyScope& g) {
+            g.ReadOnly({
+                .label = keys.video.properties.pixel_format,
+                .value = UI::Raw(state.pixelFormatName),
+                .mono  = true,
+            });
+
+            g.ReadOnly({
+                .label = keys.video.properties.decode_pipeline,
+                .value = m.usesGpuDecode ? keys.video.properties.pipeline_gpu : keys.video.properties.pipeline_cpu,
+            });
+
+            g.ReadOnly({
+                .label = keys.video.properties.playback_state,
+                .value = m.isPlaying ? keys.video.properties.playing : keys.video.properties.paused,
+            });
+
+            g.ReadOnly({
+                .label = keys.video.properties.current_position,
+                .value = UI::Raw(std::format("{} (#{})", UI::FormatTimecode(m.currentTimeSeconds), m.decodedFrameIndex)),
+                .mono  = true,
+            });
+
+            g.ReadOnly({
+                .label = keys.video.properties.playback_mode,
+                .value = UI::Raw(std::format("{:.2g}x  ({})", m.playbackSpeed, modeText)),
+                .mono  = true,
+            });
+        });
+    }
+
+    void VideoPropertiesView::DrawMemoryCard(const VideoPropertiesState& state) const {
         const auto& m = state.metadata;
 
-        const std::string pipeStr  = m.usesGpuDecode ? "GPU (Vulkan Video)" : "CPU (FFmpeg)";
-        const std::string stateStr = m.isPlaying ? "Playing" : "Paused";
-        const std::string posStr   = std::format("{} (Frame #{})", FormatTimecode(m.currentTimeSeconds), m.decodedFrameIndex);
-        const std::string speedStr = std::format("{:.2g}x  ({})", m.playbackSpeed, m.isLooping ? "Loop" : "Once");
+        UI::PropertyCard({
+            .title = keys.video.properties.memory_card,
+            .icon  = UI::Icon::Memory,
+        }, [&](UI::PropertyScope& g) {
+            g.ReadOnly({
+                .label   = keys.video.properties.active_frame_vram,
+                .value   = UI::Raw(UI::FormatBytes(m.gpuMemoryBytes)),
+                .mono    = true,
+                .tooltip = UI::Raw(UI::FormatExactBytes(m.gpuMemoryBytes)),
+            });
 
-        const bool showFmt   = MatchesFilter("Pixel Format", state.pixelFormatName);
-        const bool showPipe  = MatchesFilter("Decode Pipeline", pipeStr);
-        const bool showState = MatchesFilter("Playback State", stateStr);
-        const bool showPos   = MatchesFilter("Current Position", posStr);
-        const bool showSpeed = MatchesFilter("Playback Mode", speedStr);
+            g.ReadOnly({
+                .label = keys.video.properties.codec_extradata,
+                .value = UI::Raw(UI::FormatBytes(m.extradataBytes)),
+                .mono  = true,
+            });
 
-        if (_searchBuffer[0] != '\0' && !showFmt && !showPipe && !showState && !showPos && !showSpeed) {
-            return;
-        }
-
-        auto& open = _cardStates.try_emplace("Decoder & Playback", true).first->second;
-        if (Syn::UI::BeginCard("Decoder & Playback", SYN_ICON_SLIDERS_H, open)) {
-            if (Syn::UI::BeginPropertyGrid("##VideoDecoderGrid")) {
-                if (showFmt)   DrawReadOnlyRow("Pixel Format", state.pixelFormatName, true);
-                if (showPipe)  DrawReadOnlyRow("Decode Pipeline", pipeStr, false);
-                if (showState) DrawReadOnlyRow("Playback State", stateStr, false);
-                if (showPos)   DrawReadOnlyRow("Current Position", posStr, true);
-                if (showSpeed) DrawReadOnlyRow("Playback Mode", speedStr, true);
-                Syn::UI::EndPropertyGrid();
-            }
-        }
-        Syn::UI::EndCard();
-    }
-
-    void VideoPropertiesView::RenderMemoryCard(const VideoPropertiesState& state) {
-        const auto& m = state.metadata;
-
-        const std::string vramStr  = FormatByteSize(m.gpuMemoryBytes);
-        const std::string vramTip  = std::format("{} bytes (active GPU frame)", m.gpuMemoryBytes);
-        const std::string extraStr = FormatByteSize(m.extradataBytes);
-        const std::string srcStr   = m.isNetworkStream ? "Network Stream" : "Local File";
-
-        const bool showVram  = MatchesFilter("Active Frame VRAM", vramStr);
-        const bool showExtra = MatchesFilter("Codec Extradata", extraStr);
-        const bool showSrc   = MatchesFilter("Source Type", srcStr);
-
-        if (_searchBuffer[0] != '\0' && !showVram && !showExtra && !showSrc) {
-            return;
-        }
-
-        auto& open = _cardStates.try_emplace("GPU Memory & Storage", true).first->second;
-        if (Syn::UI::BeginCard("GPU Memory & Storage", SYN_ICON_MEMORY, open)) {
-            if (Syn::UI::BeginPropertyGrid("##VideoMemoryGrid")) {
-                if (showVram)  DrawReadOnlyRow("Active Frame VRAM", vramStr, true, vramTip.c_str());
-                if (showExtra) DrawReadOnlyRow("Codec Extradata", extraStr, true);
-                if (showSrc)   DrawReadOnlyRow("Source Type", srcStr, false);
-                Syn::UI::EndPropertyGrid();
-            }
-        }
-        Syn::UI::EndCard();
-    }
-
-    void VideoPropertiesView::DrawReadOnlyRow(const char* label, const std::string& value, bool mono, const char* tooltip) const {
-        const auto& theme = Syn::UI::GetTheme();
-        const auto& p = theme.palette;
-
-        ImGui::TableNextRow();
-        ImGui::TableSetColumnIndex(0);
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextColored(p.textSecondary, "%s", label);
-
-        ImGui::TableSetColumnIndex(1);
-        ImGui::AlignTextToFramePadding();
-        const float availW = std::max(30.0f, ImGui::GetContentRegionAvail().x);
-        {
-            Syn::UI::ScopedFont font(mono ? theme.fonts.mono : theme.fonts.regular);
-            const std::string fitted = Syn::UI::EllipsizeText(value, availW);
-            ImGui::TextColored(p.textPrimary, "%s", fitted.c_str());
-        }
-        if (ImGui::IsItemHovered() && (tooltip || value.size() > 24)) {
-            ImGui::SetTooltip("%s", tooltip ? tooltip : value.c_str());
-        }
-    }
-
-    bool VideoPropertiesView::MatchesFilter(std::string_view label, std::string_view value) const {
-        if (_searchBuffer[0] == '\0') return true;
-        const std::string q = ToLowerStr(_searchBuffer);
-        if (ToLowerStr(label).find(q) != std::string::npos) return true;
-        if (!value.empty() && ToLowerStr(value).find(q) != std::string::npos) return true;
-        return false;
+            g.ReadOnly({
+                .label = keys.video.properties.source_type,
+                .value = m.isNetworkStream ? keys.video.properties.network_stream : keys.video.properties.local_file,
+            });
+        });
     }
 }

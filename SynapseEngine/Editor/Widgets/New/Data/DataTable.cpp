@@ -206,11 +206,12 @@ namespace Syn::UI
 
             const auto& cell = props.cells[i];
             if (cell.showThumbnailSlot) {
-                const float thumbSize = std::max(14.0f, props.height - 4.0f);
+                const float thumbH = (cell.thumbWidth > 0.0f) ? std::max(14.0f, props.height - 6.0f) : std::max(14.0f, props.height - 4.0f);
+                const float thumbW = (cell.thumbWidth > 0.0f) ? cell.thumbWidth : thumbH;
                 const float cellX = ImGui::GetCursorScreenPos().x;
-                const float thumbY = rowStart.y + (props.height - thumbSize) * 0.5f;
+                const float thumbY = rowStart.y + (props.height - thumbH) * 0.5f;
                 const ImVec2 tMin(cellX, thumbY);
-                const ImVec2 tMax(cellX + thumbSize, thumbY + thumbSize);
+                const ImVec2 tMax(cellX + thumbW, thumbY + thumbH);
                 ImDrawList* dl = ImGui::GetWindowDrawList();
 
                 if (cell.thumbnail != 0) {
@@ -218,9 +219,13 @@ namespace Syn::UI
                     dl->AddRect(tMin, tMax, ToU32(p.borderSubtle), 3.0f, 0, 1.0f);
                 } else {
                     DrawInsetWell(dl, tMin, tMax, ToU32(p.bgInset), ToU32(p.borderDark), 3.0f);
+                    if (cell.thumbFallbackIcon && cell.thumbFallbackIcon[0] != '\0') {
+                        const ImVec2 gs = ImGui::CalcTextSize(cell.thumbFallbackIcon);
+                        dl->AddText(ImVec2(tMin.x + (thumbW - gs.x) * 0.5f, tMin.y + (thumbH - gs.y) * 0.5f), ToU32(p.textMuted), cell.thumbFallbackIcon);
+                    }
                 }
 
-                ImGui::SetCursorScreenPos(ImVec2(cellX + thumbSize + 8.0f, rowStart.y + vOffset));
+                ImGui::SetCursorScreenPos(ImVec2(cellX + thumbW + 8.0f, rowStart.y + vOffset));
             }
 
             if (cell.icon && cell.icon[0] != '\0') {

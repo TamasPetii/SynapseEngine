@@ -43,6 +43,8 @@ namespace Syn::UI
         ImTextureID thumbnail = 0;
         ImVec2 thumbUv0 = ImVec2(0.0f, 0.0f);
         ImVec2 thumbUv1 = ImVec2(1.0f, 1.0f);
+        float thumbWidth = 0.0f;
+        const char* thumbFallbackIcon = Icon::None;
         bool showThumbnailSlot = false;
         bool mono = false;
         bool semiBold = false;

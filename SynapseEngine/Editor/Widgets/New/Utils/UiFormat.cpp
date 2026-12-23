@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <numeric>
 
 namespace Syn::UI
 {
@@ -30,6 +31,11 @@ namespace Syn::UI
         if (bytes >= static_cast<uint64_t>(megabyte)) return std::format("{:.1f} MB", static_cast<double>(bytes) / megabyte);
         if (bytes >= static_cast<uint64_t>(kilobyte)) return std::format("{:.1f} KB", static_cast<double>(bytes) / kilobyte);
         return std::format("{} B", bytes);
+    }
+
+    std::string FormatBytesOrDash(uint64_t bytes) {
+        if (bytes == 0) return "-";
+        return FormatBytes(bytes);
     }
 
     std::string FormatExactBytes(uint64_t bytes) {
@@ -92,25 +98,36 @@ namespace Syn::UI
         return std::format("{:.2f} s", seconds);
     }
 
-    std::string FormatTimecode(float seconds) {
-        if (seconds < 0.0f) seconds = 0.0f;
-        const int mins = static_cast<int>(seconds / 60.0f);
-        const float rem = seconds - static_cast<float>(mins) * 60.0f;
-        return std::format("{:02d}:{:05.2f}", mins, rem);
+    std::string FormatTimecode(float seconds, bool showMs) {
+        if (seconds <= 0.0f) return showMs ? "00:00.000" : "00:00.00";
+        if (showMs) {
+            const int totalMs = static_cast<int>(std::lround(seconds * 1000.0f));
+            const int mins = totalMs / 60000;
+            const int secs = (totalMs / 1000) % 60;
+            const int ms = totalMs % 1000;
+            return std::format("{:02d}:{:02d}.{:03d}", mins, secs, ms);
+        }
+        const int totalCs = static_cast<int>(std::lround(seconds * 100.0f));
+        const int mins = totalCs / 6000;
+        const int secs = (totalCs / 100) % 60;
+        const int cs = totalCs % 100;
+        return std::format("{:02d}:{:02d}.{:02d}", mins, secs, cs);
     }
 
     std::string FormatSampleRate(uint32_t hz) {
+        if (hz == 0u) return "-";
         if (hz >= 1000u) return std::format("{:.1f} kHz", static_cast<double>(hz) / 1000.0);
         return std::format("{} Hz", hz);
     }
 
     std::string FormatChannels(uint32_t channels, bool verbose) {
+        if (channels == 0u) return "-";
         if (verbose) {
-            if (channels == 1u) return "1 (Mono)";
-            if (channels == 2u) return "2 (Stereo)";
-            if (channels == 6u) return "6 (5.1 Surround)";
-            if (channels == 8u) return "8 (7.1 Surround)";
-            return std::format("{} Channels", channels);
+            if (channels == 1u) return "Mono (1 ch)";
+            if (channels == 2u) return "Stereo (2 ch)";
+            if (channels == 6u) return "5.1 Surround (6 ch)";
+            if (channels == 8u) return "7.1 Surround (8 ch)";
+            return std::format("{} channels", channels);
         }
 
         if (channels == 1u) return "Mono";
@@ -120,10 +137,28 @@ namespace Syn::UI
         return std::format("{} ch", channels);
     }
 
-    std::string FormatDb(float amplitude) {
-        if (amplitude <= 1e-6f) return "-inf dB";
-        const float db = 20.0f * std::log10(amplitude);
-        return std::format("{:.1f} dB", db);
+    float LinearToDb(float amplitude) {
+        if (amplitude <= 1e-6f) return -120.0f;
+        return 20.0f * std::log10(amplitude);
+    }
+
+    std::string FormatDb(float amplitude, bool dbfs) {
+        if (amplitude <= 1e-6f) return dbfs ? "-inf dBFS" : "-inf dB";
+        const float db = LinearToDb(amplitude);
+        return dbfs ? std::format("{:+.1f} dBFS", db) : std::format("{:.1f} dB", db);
+    }
+
+    std::string FormatAspectRatio(uint32_t width, uint32_t height) {
+        if (width == 0u || height == 0u) return {};
+        const uint32_t g = std::gcd(width, height);
+        return std::format("{}:{}", width / g, height / g);
+    }
+
+    std::string FormatBitrate(int64_t bps) {
+        if (bps <= 0) return "-";
+        if (bps >= 1'000'000) return std::format("{:.2f} Mbps", static_cast<double>(bps) / 1'000'000.0);
+        if (bps >= 1'000) return std::format("{:.0f} kbps", static_cast<double>(bps) / 1'000.0);
+        return std::format("{} bps", bps);
     }
 
     std::string FormatVec3Extent(const glm::vec3& min, const glm::vec3& max) {

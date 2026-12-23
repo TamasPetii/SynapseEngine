@@ -16,29 +16,19 @@
 
 #pragma once
 #include "Editor/Workspace/IView.h"
-#include "Editor/Widgets/CardWidget.h"
 #include "EditorCore/ViewModels/AudioWorkspace/AudioProperties/AudioPropertiesViewModel.h"
-#include <unordered_map>
-#include <string>
-#include <string_view>
 
-namespace Syn {
-    class AudioPropertiesView : public IView<AudioPropertiesViewModel> {
+namespace Syn
+{
+    class AudioPropertiesView : public IView<AudioPropertiesViewModel>
+    {
     public:
         void Draw(AudioPropertiesViewModel& vm) override;
 
     private:
-        void RenderTopBar(UI::CardExpandCommand& outExpandCmd);
-        void RenderOverviewCard(const AudioPropertiesState& state);
-        void RenderFormatCard(const AudioPropertiesState& state);
-        void RenderSignalCard(const AudioPropertiesState& state);
-        void RenderMemoryCard(const AudioPropertiesState& state);
-
-        void DrawReadOnlyRow(const char* label, const std::string& value, bool mono = false, const char* tooltip = nullptr) const;
-        bool MatchesFilter(std::string_view label, std::string_view value = {}) const;
-
-    private:
-        std::unordered_map<std::string, bool> _cardStates;
-        char _searchBuffer[128] = "";
+        void DrawOverviewCard(const AudioPropertiesState& state) const;
+        void DrawFormatCard(const AudioPropertiesState& state) const;
+        void DrawSignalCard(const AudioPropertiesState& state) const;
+        void DrawMemoryCard(const AudioPropertiesState& state) const;
     };
 }

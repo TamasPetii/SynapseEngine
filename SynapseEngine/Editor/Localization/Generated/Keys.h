@@ -107,6 +107,76 @@ namespace Syn
             } properties{};
         } animation{};
 
+        struct AudioKeys {
+            struct HierarchyKeys {
+                struct SortKeys {
+                    TextKey duration_desc { "audio.hierarchy.sort.duration_desc" };
+                    TextKey id_asc { "audio.hierarchy.sort.id_asc" };
+                    TextKey id_desc { "audio.hierarchy.sort.id_desc" };
+                    TextKey memory_desc { "audio.hierarchy.sort.memory_desc" };
+                    TextKey name_asc { "audio.hierarchy.sort.name_asc" };
+                    TextKey name_desc { "audio.hierarchy.sort.name_desc" };
+                    TextKey sample_rate_desc { "audio.hierarchy.sort.sample_rate_desc" };
+                } sort{};
+
+                struct TooltipKeys {
+                    TextKey channels { "audio.hierarchy.tooltip.channels" };
+                    TextKey cpu_ram { "audio.hierarchy.tooltip.cpu_ram" };
+                    TextKey duration { "audio.hierarchy.tooltip.duration" };
+                    TextKey format { "audio.hierarchy.tooltip.format" };
+                    TextKey id { "audio.hierarchy.tooltip.id" };
+                    TextKey path { "audio.hierarchy.tooltip.path" };
+                    TextKey sample_rate { "audio.hierarchy.tooltip.sample_rate" };
+                } tooltip{};
+
+                TextKey card { "audio.hierarchy.card" };
+                TextKey col_duration { "audio.hierarchy.col_duration" };
+                TextKey col_name { "audio.hierarchy.col_name" };
+                TextKey col_ram { "audio.hierarchy.col_ram" };
+                TextKey col_rate { "audio.hierarchy.col_rate" };
+                TextKey empty_filtered { "audio.hierarchy.empty_filtered" };
+                TextKey empty_loaded { "audio.hierarchy.empty_loaded" };
+                TextKey refresh_tip { "audio.hierarchy.refresh_tip" };
+                TextKey search_clips { "audio.hierarchy.search_clips" };
+                TextKey settings_tip { "audio.hierarchy.settings_tip" };
+                TextKey settings_title { "audio.hierarchy.settings_title" };
+                TextKey switch_grid_tip { "audio.hierarchy.switch_grid_tip" };
+                TextKey switch_list_tip { "audio.hierarchy.switch_list_tip" };
+                TextKey window { "audio.hierarchy.window" };
+            } hierarchy{};
+
+            struct PropertiesKeys {
+                TextKey asset_name { "audio.properties.asset_name" };
+                TextKey audio_id { "audio.properties.audio_id" };
+                TextKey channels { "audio.properties.channels" };
+                TextKey container { "audio.properties.container" };
+                TextKey crest_factor { "audio.properties.crest_factor" };
+                TextKey decoded_bitrate { "audio.properties.decoded_bitrate" };
+                TextKey duration { "audio.properties.duration" };
+                TextKey format_card { "audio.properties.format_card" };
+                TextKey memory_card { "audio.properties.memory_card" };
+                TextKey no_selection { "audio.properties.no_selection" };
+                TextKey non_spatialized_2d { "audio.properties.non_spatialized_2d" };
+                TextKey overview_card { "audio.properties.overview_card" };
+                TextKey pcm_buffer { "audio.properties.pcm_buffer" };
+                TextKey pcm_float32 { "audio.properties.pcm_float32" };
+                TextKey peak_level { "audio.properties.peak_level" };
+                TextKey rms_loudness { "audio.properties.rms_loudness" };
+                TextKey sample_format { "audio.properties.sample_format" };
+                TextKey sample_rate { "audio.properties.sample_rate" };
+                TextKey search_placeholder { "audio.properties.search_placeholder" };
+                TextKey signal_card { "audio.properties.signal_card" };
+                TextKey source_path { "audio.properties.source_path" };
+                TextKey spatialization { "audio.properties.spatialization" };
+                TextKey spatialized_3d { "audio.properties.spatialized_3d" };
+                TextKey total_cpu_ram { "audio.properties.total_cpu_ram" };
+                TextKey total_frames { "audio.properties.total_frames" };
+                TextKey waveform_buffer { "audio.properties.waveform_buffer" };
+                TextKey waveform_cache { "audio.properties.waveform_cache" };
+                TextKey window { "audio.properties.window" };
+            } properties{};
+        } audio{};
+
         struct BenchmarkKeys {
             struct SettingsKeys {
                 TextKey copy_active_csv { "benchmark.settings.copy_active_csv" };
@@ -558,6 +628,100 @@ namespace Syn
             TextKey settings_tip { "logger.settings_tip" };
             TextKey window { "logger.window" };
         } logger{};
+
+        struct MaterialKeys {
+            struct HierarchyKeys {
+                struct CreateModalKeys {
+                    TextKey create { "material.hierarchy.create_modal.create" };
+                    TextKey menu_item { "material.hierarchy.create_modal.menu_item" };
+                    TextKey placeholder { "material.hierarchy.create_modal.placeholder" };
+                    TextKey title { "material.hierarchy.create_modal.title" };
+                } create_modal{};
+
+                struct MenuKeys {
+                    TextKey duplicate { "material.hierarchy.menu.duplicate" };
+                } menu{};
+
+                struct SortKeys {
+                    TextKey id_asc { "material.hierarchy.sort.id_asc" };
+                    TextKey id_desc { "material.hierarchy.sort.id_desc" };
+                    TextKey name_asc { "material.hierarchy.sort.name_asc" };
+                    TextKey name_desc { "material.hierarchy.sort.name_desc" };
+                } sort{};
+
+                struct TooltipKeys {
+                    TextKey id { "material.hierarchy.tooltip.id" };
+                    TextKey path { "material.hierarchy.tooltip.path" };
+                } tooltip{};
+
+                TextKey add { "material.hierarchy.add" };
+                TextKey add_tip { "material.hierarchy.add_tip" };
+                TextKey card { "material.hierarchy.card" };
+                TextKey col_id { "material.hierarchy.col_id" };
+                TextKey col_name { "material.hierarchy.col_name" };
+                TextKey empty_filtered { "material.hierarchy.empty_filtered" };
+                TextKey empty_loaded { "material.hierarchy.empty_loaded" };
+                TextKey refresh_tip { "material.hierarchy.refresh_tip" };
+                TextKey search_materials { "material.hierarchy.search_materials" };
+                TextKey settings_tip { "material.hierarchy.settings_tip" };
+                TextKey settings_title { "material.hierarchy.settings_title" };
+                TextKey switch_grid_tip { "material.hierarchy.switch_grid_tip" };
+                TextKey switch_list_tip { "material.hierarchy.switch_list_tip" };
+                TextKey window { "material.hierarchy.window" };
+            } hierarchy{};
+
+            struct PropertiesKeys {
+                struct SlotKeys {
+                    TextKey albedo { "material.properties.slot.albedo" };
+                    TextKey ambient_occlusion { "material.properties.slot.ambient_occlusion" };
+                    TextKey clearcoat { "material.properties.slot.clearcoat" };
+                    TextKey clearcoat_normal { "material.properties.slot.clearcoat_normal" };
+                    TextKey clearcoat_roughness { "material.properties.slot.clearcoat_roughness" };
+                    TextKey emissive { "material.properties.slot.emissive" };
+                    TextKey metallic_roughness { "material.properties.slot.metallic_roughness" };
+                    TextKey metalness { "material.properties.slot.metalness" };
+                    TextKey normal { "material.properties.slot.normal" };
+                    TextKey opacity { "material.properties.slot.opacity" };
+                    TextKey roughness { "material.properties.slot.roughness" };
+                    TextKey specular { "material.properties.slot.specular" };
+                    TextKey specular_color { "material.properties.slot.specular_color" };
+                } slot{};
+
+                TextKey alpha_tested { "material.properties.alpha_tested" };
+                TextKey ao_strength { "material.properties.ao_strength" };
+                TextKey base_color { "material.properties.base_color" };
+                TextKey base_section { "material.properties.base_section" };
+                TextKey cc_roughness { "material.properties.cc_roughness" };
+                TextKey clear_texture_tip { "material.properties.clear_texture_tip" };
+                TextKey clearcoat { "material.properties.clearcoat" };
+                TextKey clearcoat_section { "material.properties.clearcoat_section" };
+                TextKey default_sampler { "material.properties.default_sampler" };
+                TextKey double_sided { "material.properties.double_sided" };
+                TextKey emissive_color { "material.properties.emissive_color" };
+                TextKey emissive_intensity { "material.properties.emissive_intensity" };
+                TextKey filter_textures { "material.properties.filter_textures" };
+                TextKey flags_section { "material.properties.flags_section" };
+                TextKey identity_section { "material.properties.identity_section" };
+                TextKey ior { "material.properties.ior" };
+                TextKey material_label { "material.properties.material_label" };
+                TextKey metallic_section { "material.properties.metallic_section" };
+                TextKey metalness { "material.properties.metalness" };
+                TextKey no_selection { "material.properties.no_selection" };
+                TextKey no_texture_assigned { "material.properties.no_texture_assigned" };
+                TextKey resource_id { "material.properties.resource_id" };
+                TextKey roughness { "material.properties.roughness" };
+                TextKey sampler_label { "material.properties.sampler_label" };
+                TextKey search_placeholder { "material.properties.search_placeholder" };
+                TextKey specular_color { "material.properties.specular_color" };
+                TextKey specular_factor { "material.properties.specular_factor" };
+                TextKey surface_card { "material.properties.surface_card" };
+                TextKey texture_label { "material.properties.texture_label" };
+                TextKey textures_card { "material.properties.textures_card" };
+                TextKey transparent { "material.properties.transparent" };
+                TextKey uv_scale { "material.properties.uv_scale" };
+                TextKey window { "material.properties.window" };
+            } properties{};
+        } material{};
 
         struct MemoryKeys {
             struct SettingsKeys {
@@ -1107,6 +1271,164 @@ namespace Syn
             TextKey stage_triangles { "statistics.stage_triangles" };
             TextKey window { "statistics.window" };
         } statistics{};
+
+        struct TextureKeys {
+            struct HierarchyKeys {
+                struct SortKeys {
+                    TextKey id_asc { "texture.hierarchy.sort.id_asc" };
+                    TextKey id_desc { "texture.hierarchy.sort.id_desc" };
+                    TextKey memory_desc { "texture.hierarchy.sort.memory_desc" };
+                    TextKey name_asc { "texture.hierarchy.sort.name_asc" };
+                    TextKey name_desc { "texture.hierarchy.sort.name_desc" };
+                    TextKey resolution_desc { "texture.hierarchy.sort.resolution_desc" };
+                } sort{};
+
+                struct TooltipKeys {
+                    TextKey id { "texture.hierarchy.tooltip.id" };
+                    TextKey mip_levels { "texture.hierarchy.tooltip.mip_levels" };
+                    TextKey path { "texture.hierarchy.tooltip.path" };
+                    TextKey resolution { "texture.hierarchy.tooltip.resolution" };
+                    TextKey vram { "texture.hierarchy.tooltip.vram" };
+                } tooltip{};
+
+                TextKey card { "texture.hierarchy.card" };
+                TextKey col_id { "texture.hierarchy.col_id" };
+                TextKey col_name { "texture.hierarchy.col_name" };
+                TextKey col_resolution { "texture.hierarchy.col_resolution" };
+                TextKey col_vram { "texture.hierarchy.col_vram" };
+                TextKey empty_filtered { "texture.hierarchy.empty_filtered" };
+                TextKey empty_loaded { "texture.hierarchy.empty_loaded" };
+                TextKey refresh_tip { "texture.hierarchy.refresh_tip" };
+                TextKey search_textures { "texture.hierarchy.search_textures" };
+                TextKey settings_tip { "texture.hierarchy.settings_tip" };
+                TextKey settings_title { "texture.hierarchy.settings_title" };
+                TextKey switch_grid_tip { "texture.hierarchy.switch_grid_tip" };
+                TextKey switch_list_tip { "texture.hierarchy.switch_list_tip" };
+                TextKey window { "texture.hierarchy.window" };
+            } hierarchy{};
+
+            struct PropertiesKeys {
+                TextKey allocated_vram { "texture.properties.allocated_vram" };
+                TextKey array_layers { "texture.properties.array_layers" };
+                TextKey asset_name { "texture.properties.asset_name" };
+                TextKey auto_cache { "texture.properties.auto_cache" };
+                TextKey block_compressed { "texture.properties.block_compressed" };
+                TextKey color_space { "texture.properties.color_space" };
+                TextKey compression { "texture.properties.compression" };
+                TextKey dimensions { "texture.properties.dimensions" };
+                TextKey disabled { "texture.properties.disabled" };
+                TextKey effective_rate { "texture.properties.effective_rate" };
+                TextKey enabled { "texture.properties.enabled" };
+                TextKey format_card { "texture.properties.format_card" };
+                TextKey image_type { "texture.properties.image_type" };
+                TextKey level_plural { "texture.properties.level_plural" };
+                TextKey level_singular { "texture.properties.level_singular" };
+                TextKey memory_card { "texture.properties.memory_card" };
+                TextKey mip_levels { "texture.properties.mip_levels" };
+                TextKey no_selection { "texture.properties.no_selection" };
+                TextKey overview_card { "texture.properties.overview_card" };
+                TextKey pixel_format { "texture.properties.pixel_format" };
+                TextKey samples { "texture.properties.samples" };
+                TextKey search_placeholder { "texture.properties.search_placeholder" };
+                TextKey source_path { "texture.properties.source_path" };
+                TextKey texel_count { "texture.properties.texel_count" };
+                TextKey texture_id { "texture.properties.texture_id" };
+                TextKey uncompressed { "texture.properties.uncompressed" };
+                TextKey window { "texture.properties.window" };
+            } properties{};
+        } texture{};
+
+        struct VideoKeys {
+            struct HierarchyKeys {
+                struct SortKeys {
+                    TextKey duration_desc { "video.hierarchy.sort.duration_desc" };
+                    TextKey frame_rate_desc { "video.hierarchy.sort.frame_rate_desc" };
+                    TextKey id_asc { "video.hierarchy.sort.id_asc" };
+                    TextKey id_desc { "video.hierarchy.sort.id_desc" };
+                    TextKey memory_desc { "video.hierarchy.sort.memory_desc" };
+                    TextKey name_asc { "video.hierarchy.sort.name_asc" };
+                    TextKey name_desc { "video.hierarchy.sort.name_desc" };
+                    TextKey resolution_desc { "video.hierarchy.sort.resolution_desc" };
+                } sort{};
+
+                struct TooltipKeys {
+                    TextKey container { "video.hierarchy.tooltip.container" };
+                    TextKey duration { "video.hierarchy.tooltip.duration" };
+                    TextKey frame_rate { "video.hierarchy.tooltip.frame_rate" };
+                    TextKey id { "video.hierarchy.tooltip.id" };
+                    TextKey paused { "video.hierarchy.tooltip.paused" };
+                    TextKey playing { "video.hierarchy.tooltip.playing" };
+                    TextKey resolution { "video.hierarchy.tooltip.resolution" };
+                    TextKey source { "video.hierarchy.tooltip.source" };
+                    TextKey status { "video.hierarchy.tooltip.status" };
+                    TextKey vram { "video.hierarchy.tooltip.vram" };
+                } tooltip{};
+
+                struct UrlModalKeys {
+                    TextKey load { "video.hierarchy.url_modal.load" };
+                    TextKey placeholder { "video.hierarchy.url_modal.placeholder" };
+                    TextKey prompt { "video.hierarchy.url_modal.prompt" };
+                    TextKey title { "video.hierarchy.url_modal.title" };
+                } url_modal{};
+
+                TextKey add_tip { "video.hierarchy.add_tip" };
+                TextKey card { "video.hierarchy.card" };
+                TextKey col_duration { "video.hierarchy.col_duration" };
+                TextKey col_fps { "video.hierarchy.col_fps" };
+                TextKey col_name { "video.hierarchy.col_name" };
+                TextKey col_resolution { "video.hierarchy.col_resolution" };
+                TextKey empty_filtered { "video.hierarchy.empty_filtered" };
+                TextKey empty_loaded { "video.hierarchy.empty_loaded" };
+                TextKey load_file_menu { "video.hierarchy.load_file_menu" };
+                TextKey load_video { "video.hierarchy.load_video" };
+                TextKey open_url_menu { "video.hierarchy.open_url_menu" };
+                TextKey refresh_tip { "video.hierarchy.refresh_tip" };
+                TextKey search_clips { "video.hierarchy.search_clips" };
+                TextKey settings_tip { "video.hierarchy.settings_tip" };
+                TextKey settings_title { "video.hierarchy.settings_title" };
+                TextKey switch_grid_tip { "video.hierarchy.switch_grid_tip" };
+                TextKey switch_list_tip { "video.hierarchy.switch_list_tip" };
+                TextKey window { "video.hierarchy.window" };
+            } hierarchy{};
+
+            struct PropertiesKeys {
+                TextKey active_frame_vram { "video.properties.active_frame_vram" };
+                TextKey asset_name { "video.properties.asset_name" };
+                TextKey bitrate { "video.properties.bitrate" };
+                TextKey codec { "video.properties.codec" };
+                TextKey codec_extradata { "video.properties.codec_extradata" };
+                TextKey codec_unknown { "video.properties.codec_unknown" };
+                TextKey container { "video.properties.container" };
+                TextKey current_position { "video.properties.current_position" };
+                TextKey decode_pipeline { "video.properties.decode_pipeline" };
+                TextKey decoder_card { "video.properties.decoder_card" };
+                TextKey duration { "video.properties.duration" };
+                TextKey frame_rate { "video.properties.frame_rate" };
+                TextKey live_unknown { "video.properties.live_unknown" };
+                TextKey local_file { "video.properties.local_file" };
+                TextKey memory_card { "video.properties.memory_card" };
+                TextKey mode_loop { "video.properties.mode_loop" };
+                TextKey mode_once { "video.properties.mode_once" };
+                TextKey network_stream { "video.properties.network_stream" };
+                TextKey no_selection { "video.properties.no_selection" };
+                TextKey overview_card { "video.properties.overview_card" };
+                TextKey paused { "video.properties.paused" };
+                TextKey pipeline_cpu { "video.properties.pipeline_cpu" };
+                TextKey pipeline_gpu { "video.properties.pipeline_gpu" };
+                TextKey pixel_format { "video.properties.pixel_format" };
+                TextKey playback_mode { "video.properties.playback_mode" };
+                TextKey playback_state { "video.properties.playback_state" };
+                TextKey playing { "video.properties.playing" };
+                TextKey resolution { "video.properties.resolution" };
+                TextKey search_placeholder { "video.properties.search_placeholder" };
+                TextKey source_path { "video.properties.source_path" };
+                TextKey source_type { "video.properties.source_type" };
+                TextKey stream_card { "video.properties.stream_card" };
+                TextKey total_frames { "video.properties.total_frames" };
+                TextKey video_id { "video.properties.video_id" };
+                TextKey window { "video.properties.window" };
+            } properties{};
+        } video{};
 
         struct ViewportKeys {
             struct DebugKeys {

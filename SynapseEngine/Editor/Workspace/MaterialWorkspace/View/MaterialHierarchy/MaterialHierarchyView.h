@@ -18,26 +18,21 @@
 #include "Editor/Workspace/IView.h"
 #include "EditorCore/ViewModels/MaterialWorkspace/MaterialHierarchy/MaterialHierarchyViewModel.h"
 #include <string>
-#include <unordered_map>
 
-namespace Syn {
-    class MaterialHierarchyView : public IView<MaterialHierarchyViewModel> {
+namespace Syn
+{
+    class MaterialHierarchyView : public IView<MaterialHierarchyViewModel>
+    {
     public:
         void Draw(MaterialHierarchyViewModel& vm) override;
 
     private:
-        void RenderTopBar(MaterialHierarchyViewModel& vm, const MaterialHierarchyState& state);
-        void RenderSettingsPopup(MaterialHierarchyViewModel& vm, const MaterialHierarchyState& state);
-        void RenderCreateMaterialPopup(MaterialHierarchyViewModel& vm);
-        void RenderMaterialGrid(MaterialHierarchyViewModel& vm, const MaterialHierarchyState& state);
-        void RenderMaterialList(MaterialHierarchyViewModel& vm, const MaterialHierarchyState& state);
-
+        void DrawCreateMaterialModal(MaterialHierarchyViewModel& vm);
         void DrawMaterialTooltip(const MaterialNode& node) const;
         void DrawMaterialContextMenu(MaterialHierarchyViewModel& vm, const MaterialNode& node) const;
 
     private:
-        std::unordered_map<std::string, bool> _cardStates;
-        bool _openCreatePopup = false;
-        char _newMaterialName[128] = {};
+        bool _openCreateModal = false;
+        std::string _newMaterialName;
     };
 }

@@ -41,6 +41,7 @@ namespace Syn::UI
         UiText emptyText = keys.common.empty;
         UiText emptyFilteredText = keys.common.no_results;
         UiText clearSearchLabel = keys.common.clear_search;
+        UiText emptyActionLabel{};
 
         std::string_view searchQuery{};
         bool isListView = false;
@@ -51,12 +52,14 @@ namespace Syn::UI
         UiAction leftToolbarPrefix{};
         UiAction sortSelector{};
         UiAction extraSettingsBody{};
+        UiAction extraWindowContent{};
         UiAction onRefresh{};
         UiFn<void(std::string)> onSearch{};
         UiFn<void(bool isList)> onViewModeChange{};
         UiFn<void(float size)> onThumbnailSizeChange{};
         UiFn<void(int colId, bool ascending, bool cleared)> onListSort{};
         UiAction onEmptyClick{};
+        UiAction onEmptyAction{};
         UiAction onEmptyContextMenu{};
         UiFn<void(int index)> drawGridItem{};
         UiFn<void(DataTableScope&, int index)> drawListRow{};
@@ -83,6 +86,7 @@ namespace Syn::UI
         UiText emptyText = keys.common.empty;
         UiText emptyFilteredText = keys.common.no_results;
         UiText clearSearchLabel = keys.common.clear_search;
+        UiText emptyActionLabel{};
 
         std::string_view searchQuery{};
         bool isListView = false;
@@ -95,6 +99,7 @@ namespace Syn::UI
 
         UiAction leftToolbarPrefix{};
         UiAction extraSettingsBody{};
+        UiAction extraWindowContent{};
         UiAction onRefresh{};
         UiFn<void(std::string)> onSearch{};
         UiFn<void(bool isList)> onViewModeChange{};
@@ -102,6 +107,7 @@ namespace Syn::UI
         UiFn<void(TSortMode)> onSortChange{};
         UiFn<void(int colId, bool ascending, bool cleared)> onListSort{};
         UiAction onEmptyClick{};
+        UiAction onEmptyAction{};
         UiAction onEmptyContextMenu{};
         UiFn<void(int index)> drawGridItem{};
         UiFn<void(DataTableScope&, int index)> drawListRow{};
@@ -144,6 +150,7 @@ namespace Syn::UI
             .emptyText             = props.emptyText,
             .emptyFilteredText     = props.emptyFilteredText,
             .clearSearchLabel      = props.clearSearchLabel,
+            .emptyActionLabel      = props.emptyActionLabel,
             .searchQuery           = props.searchQuery,
             .isListView            = props.isListView,
             .thumbnailSize         = props.thumbnailSize,
@@ -152,12 +159,14 @@ namespace Syn::UI
             .leftToolbarPrefix     = props.leftToolbarPrefix,
             .sortSelector          = sortSelector,
             .extraSettingsBody     = props.extraSettingsBody,
+            .extraWindowContent    = props.extraWindowContent,
             .onRefresh             = props.onRefresh,
             .onSearch              = props.onSearch,
             .onViewModeChange      = props.onViewModeChange,
             .onThumbnailSizeChange = props.onThumbnailSizeChange,
             .onListSort            = props.onListSort,
             .onEmptyClick          = props.onEmptyClick,
+            .onEmptyAction         = props.onEmptyAction,
             .onEmptyContextMenu    = props.onEmptyContextMenu,
             .drawGridItem          = props.drawGridItem,
             .drawListRow           = props.drawListRow,
