@@ -56,7 +56,7 @@
   <i>The source diagrams are also available as a <a href="Docs/Presentations/SynapseEnginePresentationFigures.drawio">.drawio file</a>, so you can export all the figures if needed.</i>
 </p>
 
-# I. About Synapse
+# I. About
 
 My name is Peter and I'm from Hungary. I'm the developer of Synapse Engine, currently doing my master's in computer engineering, specializing in computer graphics, and my passion is high-performance game engines.
 
