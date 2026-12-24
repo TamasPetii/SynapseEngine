@@ -107,6 +107,16 @@ elseif is_mode("performance") then
     set_policy("build.optimization.lto", true)
 end
 
+local vulkan_loader_name = is_plat("linux") and "vcpkg::vulkan-loader[xcb,xlib,wayland]" or "vcpkg::vulkan-loader"
+
+local vulkan_loader_cfg = {
+    shared = false,
+    debug = is_mode("debug"),
+    runtimes = (is_plat("windows") and (is_mode("debug") and "MDd" or "MD")) or nil
+}
+
+add_requires(vulkan_loader_name, {configs = vulkan_loader_cfg})
+
 local imgui_name = "vcpkg::imgui[docking-experimental,glfw-binding,vulkan-binding]"
 
 local imgui_cfg = {
@@ -135,7 +145,6 @@ local vcpkg_packages = {
     "vcpkg::shaderc",
     "vcpkg::glslang",
     "vcpkg::spirv-tools",
-    "vcpkg::vulkan-loader",
     "vcpkg::volk",
     "vcpkg::assimp",
     "vcpkg::meshoptimizer",
@@ -171,7 +180,7 @@ for _, pkg in ipairs(vcpkg_packages) do
     add_requires(pkg, {configs = cfg})
 end
 
-add_packages(imgui_name, ffmpeg_name, table.unpack(vcpkg_packages))
+add_packages(imgui_name, ffmpeg_name, vulkan_loader_name, table.unpack(vcpkg_packages))
 
 if is_plat("windows") then
     add_syslinks(
@@ -286,6 +295,9 @@ target("Editor")
     )
     add_headerfiles("Editor/**.h", "Editor/**.hpp")
     add_deps("Engine", "EditorCore")
+    if is_plat("linux") then
+        add_syslinks("X11")
+    end
     set_rundir("$(projectdir)")
 
     on_load(function (target)

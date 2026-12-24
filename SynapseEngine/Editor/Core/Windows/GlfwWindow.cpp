@@ -24,11 +24,16 @@
 #ifdef _WIN32
 #define GLFW_EXPOSE_NATIVE_WIN32
 #include <GLFW/glfw3native.h>
-#include <windowsx.h>
-#include <dwmapi.h>
-#pragma comment(lib, "Dwmapi.lib")
 #undef IsMaximized
 #undef IsMinimized
+#elif defined(__linux__)
+#define GLFW_EXPOSE_NATIVE_X11
+#include <GLFW/glfw3native.h>
+#undef None
+#undef Bool
+#undef Status
+#undef Success
+#undef Always
 #endif
 
 #include <vulkan/vulkan.h>
@@ -38,73 +43,6 @@ namespace Syn {
     static void GLFWErrorCallback(int error, const char* description) {
         std::println(stderr, "GLFW Error ({}): {}", error, description);
     }
-
-#ifdef _WIN32
-    namespace {
-        constexpr const wchar_t* kPropWindowPtr   = L"SynGlfwWindowPtr";
-        constexpr const wchar_t* kPropOrigWndProc = L"SynOrigWndProc";
-
-        LRESULT CALLBACK CustomTitlebarWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
-            auto* origProc = reinterpret_cast<WNDPROC>(GetPropW(hwnd, kPropOrigWndProc));
-            auto* self = reinterpret_cast<GlfwWindow*>(GetPropW(hwnd, kPropWindowPtr));
-
-            if (msg == WM_NCCALCSIZE && wParam == TRUE) {
-                if (IsZoomed(hwnd)) {
-                    auto* params = reinterpret_cast<NCCALCSIZE_PARAMS*>(lParam);
-                    const int frameX = GetSystemMetrics(SM_CXSIZEFRAME) + GetSystemMetrics(SM_CXPADDEDBORDER);
-                    const int frameY = GetSystemMetrics(SM_CYSIZEFRAME) + GetSystemMetrics(SM_CXPADDEDBORDER);
-                    params->rgrc[0].left   += frameX;
-                    params->rgrc[0].right  -= frameX;
-                    params->rgrc[0].top    += frameY;
-                    params->rgrc[0].bottom -= frameY;
-                }
-                return 0;
-            }
-
-            if (msg == WM_NCHITTEST && self) {
-                POINT pt{ GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
-                ScreenToClient(hwnd, &pt);
-
-                RECT rc{};
-                GetClientRect(hwnd, &rc);
-
-                if (!IsZoomed(hwnd)) {
-                    constexpr int kBorder = 6;
-                    const bool left   = pt.x < kBorder;
-                    const bool right  = pt.x >= rc.right - kBorder;
-                    const bool top    = pt.y < kBorder;
-                    const bool bottom = pt.y >= rc.bottom - kBorder;
-
-                    if (top && left)     return HTTOPLEFT;
-                    if (top && right)    return HTTOPRIGHT;
-                    if (bottom && left)  return HTBOTTOMLEFT;
-                    if (bottom && right) return HTBOTTOMRIGHT;
-                    if (left)            return HTLEFT;
-                    if (right)           return HTRIGHT;
-                    if (top)             return HTTOP;
-                    if (bottom)          return HTBOTTOM;
-                }
-
-                if (self->IsTitlebarHit(pt.x, pt.y)) {
-                    return HTCAPTION;
-                }
-
-                return HTCLIENT;
-            }
-
-            if (msg == WM_NCDESTROY) {
-                RemovePropW(hwnd, kPropWindowPtr);
-                RemovePropW(hwnd, kPropOrigWndProc);
-                if (origProc) {
-                    SetWindowLongPtrW(hwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(origProc));
-                }
-            }
-
-            return origProc ? CallWindowProcW(origProc, hwnd, msg, wParam, lParam)
-                            : DefWindowProcW(hwnd, msg, wParam, lParam);
-        }
-    }
-#endif
 
     GlfwWindow::GlfwWindow(const WindowConfig& config) {
         Init(config);
@@ -129,9 +67,9 @@ namespace Syn {
 
         glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
         glfwWindowHint(GLFW_RESIZABLE, config.resizable ? GLFW_TRUE : GLFW_FALSE);
-#ifndef _WIN32
-        glfwWindowHint(GLFW_DECORATED, GLFW_FALSE);
-#endif
+        if (WindowChrome::RequiresBorderlessHint()) {
+            glfwWindowHint(GLFW_DECORATED, GLFW_FALSE);
+        }
 
         _window = glfwCreateWindow(
             width,
@@ -143,80 +81,100 @@ namespace Syn {
 
         SYN_ASSERT(_window, "Failed to create GLFW window!");
 
-        glfwSetWindowUserPointer(_window, &_data);
+        glfwSetWindowUserPointer(_window, this);
 
         glfwSetWindowCloseCallback(_window, [](GLFWwindow* window) {
-            WindowData& data = *(WindowData*)glfwGetWindowUserPointer(window);
-            if (data.callbacks.OnClose) {
-                data.callbacks.OnClose();
+            auto* self = static_cast<GlfwWindow*>(glfwGetWindowUserPointer(window));
+            if (self->_data.callbacks.OnClose) {
+                self->_data.callbacks.OnClose();
             }
             });
 
         glfwSetKeyCallback(_window, [](GLFWwindow* window, int key, int scancode, int action, int mods) {
-            WindowData& data = *(WindowData*)glfwGetWindowUserPointer(window);
-            if (data.callbacks.OnKey) {
-                data.callbacks.OnKey(key, scancode, action, mods);
+            auto* self = static_cast<GlfwWindow*>(glfwGetWindowUserPointer(window));
+            if (self->_data.callbacks.OnKey) {
+                self->_data.callbacks.OnKey(key, scancode, action, mods);
             }
             });
 
         glfwSetCursorPosCallback(_window, [](GLFWwindow* window, double xPos, double yPos) {
-            WindowData& data = *(WindowData*)glfwGetWindowUserPointer(window);
-            if (data.callbacks.OnMouseMove) {
-                data.callbacks.OnMouseMove((float)xPos, (float)yPos);
+            auto* self = static_cast<GlfwWindow*>(glfwGetWindowUserPointer(window));
+            if (self->_chrome && self->_chrome->OnMouseMove(xPos, yPos)) {
+                return;
+            }
+            if (self->_data.callbacks.OnMouseMove) {
+                self->_data.callbacks.OnMouseMove((float)xPos, (float)yPos);
             }
             });
 
         glfwSetMouseButtonCallback(_window, [](GLFWwindow* window, int button, int action, int mods) {
-            WindowData& data = *(WindowData*)glfwGetWindowUserPointer(window);
-            if (data.callbacks.OnMouseButton) {
-                data.callbacks.OnMouseButton(button, action, mods);
+            auto* self = static_cast<GlfwWindow*>(glfwGetWindowUserPointer(window));
+            if (self->_chrome && button == GLFW_MOUSE_BUTTON_LEFT) {
+                double xPos = 0.0;
+                double yPos = 0.0;
+                glfwGetCursorPos(window, &xPos, &yPos);
+                if (self->_chrome->OnPrimaryMouseButton(action == GLFW_PRESS, xPos, yPos)) {
+                    return;
+                }
+            }
+            if (self->_data.callbacks.OnMouseButton) {
+                self->_data.callbacks.OnMouseButton(button, action, mods);
+            }
+            });
+
+        glfwSetCursorEnterCallback(_window, [](GLFWwindow* window, int entered) {
+            auto* self = static_cast<GlfwWindow*>(glfwGetWindowUserPointer(window));
+            if (self->_chrome) {
+                self->_chrome->OnCursorEnter(entered == GLFW_TRUE);
+            }
+            });
+
+        glfwSetWindowFocusCallback(_window, [](GLFWwindow* window, int focused) {
+            auto* self = static_cast<GlfwWindow*>(glfwGetWindowUserPointer(window));
+            if (self->_chrome) {
+                self->_chrome->OnFocusChanged(focused == GLFW_TRUE);
             }
             });
 
         glfwSetScrollCallback(_window, [](GLFWwindow* window, double xOffset, double yOffset) {
-            WindowData& data = *(WindowData*)glfwGetWindowUserPointer(window);
-            if (data.callbacks.OnScroll) {
-                data.callbacks.OnScroll((float)xOffset, (float)yOffset);
+            auto* self = static_cast<GlfwWindow*>(glfwGetWindowUserPointer(window));
+            if (self->_data.callbacks.OnScroll) {
+                self->_data.callbacks.OnScroll((float)xOffset, (float)yOffset);
             }
             });
 
-        glfwSetFramebufferSizeCallback(_window, [](GLFWwindow* window, int width, int height) {
-            WindowData& data = *(WindowData*)glfwGetWindowUserPointer(window);
-            data.config.width = static_cast<uint32_t>(std::max(0, width));
-            data.config.height = static_cast<uint32_t>(std::max(0, height));
+        glfwSetFramebufferSizeCallback(_window, [](GLFWwindow* window, int fbWidth, int fbHeight) {
+            auto* self = static_cast<GlfwWindow*>(glfwGetWindowUserPointer(window));
+            self->_data.config.width = static_cast<uint32_t>(std::max(0, fbWidth));
+            self->_data.config.height = static_cast<uint32_t>(std::max(0, fbHeight));
 
-            if (data.callbacks.OnResize) {
-                data.callbacks.OnResize(data.config.width, data.config.height);
+            if (self->_data.callbacks.OnResize) {
+                self->_data.callbacks.OnResize(self->_data.config.width, self->_data.config.height);
             }
             });
 
         glfwSetCharCallback(_window, [](GLFWwindow* window, unsigned int codepoint) {
-            WindowData& data = *(WindowData*)glfwGetWindowUserPointer(window);
-            if (data.callbacks.OnChar) {
-                data.callbacks.OnChar(codepoint);
+            auto* self = static_cast<GlfwWindow*>(glfwGetWindowUserPointer(window));
+            if (self->_data.callbacks.OnChar) {
+                self->_data.callbacks.OnChar(codepoint);
             }
             });
 
-#ifdef _WIN32
-        HWND hwnd = glfwGetWin32Window(_window);
+        WindowChromeHost chromeHost{
+            .isTitlebarHit       = [this](int x, int y) { return IsTitlebarHit(x, y); },
+            .isMaximized         = [this]() { return IsMaximized(); },
+            .isResizable         = [this]() { return _data.config.resizable; },
+            .getWindowSize       = [this]() -> std::pair<int, int> {
+                int w = 0;
+                int h = 0;
+                if (_window) glfwGetWindowSize(_window, &w, &h);
+                return { w, h };
+            },
+            .toggleMaximize      = [this]() { ToggleMaximize(); },
+            .onResizeEdgeChanged = [this](WindowResizeEdge edge) { ApplyResizeCursor(edge); }
+        };
 
-        // Preserve Windows 11 native shadow & subtle rounded corners while removing the native titlebar
-        const MARGINS shadowMargins = { 0, 0, 1, 0 };
-        DwmExtendFrameIntoClientArea(hwnd, &shadowMargins);
-
-        const BOOL darkMode = TRUE;
-        constexpr DWORD kDwmwaUseImmersiveDarkMode = 20;
-        DwmSetWindowAttribute(hwnd, kDwmwaUseImmersiveDarkMode, &darkMode, sizeof(darkMode));
-
-        WNDPROC origProc = reinterpret_cast<WNDPROC>(
-            SetWindowLongPtrW(hwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(CustomTitlebarWndProc))
-        );
-        SetPropW(hwnd, kPropWindowPtr, this);
-        SetPropW(hwnd, kPropOrigWndProc, origProc);
-
-        SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
-            SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
-#endif
+        _chrome = WindowChrome::Create(GetNativeWindowHandle(), std::move(chromeHost));
 
         const int32_t windowLeft = videoMode->width / 2 - width / 2;
         const int32_t windowTop = videoMode->height / 2 - height / 2;
@@ -227,6 +185,56 @@ namespace Syn {
         glfwGetFramebufferSize(_window, &fbWidth, &fbHeight);
         _data.config.width = static_cast<uint32_t>(std::max(0, fbWidth));
         _data.config.height = static_cast<uint32_t>(std::max(0, fbHeight));
+    }
+
+    NativeWindowHandle GlfwWindow::GetNativeWindowHandle() const {
+        NativeWindowHandle handle{};
+        if (!_window) return handle;
+
+#ifdef _WIN32
+        handle.platform = NativeWindowPlatform::Win32;
+        handle.win32.hwnd = static_cast<void*>(glfwGetWin32Window(_window));
+#elif defined(__linux__)
+        if (glfwGetPlatform() == GLFW_PLATFORM_X11) {
+            handle.platform = NativeWindowPlatform::X11;
+            handle.x11.display = static_cast<void*>(glfwGetX11Display());
+            handle.x11.window = static_cast<uint64_t>(glfwGetX11Window(_window));
+        }
+#endif
+        return handle;
+    }
+
+    void GlfwWindow::ApplyResizeCursor(WindowResizeEdge edge) {
+        if (!_window) return;
+
+        GLFWcursor* cursor = nullptr;
+        switch (edge) {
+            case WindowResizeEdge::Top:
+            case WindowResizeEdge::Bottom:
+                if (!_cursorResizeNS) _cursorResizeNS = glfwCreateStandardCursor(GLFW_RESIZE_NS_CURSOR);
+                cursor = _cursorResizeNS;
+                break;
+            case WindowResizeEdge::Left:
+            case WindowResizeEdge::Right:
+                if (!_cursorResizeEW) _cursorResizeEW = glfwCreateStandardCursor(GLFW_RESIZE_EW_CURSOR);
+                cursor = _cursorResizeEW;
+                break;
+            case WindowResizeEdge::TopLeft:
+            case WindowResizeEdge::BottomRight:
+                if (!_cursorResizeNWSE) _cursorResizeNWSE = glfwCreateStandardCursor(GLFW_RESIZE_NWSE_CURSOR);
+                cursor = _cursorResizeNWSE;
+                break;
+            case WindowResizeEdge::TopRight:
+            case WindowResizeEdge::BottomLeft:
+                if (!_cursorResizeNESW) _cursorResizeNESW = glfwCreateStandardCursor(GLFW_RESIZE_NESW_CURSOR);
+                cursor = _cursorResizeNESW;
+                break;
+            case WindowResizeEdge::None:
+            default:
+                cursor = nullptr;
+                break;
+        }
+        glfwSetCursor(_window, cursor);
     }
 
     uint32_t GlfwWindow::GetWidth() const {
@@ -250,6 +258,13 @@ namespace Syn {
     }
 
     void GlfwWindow::Shutdown() {
+        _chrome.reset();
+
+        if (_cursorResizeNS) { glfwDestroyCursor(_cursorResizeNS); _cursorResizeNS = nullptr; }
+        if (_cursorResizeEW) { glfwDestroyCursor(_cursorResizeEW); _cursorResizeEW = nullptr; }
+        if (_cursorResizeNWSE) { glfwDestroyCursor(_cursorResizeNWSE); _cursorResizeNWSE = nullptr; }
+        if (_cursorResizeNESW) { glfwDestroyCursor(_cursorResizeNESW); _cursorResizeNESW = nullptr; }
+
         if (_window) {
             glfwDestroyWindow(_window);
             _window = nullptr;
@@ -268,6 +283,10 @@ namespace Syn {
     std::vector<const char*> GlfwWindow::GetRequiredExtensions() const {
         uint32_t glfwExtensionCount = 0;
         const char** glfwExtensions = glfwGetRequiredInstanceExtensions(&glfwExtensionCount);
+        SYN_ASSERT(
+            glfwExtensions && glfwExtensionCount > 0,
+            "GLFW failed to find required Vulkan surface extensions! Ensure Vulkan loader is built with WSI support (xcb/xlib/wayland)."
+        );
         std::vector<const char*> extensions(glfwExtensions, glfwExtensions + glfwExtensionCount);
         return extensions;
     }
@@ -321,6 +340,10 @@ namespace Syn {
 
     void GlfwWindow::SetTitlebarHitTestCallback(std::function<bool(int, int)> callback) {
         _titlebarHitTestCallback = std::move(callback);
+    }
+
+    WindowResizeEdge GlfwWindow::GetHoveredResizeEdge() const {
+        return _chrome ? _chrome->GetHoveredResizeEdge() : WindowResizeEdge::None;
     }
 
     bool GlfwWindow::IsTitlebarHit(int clientX, int clientY) const {
