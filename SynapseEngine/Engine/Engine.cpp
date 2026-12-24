@@ -346,7 +346,7 @@ namespace Syn
 		}
 
 		_isMinimized = false;
-		_vkContext->GetSwapChain()->Recreate();
+		_vkContext->GetSwapChain()->MarkDirty();
 
 #ifdef SYN_PERFORMANCE
 		_renderManager->OnResize(width, height);

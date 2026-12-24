@@ -28,6 +28,7 @@ namespace Syn {
             : _engine(engine), _textureManager(textureManager), _sceneManager(sm) {}
 
         void ResizeRenderTargets(uint32_t width, uint32_t height) override;
+        std::pair<uint32_t, uint32_t> GetRenderTargetSize() const override;
         TextureHandle GetViewportTexture(const std::string& groupName, const std::string& targetName, const std::string& viewName) override;
         EntityID ReadEntityIdAtPixel(uint32_t x, uint32_t y) override;
         std::pair<EntityID, uint32_t> ReadEntityAndMeshIdAtPixel(uint32_t x, uint32_t y) override;

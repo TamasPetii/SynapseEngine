@@ -15,6 +15,7 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #include "GlfwWindow.h"
+#include <algorithm>
 #include <print>
 
 #define GLFW_INCLUDE_VULKAN
@@ -144,16 +145,6 @@ namespace Syn {
 
         glfwSetWindowUserPointer(_window, &_data);
 
-        glfwSetWindowSizeCallback(_window, [](GLFWwindow* window, int width, int height) {
-            WindowData& data = *(WindowData*)glfwGetWindowUserPointer(window);
-            data.config.width = width;
-            data.config.height = height;
-
-            if (data.callbacks.OnResize) {
-                data.callbacks.OnResize(width, height);
-            }
-            });
-
         glfwSetWindowCloseCallback(_window, [](GLFWwindow* window) {
             WindowData& data = *(WindowData*)glfwGetWindowUserPointer(window);
             if (data.callbacks.OnClose) {
@@ -191,9 +182,11 @@ namespace Syn {
 
         glfwSetFramebufferSizeCallback(_window, [](GLFWwindow* window, int width, int height) {
             WindowData& data = *(WindowData*)glfwGetWindowUserPointer(window);
+            data.config.width = static_cast<uint32_t>(std::max(0, width));
+            data.config.height = static_cast<uint32_t>(std::max(0, height));
 
             if (data.callbacks.OnResize) {
-                data.callbacks.OnResize(width, height);
+                data.callbacks.OnResize(data.config.width, data.config.height);
             }
             });
 
@@ -228,6 +221,32 @@ namespace Syn {
         const int32_t windowLeft = videoMode->width / 2 - width / 2;
         const int32_t windowTop = videoMode->height / 2 - height / 2;
         glfwSetWindowPos(_window, windowLeft, windowTop);
+
+        int fbWidth = 0;
+        int fbHeight = 0;
+        glfwGetFramebufferSize(_window, &fbWidth, &fbHeight);
+        _data.config.width = static_cast<uint32_t>(std::max(0, fbWidth));
+        _data.config.height = static_cast<uint32_t>(std::max(0, fbHeight));
+    }
+
+    uint32_t GlfwWindow::GetWidth() const {
+        return GetSize().first;
+    }
+
+    uint32_t GlfwWindow::GetHeight() const {
+        return GetSize().second;
+    }
+
+    std::pair<uint32_t, uint32_t> GlfwWindow::GetSize() const {
+        if (!_window) return { _data.config.width, _data.config.height };
+
+        int fbWidth = 0;
+        int fbHeight = 0;
+        glfwGetFramebufferSize(_window, &fbWidth, &fbHeight);
+        return {
+            static_cast<uint32_t>(std::max(0, fbWidth)),
+            static_cast<uint32_t>(std::max(0, fbHeight))
+        };
     }
 
     void GlfwWindow::Shutdown() {

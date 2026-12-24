@@ -1,4 +1,4 @@
-// Copyright (C) 2026 Tamás Péter
+ // Copyright (C) 2026 Tamás Péter
 // This file is part of SynapseEngine.
 //
 // SynapseEngine is free software: you can redistribute it and/or modify

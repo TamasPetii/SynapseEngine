@@ -42,6 +42,9 @@ namespace Syn {
 
 		uint32_t GetCurrentImageIndex() const { return _imageIndex; }
     private:
+        void WaitForAllFrames();
+        void RecreateSwapChain();
+    private:
         uint32_t _framesInFlight;
         uint32_t _imageIndex = 0;
 
@@ -52,5 +55,6 @@ namespace Syn {
         std::vector<std::unique_ptr<Vk::BinarySemaphore>> _renderFinishedSemaphores;
         std::vector<std::unique_ptr<Vk::Fence>> _inFlightFences;
         std::vector<std::unique_ptr<Vk::Fence>> _presentFences;
+        std::vector<bool> _presentFenceInFlight;
     };
 }
