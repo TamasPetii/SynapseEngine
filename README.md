@@ -23,7 +23,7 @@
   <p>
     <a href="https://synapseengine.dev"><b>Website</b></a>
     &nbsp;&nbsp;&nbsp;
-    <a href="#i-philosophy">Philosophy</a>
+    <a href="#i-about">About</a>
     &nbsp;&nbsp;&nbsp;
     <a href="#ii-showcase">Showcase</a>
     &nbsp;&nbsp;&nbsp;
@@ -56,23 +56,40 @@
   <i>The source diagrams are also available as a <a href="Docs/Presentations/SynapseEnginePresentationFigures.drawio">.drawio file</a>, so you can export all the figures if needed.</i>
 </p>
 
-# I. Philosophy
+# I. About Synapse
 
-**I'm not trying to compete with Unreal, Unity or Godot.** I'm one developer, and I know a single person will never build what those teams have built. That was never the point.
+My name is Peter and I'm from Hungary. I'm the developer of Synapse Engine, currently doing my master's in computer engineering, specializing in computer graphics, and my passion is high-performance game engines.
 
-What I care about is **modern graphics and engine architecture**. I want to understand how these systems really work, down to the details, and then build and document them in a way that researchers and students can actually learn from. Most of this knowledge is scattered across conference talks and closed industry slides. I'd like Synapse Engine to be the place where it comes together, in code you can read and run.
+Synapse Engine exists because I feel there is no good research- and education-oriented game engine that BSc, MSc and PhD students can easily understand, extend and use to test their ideas. In my experience, university graphics research groups, and even individual researchers, often have their own mini engine where they implement their papers and algorithms.
 
-A few decisions shape the whole engine:
+Take Gaussian splatting, for example. A student who wants to implement and research it has to either build an engine first or use a big commercial one like Unreal, even if they are only interested in the technique itself and not in the intricacies of modern Vulkan. Synapse is meant to be a foundation that a BSc or MSc thesis can be built upon. It is still under development, but its core and architecture already show what I mean by a research-oriented engine.
+
+**I'm not trying to compete with Unreal, Unity or Godot.** I'm one developer, and I know a single person will never build what those teams have built. That was never the point. What I care about is **modern graphics and engine architecture**. Much of this knowledge is scattered across conference talks and closed industry slides, and I'd like Synapse to be a place where it comes together, in code you can read and run.
+
+## Forward+ as a Research Example
+
+Light culling shows this idea well. Synapse implements a deferred path and six forward+ techniques, including approaches based on Doom, Harada and Wicked Engine as well as my own. They are fully modular and built on a unified framework, where parameters such as the culling type, thread count and tile or cluster size are organized in one consistent way.
+
+The same applies to the backend. Four approaches are implemented and can be tested against each other to find which works better: double culling, bit matrix, linked list and radix sort. The intersection test can be frustum-based or use an analytic cone test, and the dispatch can either assign one thread to each light or let 64 threads process it cooperatively.
+
+All of this can be changed at runtime and measured on exactly the same scene. This reveals much more about how these algorithms behave and what their optimal parameters are, even with tens of thousands of light sources.
+
+<p align="center">
+  <a href="Docs/Images/ForwardPlus_Settings.png"><img src="Docs/Images/ForwardPlus_Settings.png" alt="Forward+ settings panel" width="28%" /></a>
+  <a href="Docs/Images/ForwardPlus_Techniques.png"><img src="Docs/Images/ForwardPlus_Techniques.png" alt="Forward+ light culling techniques" width="68%" /></a>
+  <br /><i>↑ Forward+ settings panel (left) | Available light culling techniques (right)</i>
+</p>
+
+## Design Decisions
 
 - **Modern Vulkan and hardware:** It only targets modern hardware and Vulkan 1.4 with its newest extensions. Supporting older GPUs would make the code much harder to follow, and that's the opposite of what I want.
 - **Fully GPU-driven:** Everything that can run on the GPU does. Culling, LOD selection, shadows and forward+ light assignment are all compute-driven, and the CPU mostly just schedules the work.
-- **Data-oriented ECS:** The core is a data-oriented ECS that I designed specifically for GPU-driven rendering pipelines.
+- **Data-oriented ECS:** The core is an ECS that I designed specifically for GPU-driven rendering pipelines.
 - **A full game engine:** It has physics, animation, audio and an editor, because I'm just as interested in how a whole engine fits together as in the rendering.
-- **Clean architecture:** I spend a lot of time on structure. The codebase is around 100,000 lines, and I want it to be clean enough to serve as a reference for how an engine like this can be organized.
+- **Clean architecture:** The codebase is around 100,000 lines, and I want it to be clean enough to serve as a reference for how an engine like this can be organized.
 
 > [!WARNING]
 > Synapse Engine is still under active development, and it has bugs. It works and it can handle very complex scenes, but I'm a student building this on my own, so it will take a long time before it's truly stable.
-
 # II. Showcase
 
 <p align="center">
@@ -91,15 +108,23 @@ A few decisions shape the whole engine:
 </p>
 
 <p align="center">
-  <a href="Docs/Images/UI2_AnimationWorkspace.png"><img src="Docs/Images/UI2_AnimationWorkspace.png" alt="Animation Workspace" width="49%" /></a>
-  <a href="Docs/Images/UI5_TextureWorkspace.png"><img src="Docs/Images/UI5_TextureWorkspace.png" alt="Texture Workspace" width="49%" /></a>
-  <br /><i>↑ Animation Workspace (left) | Texture Workspace (right)</i>
+  <a href="Docs/Images/UI2_AnimationWorkspace.png"><img src="Docs/Images/UI2_AnimationWorkspace.png" alt="Animation Workspace" width="100%" /></a>
+  <br /><i>↑ Animation Workspace</i>
 </p>
 
 <p align="center">
-  <a href="Docs/Images/UI6_AudioWorkspace.png"><img src="Docs/Images/UI6_AudioWorkspace.png" alt="Audio Workspace" width="49%" /></a>
-  <a href="Docs/Images/UI7_VideoWorkspace.png"><img src="Docs/Images/UI7_VideoWorkspace.png" alt="Video Workspace" width="49%" /></a>
-  <br /><i>↑ Audio Workspace (left) | Video Workspace (right)</i>
+  <a href="Docs/Images/UI5_TextureWorkspace.png"><img src="Docs/Images/UI5_TextureWorkspace.png" alt="Texture Workspace" width="100%" /></a>
+  <br /><i>↑ Texture Workspace</i>
+</p>
+
+<p align="center">
+  <a href="Docs/Images/UI6_AudioWorkspace.png"><img src="Docs/Images/UI6_AudioWorkspace.png" alt="Audio Workspace" width="100%" /></a>
+  <br /><i>↑ Audio Workspace</i>
+</p>
+
+<p align="center">
+  <a href="Docs/Images/UI7_VideoWorkspace.png"><img src="Docs/Images/UI7_VideoWorkspace.png" alt="Video Workspace" width="100%" /></a>
+  <br /><i>↑ Video Workspace</i>
 </p>
 
 ---
@@ -153,6 +178,8 @@ A few decisions shape the whole engine:
 
 ## Mesh shaders, and meshlets
 
+The engine is built around the modern task/mesh shader pipeline and is meshlet-based at its core. The traditional vertex shader pipeline is also supported, and you can choose at runtime which pipeline processes each model, mesh or LOD level.
+
 <p align="center">
   <a href="Docs/Images/Meshlet1.png"><img src="Docs/Images/Meshlet1.png" alt="Intel Sponza, final render" width="100%" /></a>
   <br /><i>↑ Intel Sponza, final render.</i>
@@ -180,31 +207,23 @@ The whole scene is rendered in a fully GPU-driven way, using **indirect renderin
 
 ## GPU-Driven Culling Tests
 
-<p align="center">
-  <a href="Docs/Images/Frustum.png"><img src="Docs/Images/GpuDriven3.png" alt="Frustum culling" width="32%" /></a>
-  <a href="Docs/Images/Occlusion.png"><img src="Docs/Images/GpuDriven4.png" alt="Occlusion culling" width="32%" /></a>
-  <a href="Docs/Images/ConeCulling.png"><img src="Docs/Images/GpuDriven5.png" alt="Cone culling" width="32%" /></a>
-  <br /><i>↑ Frustum culling (left) | Occlusion culling (middle) | Cone culling (right)</i>
-</p>
+Before geometry reaches the rasterizer, the GPU filters out what cannot contribute to the final image. Frustum culling discards everything outside the camera's view, while occlusion culling uses Hi-Z depth tests to reject objects hidden behind other geometry, which greatly reduces overdraw. At the meshlet level, cone culling goes one step further and uses normal cones to reject meshlets that face away from the camera.
 
-- **Frustum culling:** everything outside the camera's view is discarded before it reaches the rasterizer.
-- **Occlusion culling:** objects hidden behind other geometry are rejected with Hi-Z depth tests, which greatly reduces overdraw.
-- **Cone culling:** meshlets facing away from the camera are rejected early with normal cone tests.
+<p align="center">
+  <a href="Docs/Images/Frustum.png"><img src="Docs/Images/GpuDriven3.png" alt="Frustum culling" width="49%" /></a>
+  <a href="Docs/Images/Occlusion.png"><img src="Docs/Images/GpuDriven4.png" alt="Occlusion culling" width="49%" /></a>
+  <br /><i>↑ Frustum culling (left) | Occlusion culling (right)</i>
+</p>
 
 ## GPU-Driven Culling Hierarchy
 
-Culling goes from coarse to fine. Each level only tests what survived the previous one.
+Culling runs from coarse to fine, and each level only tests what survived the previous one. Model culling first tests whole objects: NVIDIA Bistro is a single model built from many meshes, so at this level it is kept or dropped as one unit. Mesh culling then tests every mesh inside a visible model on its own, leaving only the visible parts of Bistro. Finally, meshlet culling runs in the task shader and tests every meshlet of the remaining meshes, the finest level of the hierarchy.
 
 <p align="center">
-  <a href="Docs/Images/ModelCulling.png"><img src="Docs/Images/GpuDriven6.png" alt="Model culling result" width="32%" /></a>
-  <a href="Docs/Images/MeshCulling.png"><img src="Docs/Images/GpuDriven7.png" alt="Mesh culling result" width="32%" /></a>
-  <a href="Docs/Images/MeshletCulling.png"><img src="Docs/Images/GpuDriven8.png" alt="Meshlet culling result" width="32%" /></a>
-  <br /><i>↑ Model culling (left) | Mesh culling (middle) | Meshlet culling (right)</i>
+  <a href="Docs/Images/MeshCulling.png"><img src="Docs/Images/GpuDriven7.png" alt="Mesh culling result" width="49%" /></a>
+  <a href="Docs/Images/MeshletCulling.png"><img src="Docs/Images/GpuDriven8.png" alt="Meshlet culling result" width="49%" /></a>
+  <br /><i>↑ Mesh culling (left) | Meshlet culling (right)</i>
 </p>
-
-- **Model culling:** whole objects are tested first. NVIDIA Bistro is a single model built from many meshes, so here it is kept or dropped as one unit.
-- **Mesh culling:** every mesh inside a visible model is tested on its own, so only the visible parts of Bistro remain.
-- **Meshlet culling:** the task shader tests every meshlet of the remaining meshes, the finest level of the hierarchy.
 
 ## GPU-Driven BVH building and culling
 
@@ -476,13 +495,13 @@ I have been building engines for **three to four** years, and I learned computer
 | [**Synapse Engine v2**](https://github.com/TamasPetii/SynapseEngine/tree/v2-engine-old) (MSc thesis) | AI-assisted, mainly with Gemini Pro 3.1 |
 | **Today** | Gemini Neon High and AI agents, always as assistants |
 
-### How a main feature is made
+### How a main engine feature is made
 
 Take Nanite-style virtualized geometry, the next big feature I am working on.
 
 1. **Start from what I know:** The current engine, the hierarchical culling and everything around rendering and model representation are already in my head.
 2. **Understand the idea:** I learn the core concepts from talks and videos, and I discuss them back and forth with AI, the way I would with a mentor or a thesis consultant.
-3. **Let it settle:** I go through it in several rounds. Even if I think I understand it, I step away for a while and then come back to discuss it again. (This is what I call building a mental model... :D)
+3. **Let it settle:** I go through it in several rounds. Even if I think I understand it, I step away for a while and then come back to discuss it again.
 4. **Connect it to the engine:** Sometimes I ask for sample code to see an idea more clearly. I always map it to what I have already written, so I can build in my head how it would fit into the engine.
 5. **Know it will work:** I only move on when the whole topic has come together in my head, I am sure it will work, and I know exactly what needs to change and where.
 6. **Assisted coding:** This is the first point where AI writes code. Before it starts, I describe what to write, where it goes and how it connects to the rest. The code always starts from my own design.

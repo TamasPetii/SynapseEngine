@@ -26,8 +26,8 @@ install_manifest.txt
 *.cooked
 
 *.dae
-*.jpg
-*.png
+#*.jpg
+#*.png
 *.obj
 *.fbx
 *.mtl
