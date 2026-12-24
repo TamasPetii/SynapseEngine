@@ -31,6 +31,9 @@ namespace Syn {
             _redoStack.clear();
         }
 
+        bool CanUndo() const { return !_undoStack.empty(); }
+        bool CanRedo() const { return !_redoStack.empty(); }
+
         void Undo() {
             if (_undoStack.empty()) return;
             auto cmd = _undoStack.back();

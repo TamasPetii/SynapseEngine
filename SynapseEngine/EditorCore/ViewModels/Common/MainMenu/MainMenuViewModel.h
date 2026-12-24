@@ -20,6 +20,7 @@
 #include "MainMenuIntent.h"
 #include "EditorCore/Api/ISceneApi.h"
 #include "EditorCore/Api/IFileDialogApi.h"
+#include "EditorCore/Command/CommandRegistry.h"
 
 namespace Syn {
     class MainMenuViewModel : public IViewModel<MainMenuState, MainMenuIntent> {
@@ -32,30 +33,37 @@ namespace Syn {
         }
 
         void SyncWithEngine() override {
-
+            _state.canUndo = CommandRegistry::Get().CanUndo();
+            _state.canRedo = CommandRegistry::Get().CanRedo();
         }
 
         void Dispatch(const MainMenuIntent& intent) override {
             std::visit([this](auto&& arg) {
                 using T = std::decay_t<decltype(arg)>;
                 if constexpr (std::is_same_v<T, NewSceneIntent>) {
-                    _sceneApi->NewScene();
+                    if (_sceneApi) _sceneApi->NewScene();
                 }
                 else if constexpr (std::is_same_v<T, LoadSceneIntent>) {
+                    if (!_fileDialogApi || !_sceneApi) return;
                     FileDialogArgs args{ "Load Scene", ".synscene", "." };
-
                     _fileDialogApi->OpenFile(args, [this](const std::string& path) {
                         _sceneApi->LoadScene(path);
-                        });
+                    });
                 }
                 else if constexpr (std::is_same_v<T, SaveSceneIntent>) {
+                    if (!_fileDialogApi || !_sceneApi) return;
                     FileDialogArgs args{ "Save Scene", ".synscene", "." };
-
                     _fileDialogApi->SaveFile(args, [this](const std::string& path) {
                         _sceneApi->SaveScene(path);
-                        });
+                    });
                 }
-                }, intent);
+                else if constexpr (std::is_same_v<T, UndoIntent>) {
+                    CommandRegistry::Get().Undo();
+                }
+                else if constexpr (std::is_same_v<T, RedoIntent>) {
+                    CommandRegistry::Get().Redo();
+                }
+            }, intent);
         }
 
     private:

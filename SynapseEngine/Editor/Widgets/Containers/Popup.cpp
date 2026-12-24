@@ -119,18 +119,25 @@ namespace Syn::UI
 
     bool SubMenuWidget::operator()(const SubMenuProps& props, UiAction body) {
         const std::string_view resolved = props.label.Resolve();
+        const std::string_view stableId = props.label.StableId();
 
         std::string display;
-        display.reserve(resolved.size() + 12);
+        display.reserve(resolved.size() + stableId.size() + 16);
         if (props.icon && props.icon[0] != '\0') {
             display.append(props.icon);
-            display.append(" ");
+            display.append("  ");
         }
         display.append(resolved);
+        if (!stableId.empty()) {
+            display.append("###");
+            display.append(stableId);
+        }
 
         const bool opened = ImGui::BeginMenu(display.c_str(), props.enabled);
         if (opened) {
+            ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(8.0f, 5.0f));
             if (body) body();
+            ImGui::PopStyleVar();
             ImGui::EndMenu();
         }
         return opened;

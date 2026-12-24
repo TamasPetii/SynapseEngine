@@ -63,7 +63,6 @@ namespace Syn
         uint32_t trackIndex = 0xFFFFFFFF;
 
         std::string name;
-        std::string icon;
 
         bool isRootAnimation = false;
         bool isAnimatedNode = false;

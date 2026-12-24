@@ -15,7 +15,6 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #include "AnimationHierarchyViewModel.h"
-#include "Editor/Manager/EditorIcons.h"
 #include <algorithm>
 #include <cctype>
 
@@ -351,7 +350,6 @@ namespace Syn
 
         if (nodeIdx < 0) {
             node.isRootAnimation = true;
-            node.icon = SYN_ICON_FILM;
         } else {
             const auto& animNode = animData.nodes[nodeIdx];
             node.nodeIndex = static_cast<uint32_t>(nodeIdx);
@@ -359,13 +357,11 @@ namespace Syn
             if (animNode.trackIndex != UINT32_MAX && animNode.trackIndex < animData.tracks.size()) {
                 const auto& track = animData.tracks[animNode.trackIndex];
                 node.isAnimatedNode = true;
-                node.icon = SYN_ICON_BONE;
                 node.positionKeyCount = static_cast<uint32_t>(track.positions.size());
                 node.rotationKeyCount = static_cast<uint32_t>(track.rotations.size());
                 node.scaleKeyCount = static_cast<uint32_t>(track.scales.size());
             } else {
                 node.isAnimatedNode = false;
-                node.icon = SYN_ICON_PROJECT_DIAGRAM;
             }
         }
 
@@ -424,7 +420,6 @@ namespace Syn
 
         if (descriptorIndex < 0) {
             node.isRootAnimation = true;
-            node.icon = SYN_ICON_FILM;
         } else {
             const auto& desc = cpuData.meshNodeDescriptors[descriptorIndex];
             node.nodeIndex = desc.nodeIndex;
@@ -433,13 +428,11 @@ namespace Syn
                 const auto& track = animData.tracks[it->second];
                 node.trackIndex = it->second;
                 node.isAnimatedNode = true;
-                node.icon = SYN_ICON_BONE;
                 node.positionKeyCount = static_cast<uint32_t>(track.positions.size());
                 node.rotationKeyCount = static_cast<uint32_t>(track.rotations.size());
                 node.scaleKeyCount = static_cast<uint32_t>(track.scales.size());
             } else {
                 node.isAnimatedNode = false;
-                node.icon = SYN_ICON_PROJECT_DIAGRAM;
             }
         }
 

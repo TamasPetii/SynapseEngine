@@ -26,11 +26,12 @@
 #include "Engine/ServiceLocator.h"
 #include "Engine/FrameContext.h"
 #include "Editor/FileDialog/ImGuiFileDialogImpl.h"
+#include "Editor/Localization/Generated/Keys.h"
 #include "Editor/Localization/LanguageManager.h"
 #include "Editor/Widgets/Style/EditorTheme.h"
 #include "Editor/Widgets/Layout/Titlebar.h"
-#include "EditorIcons.h"
 #include <algorithm>
+#include <array>
 
 namespace Syn {
     namespace {
@@ -382,6 +383,14 @@ namespace Syn {
         }
     }
 
+    void GuiManager::SwitchWorkspace(EditorWorkspace workspace) {
+        if (_currentWorkspace == workspace) return;
+
+        if (_workspaces.contains(_currentWorkspace)) _workspaces[_currentWorkspace]->OnDeactivate();
+        _currentWorkspace = workspace;
+        if (_workspaces.contains(_currentWorkspace)) _workspaces[_currentWorkspace]->OnActivate();
+    }
+
     void GuiManager::UpdateAndDraw() {
         ImGuiViewport* viewport = ImGui::GetMainViewport();
 
@@ -389,72 +398,38 @@ namespace Syn {
             window->UpdateAndDraw();
         }
 
-        const char* labels[] = {
-            SYN_WS_SCENE,
-            SYN_WS_ANIMATION,
-            SYN_WS_MODEL,
-            SYN_WS_MATERIAL,
-            SYN_WS_TEXTURE,
-            SYN_WS_AUDIO,
-            SYN_WS_VIDEO
-        };
-        const EditorWorkspace workspaces[] = {
+        static constexpr std::array<EditorWorkspace, 7> workspaceOrder{{
             EditorWorkspace::Scene,
             EditorWorkspace::Animation,
             EditorWorkspace::Model,
             EditorWorkspace::Material,
             EditorWorkspace::Texture,
             EditorWorkspace::Audio,
-            EditorWorkspace::Video
-        };
+            EditorWorkspace::Video,
+        }};
 
-        Syn::UI::TitlebarDesc titlebarDesc;
-        titlebarDesc.height = 44.0f;
-        titlebarDesc.brandPrimary = "SYNAPSE";
-        titlebarDesc.brandSecondary = nullptr;
-        titlebarDesc.logoTexture = _logoTexture;
-        titlebarDesc.isMaximized = _editorWindow ? _editorWindow->IsMaximized() : false;
+        const std::array<UI::TitlebarWorkspaceItem, 7> workspaceItems{{
+            { keys.titlebar.scene,     UI::Icon::Globe,       _currentWorkspace == EditorWorkspace::Scene     },
+            { keys.titlebar.animation, UI::Icon::Running,     _currentWorkspace == EditorWorkspace::Animation },
+            { keys.titlebar.model,     UI::Icon::DrawPolygon, _currentWorkspace == EditorWorkspace::Model     },
+            { keys.titlebar.material,  UI::Icon::Magic,       _currentWorkspace == EditorWorkspace::Material  },
+            { keys.titlebar.texture,   UI::Icon::Image,       _currentWorkspace == EditorWorkspace::Texture   },
+            { keys.titlebar.audio,     UI::Icon::Audio,       _currentWorkspace == EditorWorkspace::Audio     },
+            { keys.titlebar.video,     UI::Icon::Video,       _currentWorkspace == EditorWorkspace::Video     },
+        }};
 
-        titlebarDesc.onDrawMenus = [this]() {
-            if (_mainMenuWindow) {
-                _mainMenuWindow->UpdateAndDraw();
-            }
-        };
-
-        constexpr int kWorkspaceCount = static_cast<int>(std::size(workspaces));
-        titlebarDesc.workspaces.reserve(kWorkspaceCount);
-        for (int i = 0; i < kWorkspaceCount; ++i) {
-            const EditorWorkspace ws = workspaces[i];
-            titlebarDesc.workspaces.push_back(Syn::UI::TitlebarWorkspaceItem{
-                .label = labels[i],
-                .selected = (_currentWorkspace == ws),
-                .onSelect = [this, ws]() {
-                    if (_currentWorkspace != ws) {
-                        if (_workspaces.contains(_currentWorkspace)) {
-                            _workspaces[_currentWorkspace]->OnDeactivate();
-                        }
-
-                        _currentWorkspace = ws;
-
-                        if (_workspaces.contains(_currentWorkspace)) {
-                            _workspaces[_currentWorkspace]->OnActivate();
-                        }
-                    }
-                }
-            });
-        }
-
-        titlebarDesc.onMinimize = [this]() {
-            if (_editorWindow) _editorWindow->Minimize();
-        };
-        titlebarDesc.onToggleMaximize = [this]() {
-            if (_editorWindow) _editorWindow->ToggleMaximize();
-        };
-        titlebarDesc.onClose = [this]() {
-            if (_editorWindow) _editorWindow->RequestClose();
-        };
-
-        const float titlebarHeight = Syn::UI::DrawTitlebar(titlebarDesc, _titlebarHitTest);
+        const float titlebarHeight = UI::Titlebar({
+            .height            = 44.0f,
+            .brandPrimary      = "SYNAPSE",
+            .logoTexture       = _logoTexture,
+            .isMaximized       = _editorWindow ? _editorWindow->IsMaximized() : false,
+            .workspaces        = workspaceItems,
+            .onDrawMenus       = [this] { if (_mainMenuWindow) _mainMenuWindow->UpdateAndDraw(); },
+            .onSelectWorkspace = [this](size_t index) { SwitchWorkspace(workspaceOrder[index]); },
+            .onMinimize        = [this] { if (_editorWindow) _editorWindow->Minimize(); },
+            .onToggleMaximize  = [this] { if (_editorWindow) _editorWindow->ToggleMaximize(); },
+            .onClose           = [this] { if (_editorWindow) _editorWindow->RequestClose(); },
+        }, _titlebarHitTest);
 
         if (_fileDialog) {
             _fileDialog->Draw();

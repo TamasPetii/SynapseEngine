@@ -49,6 +49,33 @@
     "copy_name": "Copy Name",
     "copy_path": "Copy Path"
   },
+  "main_menu": {
+    "file": "File",
+    "new_scene": "New Scene",
+    "load_scene": "Load Scene...",
+    "save_scene": "Save Scene",
+    "edit": "Edit",
+    "undo": "Undo",
+    "redo": "Redo",
+    "view": "View",
+    "tools": "Tools",
+    "settings": "Settings",
+    "language": "Language",
+    "help": "Help",
+    "documentation": "Documentation",
+    "about": "About Synapse"
+  },
+  "titlebar": {
+    "scene": "Scene",
+    "animation": "Animation",
+    "model": "Model",
+    "material": "Material",
+    "texture": "Texture",
+    "audio": "Audio",
+    "video": "Video",
+    "more_workspaces": "More Workspaces",
+    "workspaces_header": "WORKSPACES"
+  },
   "settings": {
     "window": "Graphics & Environment",
     "pipeline": {

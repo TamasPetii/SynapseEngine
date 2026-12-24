@@ -656,6 +656,23 @@ namespace Syn
             TextKey window { "logger.window" };
         } logger{};
 
+        struct MainMenuKeys {
+            TextKey about { "main_menu.about" };
+            TextKey documentation { "main_menu.documentation" };
+            TextKey edit { "main_menu.edit" };
+            TextKey file { "main_menu.file" };
+            TextKey help { "main_menu.help" };
+            TextKey language { "main_menu.language" };
+            TextKey load_scene { "main_menu.load_scene" };
+            TextKey new_scene { "main_menu.new_scene" };
+            TextKey redo { "main_menu.redo" };
+            TextKey save_scene { "main_menu.save_scene" };
+            TextKey settings { "main_menu.settings" };
+            TextKey tools { "main_menu.tools" };
+            TextKey undo { "main_menu.undo" };
+            TextKey view { "main_menu.view" };
+        } main_menu{};
+
         struct MaterialKeys {
             struct HierarchyKeys {
                 struct CreateModalKeys {
@@ -1364,6 +1381,18 @@ namespace Syn
                 TextKey window { "texture.properties.window" };
             } properties{};
         } texture{};
+
+        struct TitlebarKeys {
+            TextKey animation { "titlebar.animation" };
+            TextKey audio { "titlebar.audio" };
+            TextKey material { "titlebar.material" };
+            TextKey model { "titlebar.model" };
+            TextKey more_workspaces { "titlebar.more_workspaces" };
+            TextKey scene { "titlebar.scene" };
+            TextKey texture { "titlebar.texture" };
+            TextKey video { "titlebar.video" };
+            TextKey workspaces_header { "titlebar.workspaces_header" };
+        } titlebar{};
 
         struct VideoKeys {
             struct HierarchyKeys {

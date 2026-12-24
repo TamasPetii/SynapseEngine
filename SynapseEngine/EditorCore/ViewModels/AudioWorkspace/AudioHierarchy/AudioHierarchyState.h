@@ -42,7 +42,6 @@ namespace Syn {
         std::string name;
         std::string path;
         std::string extension;
-        std::string icon;
 
         uint32_t channels = 0;
         uint32_t sampleRate = 0;

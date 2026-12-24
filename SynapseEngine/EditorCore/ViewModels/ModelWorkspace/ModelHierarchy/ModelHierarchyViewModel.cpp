@@ -15,7 +15,6 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #include "ModelHierarchyViewModel.h"
-#include "Editor/Manager/EditorIcons.h"
 #include <algorithm>
 #include <cctype>
 
@@ -347,7 +346,6 @@ namespace Syn {
 
         if (descriptorIndex == -1) {
             node.isRootModel = true;
-            node.icon = SYN_ICON_CUBE;
             node.isMeshNode = false;
             node.vertexCount = cpuData.globalVertexCount;
             node.triangleCount = (cpuData.globalLod0IndexCount > 0 ? cpuData.globalLod0IndexCount : cpuData.globalIndexCount) / 3u;
@@ -356,7 +354,6 @@ namespace Syn {
             node.nodeIndex = desc.nodeIndex;
             node.meshIndex = desc.meshIndex;
             node.isMeshNode = (desc.meshIndex != UINT32_MAX);
-            node.icon = node.isMeshNode ? SYN_ICON_DRAW_POLYGON : SYN_ICON_PROJECT_DIAGRAM;
             node.vertexCount = desc.vertexCount;
             node.triangleCount = desc.indexCount / 3u;
         }
