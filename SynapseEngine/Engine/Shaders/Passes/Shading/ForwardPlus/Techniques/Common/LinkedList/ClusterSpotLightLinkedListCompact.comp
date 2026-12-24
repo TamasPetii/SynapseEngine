@@ -1,0 +1,95 @@
+// Copyright (C) 2026 Tamás Péter
+// This file is part of SynapseEngine.
+//
+// SynapseEngine is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// SynapseEngine is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
+
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_buffer_reference2 : require
+#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
+#extension GL_KHR_shader_subgroup_basic : require
+#extension GL_KHR_shader_subgroup_arithmetic : require
+#extension GL_KHR_shader_subgroup_ballot : require
+
+#include "../../../../../../Includes/Core.glsl"
+#include "../../../../../../Includes/Common/FrameGlobalContext.glsl"
+#include "../../../../../../Includes/Common/Cluster.glsl"
+#include "../../../../../../Includes/Common/IndirectCommand.glsl"
+
+layout(local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+#include "../../../../../../Includes/PushConstants/ClusterLinkedListPC.glsl"
+
+layout(push_constant) uniform PushConstants {
+    ClusterLinkedListPC pc;
+};
+
+void main() {
+    FrameGlobalContext ctx = GET_FRAME_CONTEXT(pc.frameGlobalContextBufferAddr);
+
+    uint clusterIdx = gl_GlobalInvocationID.x;
+    uint activeClusterCount = GET_CLUSTER_COUNT(pc.clusterCountBufferAddr);
+
+    uint head = INVALID_INDEX;
+    uint count = 0u;
+
+    if (clusterIdx < activeClusterCount) {
+        head = GET_LINKED_LIST_HEAD(pc.headBufferAddr, clusterIdx);
+        if (head != INVALID_INDEX) {
+            count = GET_CLUSTER_DATA(pc.clusterListBufferAddr, clusterIdx).spotLightCount;
+        }
+    }
+
+    // Subgroup-batched compaction allocation (UE LightGridCompactCS style, 1 global atomic per subgroup)
+    uint sgOffset = subgroupExclusiveAdd(count);
+    uint sgTotal = subgroupAdd(count);
+    uint sgBase = 0u;
+
+    if (subgroupElect() && sgTotal > 0u) {
+        sgBase = atomicAdd(GET_LINKED_LIST_COMPACT_OFFSET(pc.counterBufferAddr), sgTotal);
+    }
+    sgBase = subgroupBroadcastFirst(sgBase);
+
+    if (clusterIdx >= activeClusterCount) return;
+
+    if (count == 0u || head == INVALID_INDEX) {
+        GET_CLUSTER_DATA(pc.clusterListBufferAddr, clusterIdx).spotLightCount = 0u;
+        GET_CLUSTER_DATA(pc.clusterListBufferAddr, clusterIdx).spotLightOffset = 0u;
+        return;
+    }
+
+    uint outOffset = sgBase + sgOffset;
+    if (outOffset >= pc.maxLightIndexCapacity) {
+        GET_CLUSTER_DATA(pc.clusterListBufferAddr, clusterIdx).spotLightCount = 0u;
+        GET_CLUSTER_DATA(pc.clusterListBufferAddr, clusterIdx).spotLightOffset = 0u;
+        return;
+    }
+
+    uint clampedCount = min(count, pc.maxLightIndexCapacity - outOffset);
+    GET_CLUSTER_DATA(pc.clusterListBufferAddr, clusterIdx).spotLightOffset = outOffset;
+    GET_CLUSTER_DATA(pc.clusterListBufferAddr, clusterIdx).spotLightCount = clampedCount;
+
+    // Traverse reverse-linked list and pack tightly into contiguous light index buffer
+    uint cur = head;
+    uint writePos = outOffset + clampedCount;
+    uint written = 0u;
+
+    while (cur != INVALID_INDEX && written < clampedCount) {
+        ClusterLightLinkNode node = GET_LINKED_LIST_NODE(pc.nodeBufferAddr, cur);
+        writePos--;
+        GET_LIGHT_INDEX(pc.lightIndexListBufferAddr, writePos) = node.lightIndex;
+        cur = node.nextLink;
+        written++;
+    }
+}

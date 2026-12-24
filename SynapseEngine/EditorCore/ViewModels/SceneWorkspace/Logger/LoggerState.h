@@ -16,8 +16,9 @@
 
 #pragma once
 #include "Engine/Logger/LogMessage.h"
-#include <vector>
+#include <cstdint>
 #include <string>
+#include <vector>
 
 namespace Syn {
     struct LoggerFilters {
@@ -25,12 +26,48 @@ namespace Syn {
         bool showWarning = true;
         bool showError = true;
         bool showCritical = true;
-        std::string searchQuery = "";
+        bool caseSensitive = false;
+        std::string searchQuery;
+    };
+
+    struct LoggerSettings {
+        bool showTimestamp = true;
+        bool showLevel = true;
+        bool showSource = true;
+        bool collapseDuplicates = false;
+        bool autoScroll = true;
+        bool showDetailPane = true;
+        bool pauseUpdates = false;
+    };
+
+    struct LoggerCounts {
+        uint32_t info = 0;
+        uint32_t warning = 0;
+        uint32_t error = 0;
+        uint32_t critical = 0;
+        uint32_t total = 0;
+    };
+
+    struct LoggerEntry {
+        uint64_t id = 0;
+        LogLevel level = LogLevel::Info;
+        std::string timeShort;
+        std::string timeFull;
+        std::string sourceShort;
+        std::string sourceFile;
+        int line = 0;
+        std::string singleLineMessage;
+        std::string fullMessage;
+        uint32_t duplicateCount = 1;
     };
 
     struct LoggerState {
         LoggerFilters filters;
-        std::vector<LogMessage> filteredLogs;
-        bool autoScroll = true;
+        LoggerSettings settings;
+        LoggerCounts counts;
+        std::vector<LoggerEntry> filteredLogs;
+
+        uint64_t selectedEntryId = 0;
+        uint64_t version = 0;
     };
 }

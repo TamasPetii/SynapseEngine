@@ -1,0 +1,92 @@
+// Copyright (C) 2026 Tamás Péter
+// This file is part of SynapseEngine.
+//
+// SynapseEngine is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// SynapseEngine is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
+
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_buffer_reference2 : require
+#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
+
+#include "../../../../../../Includes/Core.glsl"
+#include "../../../../../../Includes/Common/FrameGlobalContext.glsl"
+#include "../../../../../../Includes/Common/Cluster.glsl"
+#include "../../../../../../Includes/Common/IndirectCommand.glsl"
+#include "../../../../../../Includes/Common/ForwardPlusDispatch.glsl"
+
+layout(local_size_x = 1, local_size_y = 1, local_size_z = 1) in;
+
+#include "../../../../../../Includes/PushConstants/ClusterDispatchSetupPC.glsl"
+
+layout(push_constant) uniform PushConstants {
+    ClusterDispatchSetupPC pc;
+};
+
+void main() {
+    FrameGlobalContext ctx = GET_FRAME_CONTEXT(pc.frameGlobalContextBufferAddr);
+
+    uint activeClusterCount = GET_CLUSTER_COUNT(pc.clusterCountBufferAddr);
+
+    uint visiblePointLights = GET_VK_DRAW_CMD(ctx.pointLightIndirectCommandBufferAddr, 0).instanceCount;
+    uint pointLightGroups = (visiblePointLights + 31u) / 32u;
+    uint pointTotalGroups = activeClusterCount * pointLightGroups;
+    bool usePointFastPath = (visiblePointLights <= MAX_FAST_PATH_LIGHTS)
+        && (uint64_t(activeClusterCount) * uint64_t(visiblePointLights) <= uint64_t(pc.maxPointLightIndices));
+
+    if (visiblePointLights == 0u || activeClusterCount == 0u) {
+        GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).pointFastPathCollab  = uvec4(0, 0, 0, 0);
+        GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).pointFastPathNative  = uvec4(0, 0, 0, 0);
+        GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).pointNativeCount     = uvec4(0, 0, 0, 0);
+        GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).pointNativePrefixSum = uvec4(0, 0, 0, 0);
+        GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).pointNativeWrite     = uvec4(0, 0, 0, 0);
+    } else if (usePointFastPath) {
+        GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).pointFastPathCollab  = uvec4(activeClusterCount, 1, 1, 0);
+        GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).pointFastPathNative  = uvec4(pointTotalGroups, 1, 1, 0);
+        GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).pointNativeCount     = uvec4(0, 0, 0, 0);
+        GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).pointNativePrefixSum = uvec4(0, 0, 0, 0);
+        GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).pointNativeWrite     = uvec4(0, 0, 0, 0);
+    } else {
+        GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).pointFastPathCollab  = uvec4(0, 0, 0, 0);
+        GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).pointFastPathNative  = uvec4(0, 0, 0, 0);
+        GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).pointNativeCount     = uvec4(pointTotalGroups, 1, 1, 0);
+        GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).pointNativePrefixSum = uvec4(1, 1, 1, 0);
+        GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).pointNativeWrite     = uvec4(pointTotalGroups, 1, 1, 0);
+    }
+
+    uint visibleSpotLights = GET_VK_DRAW_CMD(ctx.spotLightIndirectCommandBufferAddr, 0).instanceCount;
+    uint spotLightGroups = (visibleSpotLights + 31u) / 32u;
+    uint spotTotalGroups = activeClusterCount * spotLightGroups;
+    bool useSpotFastPath = (visibleSpotLights <= MAX_FAST_PATH_LIGHTS)
+        && (uint64_t(activeClusterCount) * uint64_t(visibleSpotLights) <= uint64_t(pc.maxSpotLightIndices));
+
+    if (visibleSpotLights == 0u || activeClusterCount == 0u) {
+        GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).spotFastPathCollab  = uvec4(0, 0, 0, 0);
+        GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).spotFastPathNative  = uvec4(0, 0, 0, 0);
+        GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).spotNativeCount     = uvec4(0, 0, 0, 0);
+        GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).spotNativePrefixSum = uvec4(0, 0, 0, 0);
+        GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).spotNativeWrite     = uvec4(0, 0, 0, 0);
+    } else if (useSpotFastPath) {
+        GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).spotFastPathCollab  = uvec4(activeClusterCount, 1, 1, 0);
+        GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).spotFastPathNative  = uvec4(spotTotalGroups, 1, 1, 0);
+        GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).spotNativeCount     = uvec4(0, 0, 0, 0);
+        GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).spotNativePrefixSum = uvec4(0, 0, 0, 0);
+        GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).spotNativeWrite     = uvec4(0, 0, 0, 0);
+    } else {
+        GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).spotFastPathCollab  = uvec4(0, 0, 0, 0);
+        GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).spotFastPathNative  = uvec4(0, 0, 0, 0);
+        GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).spotNativeCount     = uvec4(spotTotalGroups, 1, 1, 0);
+        GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).spotNativePrefixSum = uvec4(1, 1, 1, 0);
+        GET_FORWARD_PLUS_DISPATCH_ARGS(pc.dispatchArgsBufferAddr).spotNativeWrite     = uvec4(spotTotalGroups, 1, 1, 0);
+    }
+}

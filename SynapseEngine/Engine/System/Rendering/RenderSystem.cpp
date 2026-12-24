@@ -168,6 +168,53 @@ namespace Syn
                 }
             }
 
+            // Refresh exact unpadded scene geometry totals (runs only when ModelComponent changed)
+            {
+                auto drawData = scene->GetSceneDrawData();
+                uint32_t uniqueModelCount = 0;
+                uint32_t uniqueMeshCount = 0;
+                uint32_t totalModelInstances = 0;
+                uint32_t totalMeshInstances = 0;
+                uint32_t exactMeshletInstances = 0;
+                uint64_t exactVertices = 0;
+                uint64_t exactIndices = 0;
+
+                for (uint32_t modelId = 0; modelId < totalModels; ++modelId) {
+                    const uint32_t exactInstances = static_cast<uint32_t>(_entitiesPerModel[modelId].size());
+                    if (exactInstances == 0 || modelId >= modelSnapshots.size()) continue;
+
+                    const auto& snapshot = modelSnapshots[modelId];
+                    if (snapshot.state != ResourceState::Ready || !snapshot.resource) continue;
+                    auto model = snapshot.resource;
+
+                    const uint32_t meshCount = model->cpuData.globalMeshCount;
+                    uint32_t maxMeshletsForModel = 0;
+                    for (uint32_t m = 0; m < meshCount; ++m) {
+                        const uint32_t lod0Index = m * 4;
+                        if (lod0Index < model->cpuData.meshletDrawDescriptors.size()) {
+                            maxMeshletsForModel += model->cpuData.meshletDrawDescriptors[lod0Index].meshletCount;
+                        }
+                    }
+
+                    uniqueModelCount++;
+                    uniqueMeshCount += meshCount;
+                    totalModelInstances += exactInstances;
+                    totalMeshInstances += exactInstances * meshCount;
+                    exactMeshletInstances += exactInstances * maxMeshletsForModel;
+                    exactVertices += static_cast<uint64_t>(exactInstances) * model->cpuData.globalVertexCount;
+                    exactIndices += static_cast<uint64_t>(exactInstances) * model->cpuData.globalLod0IndexCount;
+                }
+
+                drawData->Models.uniqueModelCount = uniqueModelCount;
+                drawData->Models.uniqueMeshCount = uniqueMeshCount;
+                drawData->Models.totalModelInstances = totalModelInstances;
+                drawData->Models.totalMeshInstances = totalMeshInstances;
+                drawData->Models.totalMeshletInstances = exactMeshletInstances;
+                drawData->Models.maxPossibleVertices = exactVertices;
+                drawData->Models.maxPossibleIndices = exactIndices;
+                drawData->Models.maxPossibleTriangles = exactIndices / 3;
+            }
+
             if (capacityExceeded || _needsRebuild)
             {
                 RebuildGlobalBuffers(scene);
@@ -189,6 +236,13 @@ namespace Syn
         uint32_t globalInstanceOffset = 0;
         uint32_t totalMaterialIndicesCapacity = 0;
         uint32_t totalMaxMeshletInstances = 0;
+        uint32_t totalMaxMeshCullingBatches = 0;
+
+        uint32_t uniqueModelCount = 0;
+        uint32_t uniqueMeshCount = 0;
+        uint32_t totalModelInstances = 0;
+        uint32_t totalMeshInstances = 0;
+        uint32_t exactMeshletInstances = 0;
 
         uint64_t maxTotalVertices = 0;
         uint64_t maxTotalIndices = 0;
@@ -280,9 +334,6 @@ namespace Syn
             auto model = modelSnapshots[modelId].resource;
             if (!model) continue;
 
-            maxTotalVertices += static_cast<uint64_t>(capacity) * model->cpuData.globalVertexCount;
-            maxTotalIndices += static_cast<uint64_t>(capacity) * model->cpuData.globalLod0IndexCount;
-
             uint32_t maxMeshletsForModel = 0;
             uint32_t meshCount = model->cpuData.globalMeshCount;
             for (uint32_t m = 0; m < meshCount; ++m) {
@@ -292,14 +343,33 @@ namespace Syn
                 }
             }
 
+            const uint32_t exactInstances = (modelId < _entitiesPerModel.size())
+                ? static_cast<uint32_t>(_entitiesPerModel[modelId].size())
+                : 0u;
+
+            if (exactInstances > 0) {
+                uniqueModelCount++;
+                uniqueMeshCount += meshCount;
+                totalModelInstances += exactInstances;
+                totalMeshInstances += exactInstances * meshCount;
+                exactMeshletInstances += exactInstances * maxMeshletsForModel;
+                maxTotalVertices += static_cast<uint64_t>(exactInstances) * model->cpuData.globalVertexCount;
+                maxTotalIndices += static_cast<uint64_t>(exactInstances) * model->cpuData.globalLod0IndexCount;
+            }
+
             totalMaxMeshletInstances += capacity * maxMeshletsForModel;
             totalMaterialIndicesCapacity += capacity * meshCount;
+
+            uint32_t batchesPerInstance = (meshCount + ModelDrawGroup::MESH_CULL_BATCH_SIZE - 1u) / ModelDrawGroup::MESH_CULL_BATCH_SIZE;
+            totalMaxMeshCullingBatches += capacity * std::max(1u, batchesPerInstance);
 
             const auto& blueprints = model->cpuData.baseDrawCommands;
             ModelAllocationInfo& allocationInfo = drawData->Models.modelAllocations[modelId];
             allocationInfo.maxInstances = capacity;
             allocationInfo.meshAllocationOffset = drawData->Models.activeDescriptorCount;
             allocationInfo.meshAllocationCount = static_cast<uint32_t>(blueprints.size());
+
+            const auto& meshNodeIndices = model->cpuData.meshNodeIndices;
 
             for (size_t i = 0; i < blueprints.size(); ++i)
             {
@@ -308,6 +378,8 @@ namespace Syn
 
                 MeshAllocationInfo meshAlloc{};
                 meshAlloc.descriptorIndex = drawData->Models.activeDescriptorCount;
+                meshAlloc.nodeIndex = meshNodeIndices[meshIndex];
+				meshAlloc.colliderIndex = meshIndex;
 
                 for (int p = 0; p < PipelineRenderType::PipelineRenderTypeCount; ++p) {
                     for (int t = 0; t < MaterialRenderType::MaterialRenderTypeCount; ++t) {
@@ -331,6 +403,7 @@ namespace Syn
                         MeshDrawDescriptor desc{};
                         desc.modelIndex = modelId;
                         desc.meshIndex = meshIndex;
+                        desc.nodeIndex = (meshIndex < meshNodeIndices.size()) ? meshNodeIndices[meshIndex] : 0;
                         desc.lodIndex = static_cast<uint32_t>(i % 4);
                         desc.instanceOffset = globalInstanceOffset;
                         desc.maxInstances = allocatedForThisType;
@@ -366,8 +439,15 @@ namespace Syn
         }
 
         drawData->Models.totalAllocatedInstances = globalInstanceOffset;
+        drawData->Models.maxMeshCullingBatches = totalMaxMeshCullingBatches;
         drawData->Debug.totalMaxMeshletInstances = totalMaxMeshletInstances;
         drawData->Models.requiredMaterialBufferSize = totalMaterialIndicesCapacity;
+
+        drawData->Models.uniqueModelCount = uniqueModelCount;
+        drawData->Models.uniqueMeshCount = uniqueMeshCount;
+        drawData->Models.totalModelInstances = totalModelInstances;
+        drawData->Models.totalMeshInstances = totalMeshInstances;
+        drawData->Models.totalMeshletInstances = exactMeshletInstances;
 
         drawData->Models.maxPossibleVertices = maxTotalVertices;
         drawData->Models.maxPossibleIndices = maxTotalIndices;

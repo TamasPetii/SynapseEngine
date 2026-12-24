@@ -107,4 +107,12 @@ namespace Syn
 
         return report;
     }
+
+    std::string IProfiler::GenerateStatsReport(const std::string& title) const {
+        return ProfilerHistory::FormatTerminalReport(_history.BuildSnapshot(), title);
+    }
+
+    std::string IProfiler::GenerateCsvReport(const std::string& domainName, bool includeHeader) const {
+        return ProfilerHistory::FormatCsvReport(_history.BuildSnapshot(), domainName, includeHeader);
+    }
 }

@@ -15,51 +15,37 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #include "AnimationView.h"
-#include "Editor/Manager/EditorIcons.h"
-#include "Editor/Widgets/CardWidget.h"
-#include "Editor/Widgets/PropertyGrid.h"
-#include <imgui.h>
+#include "Editor/Widgets/UiWidgets.h"
 
-namespace Syn {
+namespace Syn
+{
     void AnimationView::Draw(AnimationViewModel& vm) {
         AnimationState state = vm.GetState();
         if (!state.hasComponent) return;
 
-        constexpr const char* CardTitle = "Animation Component";
-        if (Syn::UI::BeginCard(CardTitle, SYN_ICON_ANIMATION, _isCardOpen)) {
+        UI::PropertyCard({
+            .title = keys.inspector.animation.card,
+            .icon  = UI::Icon::Animation,
+        }, [&](UI::PropertyScope& g) {
+            g.DragFloat({
+                .label         = keys.inspector.animation.speed,
+                .value         = state.speed,
+                .speed         = 0.05f,
+                .min           = 0.0f,
+                .max           = 10.0f,
+                .format        = "%.2f x",
+                .onChange      = [&](float v) { vm.Dispatch(SetAnimationSpeedIntent{ v, true }); },
+                .onDeactivated = [&](float v) { vm.Dispatch(SetAnimationSpeedIntent{ v, false }); },
+            });
 
-            if (Syn::UI::BeginPropertyGrid("AnimationGrid"))
-            {
-                if (Syn::UI::PropertyDragFloat("Speed", state.speed, 0.05f, 0.0f, 10.0f, "%.2f x")) {
-                    vm.Dispatch(SetAnimationSpeedIntent{ state.speed, !ImGui::IsItemDeactivatedAfterEdit() });
-                }
-
-                std::string previewName = "None";
-                for (const auto& anim : state.availableAnimations) {
-                    if (anim.first == state.animationIndex) {
-                        previewName = anim.second;
-                        break;
-                    }
-                }
-
-                if (Syn::UI::BeginPropertyCombo("Animation", previewName.c_str())) {
-                    for (const auto& anim : state.availableAnimations) {
-                        bool isSelected = (state.animationIndex == anim.first);
-
-                        if (ImGui::Selectable(anim.second.c_str(), isSelected)) {
-                            vm.Dispatch(SetAnimationIndexIntent{ anim.first });
-                        }
-
-                        if (isSelected) {
-                            ImGui::SetItemDefaultFocus();
-                        }
-                    }
-                    Syn::UI::EndPropertyCombo();
-                }
-
-                Syn::UI::EndPropertyGrid();
-            }
-        }
-        Syn::UI::EndCard();
+            g.SelectPair<uint32_t>({
+                .label     = keys.inspector.animation.clip,
+                .value     = state.animationIndex,
+                .items     = state.availableAnimations,
+                .noneValue = UINT32_MAX,
+                .noneLabel = keys.common.none,
+                .onChange  = [&](uint32_t id) { vm.Dispatch(SetAnimationIndexIntent{ id }); },
+            });
+        });
     }
 }

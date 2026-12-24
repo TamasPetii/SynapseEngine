@@ -22,11 +22,31 @@
 #include "EditorCore/Types/TextureHandle.h"
 
 namespace Syn {
+    enum class AudioViewMode : uint8_t {
+        Grid,
+        List
+    };
+
+    enum class AudioSortMode : uint8_t {
+        NameAsc,
+        NameDesc,
+        DurationDesc,
+        SampleRateDesc,
+        MemoryDesc,
+        IdAsc,
+        IdDesc
+    };
+
     struct AudioHierarchyNode {
-        uint32_t id;
+        uint32_t id = 0xFFFFFFFF;
         std::string name;
         std::string path;
-        std::string icon;
+        std::string extension;
+
+        uint32_t channels = 0;
+        uint32_t sampleRate = 0;
+        float durationSeconds = 0.0f;
+        uint64_t memoryBytes = 0;
 
         bool hasPreview = false;
         glm::vec2 uv0{ 0.0f, 0.0f };
@@ -37,6 +57,10 @@ namespace Syn {
         std::vector<AudioHierarchyNode> filteredNodes;
         uint32_t selectedAudioId = 0xFFFFFFFF;
         std::string searchQuery = "";
+
+        AudioViewMode viewMode = AudioViewMode::Grid;
+        AudioSortMode sortMode = AudioSortMode::NameAsc;
+        float thumbnailSize = 96.0f;
 
         TextureHandle atlasHandle = InvalidTextureHandle;
     };

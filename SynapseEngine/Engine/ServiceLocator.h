@@ -48,6 +48,7 @@ namespace Syn {
     class IPhysicsEngine;
     class IGpuProfiler;
     class ICpuProfiler;
+    class IMemoryProfiler;
     class Serializer;
     class IRenderStatCollector;
     class FrameStatisticsManager;
@@ -107,6 +108,7 @@ namespace Syn
         static IAudioEngine* _audioEngine;
         static IGpuProfiler* _gpuProfiler;
         static ICpuProfiler* _cpuProfiler;
+        static IMemoryProfiler* _memoryProfiler;
         static Serializer* _serializer;
         static PhysicsFactory _physicsFactory;
         static IRenderStatCollector* _renderStatCollector;
@@ -139,6 +141,7 @@ namespace Syn
     template <> SYN_API void ServiceLocator::Provide<IAudioEngine>(IAudioEngine*);
     template <> SYN_API void ServiceLocator::Provide<IGpuProfiler>(IGpuProfiler*);
     template <> SYN_API void ServiceLocator::Provide<ICpuProfiler>(ICpuProfiler*);
+    template <> SYN_API void ServiceLocator::Provide<IMemoryProfiler>(IMemoryProfiler*);
     template <> SYN_API void ServiceLocator::Provide<Serializer>(Serializer*);
     template <> SYN_API void ServiceLocator::Provide<IRenderStatCollector>(IRenderStatCollector*);
     template <> SYN_API void ServiceLocator::Provide<FrameStatisticsManager>(FrameStatisticsManager*);
@@ -170,6 +173,7 @@ namespace Syn
     template <> SYN_API IAudioEngine* ServiceLocator::Get<IAudioEngine>();
     template <> SYN_API IGpuProfiler* ServiceLocator::Get<IGpuProfiler>();
     template <> SYN_API ICpuProfiler* ServiceLocator::Get<ICpuProfiler>();
+    template <> SYN_API IMemoryProfiler* ServiceLocator::Get<IMemoryProfiler>();
     template <> SYN_API Serializer* ServiceLocator::Get<Serializer>();
     template <> SYN_API IRenderStatCollector* ServiceLocator::Get<IRenderStatCollector>();
     template <> SYN_API FrameStatisticsManager* ServiceLocator::Get<FrameStatisticsManager>();

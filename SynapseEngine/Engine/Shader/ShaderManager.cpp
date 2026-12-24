@@ -45,6 +45,16 @@ namespace Syn
         return nullptr;
     }
 
+    std::vector<std::shared_ptr<Shader>> ShaderManager::GetCachedShaders() const {
+        std::lock_guard lock(_shaderCacheMutex);
+        std::vector<std::shared_ptr<Shader>> out;
+        out.reserve(_cpuShaders.size());
+        for (const auto& [key, shader] : _cpuShaders) {
+            if (shader) out.push_back(shader);
+        }
+        return out;
+    }
+
     std::shared_ptr<Shader> ShaderManager::LoadShaderCPU(const std::string& filepath, VkShaderStageFlagBits stage, std::span<const std::string> defines) {
         std::string key = GenerateShaderKey(filepath, defines);
 

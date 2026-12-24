@@ -15,6 +15,7 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
+#include "AnimationHierarchyState.h"
 #include <string>
 #include <variant>
 #include <cstdint>
@@ -31,8 +32,27 @@ namespace Syn {
         bool expand;
     };
 
+    struct AnimationHierarchyExpandAllNodesIntent {};
+    struct AnimationHierarchyCollapseAllNodesIntent {};
+
     struct AnimationHierarchySetSearchIntent {
         std::string query;
+    };
+
+    struct AnimationHierarchySetNodeSearchIntent {
+        std::string query;
+    };
+
+    struct AnimationHierarchySetViewModeIntent {
+        AnimationViewMode mode;
+    };
+
+    struct AnimationHierarchySetThumbnailSizeIntent {
+        float size;
+    };
+
+    struct AnimationHierarchySetSortModeIntent {
+        AnimationSortMode mode;
     };
 
     struct AnimationHierarchyRefreshIntent {};
@@ -40,7 +60,13 @@ namespace Syn {
     using AnimationHierarchyIntent = std::variant<
         AnimationHierarchySelectIntent,
         AnimationHierarchyToggleExpandIntent,
+        AnimationHierarchyExpandAllNodesIntent,
+        AnimationHierarchyCollapseAllNodesIntent,
         AnimationHierarchySetSearchIntent,
+        AnimationHierarchySetNodeSearchIntent,
+        AnimationHierarchySetViewModeIntent,
+        AnimationHierarchySetThumbnailSizeIntent,
+        AnimationHierarchySetSortModeIntent,
         AnimationHierarchyRefreshIntent
     >;
 }

@@ -36,15 +36,29 @@ namespace Syn {
     private:
         void RebuildModelList();
         void RebuildFlatList();
-        bool TraverseAndFlatten(uint32_t modelId, int32_t descriptorIndex, uint16_t currentTransformIndex, int depth, const CpuModelData& cpuData, const std::unordered_map<uint16_t, std::vector<uint32_t>>& childMap, const std::string& nodeName);
+        void ExpandAllForSelectedModel();
+        void ExpandAncestorsOfDescriptor(uint32_t modelId, int32_t descriptorIndex);
+
+        bool TraverseAndFlatten(
+            uint32_t modelId,
+            int32_t descriptorIndex,
+            uint32_t currentTransformIndex,
+            int depth,
+            const CpuModelData& cpuData,
+            const std::unordered_map<uint32_t, std::vector<uint32_t>>& childMap,
+            const std::string& nodeName);
+
         uint64_t GetNodeKey(uint32_t modelId, int32_t descriptorIndex) const;
+
     private:
         IModelApi* _modelApi = nullptr;
         IPreviewApi* _previewApi = nullptr;
         ModelHierarchyState _state;
 
-        bool _isDirty = true;
-        uint64_t _lastEngineVersion = 0;
+        bool _isModelsDirty = true;
+        bool _isTreeDirty = true;
+        uint64_t _lastEngineVersion = UINT64_MAX;
         std::unordered_set<uint64_t> _expandedNodes;
+        std::unordered_set<uint32_t> _initializedModels;
     };
 }

@@ -18,8 +18,8 @@
 
 namespace Syn
 {
-    MemorySink::MemorySink(size_t maxHistory) : 
-		_maxHistory(maxHistory)
+    MemorySink::MemorySink(size_t maxHistory)
+        : _maxHistory(maxHistory)
     {
     }
 
@@ -29,13 +29,25 @@ namespace Syn
         _logs.push_back(msg);
 
         if (_logs.size() > _maxHistory) {
-            _logs.erase(_logs.begin());
+            _logs.pop_front();
         }
+
+        _version.fetch_add(1, std::memory_order_release);
     }
 
     void MemorySink::Clear() {
         std::scoped_lock lock(_mtx);
 
         _logs.clear();
+        _version.fetch_add(1, std::memory_order_release);
+    }
+
+    uint64_t MemorySink::GetVersion() const {
+        return _version.load(std::memory_order_acquire);
+    }
+
+    void MemorySink::CopyLogs(std::vector<LogMessage>& outLogs) const {
+        std::scoped_lock lock(_mtx);
+        outLogs.assign(_logs.begin(), _logs.end());
     }
 }

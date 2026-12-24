@@ -22,15 +22,56 @@
 #define MAX_FAST_PATH_LIGHTS 512
 
 struct ForwardPlusDispatchArgs {
-    uvec4 pointFastPath;
-    uvec4 pointSlowCount;
-    uvec4 pointSlowWrite;
-    
-    uvec4 spotFastPath;
-    uvec4 spotSlowCount;
-    uvec4 spotSlowWrite;
-    
-    uvec4 prefixSum;
+    // Shared Fast Path (<= MAX_FAST_PATH_LIGHTS)
+    uvec4 pointFastPathCollab;
+    uvec4 pointFastPathNative;
+    uvec4 spotFastPathCollab;
+    uvec4 spotFastPathNative;
+
+    // Double Culling (Collaborative)
+    uvec4 pointScalableCount;
+    uvec4 pointScalablePrefixSum;
+    uvec4 pointScalableWrite;
+
+    uvec4 spotScalableCount;
+    uvec4 spotScalablePrefixSum;
+    uvec4 spotScalableWrite;
+
+    // Double Culling (Native 1 Thread / Light)
+    uvec4 pointNativeCount;
+    uvec4 pointNativePrefixSum;
+    uvec4 pointNativeWrite;
+
+    uvec4 spotNativeCount;
+    uvec4 spotNativePrefixSum;
+    uvec4 spotNativeWrite;
+
+    // Radix Sort Pairs
+    uvec4 pointRadixEmitCollab;
+    uvec4 pointRadixEmitNative;
+    uvec4 pointRadixFinalize;
+
+    uvec4 spotRadixEmitCollab;
+    uvec4 spotRadixEmitNative;
+    uvec4 spotRadixFinalize;
+
+    // Bitmatrix
+    uvec4 pointBitmatrixCullCollab;
+    uvec4 pointBitmatrixCullNative;
+    uvec4 pointBitmatrixCompact;
+
+    uvec4 spotBitmatrixCullCollab;
+    uvec4 spotBitmatrixCullNative;
+    uvec4 spotBitmatrixCompact;
+
+    // Linked List (UE-style)
+    uvec4 pointLinkedListBuildCollab;
+    uvec4 pointLinkedListBuildNative;
+    uvec4 pointLinkedListCompact;
+
+    uvec4 spotLinkedListBuildCollab;
+    uvec4 spotLinkedListBuildNative;
+    uvec4 spotLinkedListCompact;
 };
 
 layout(buffer_reference, std430) restrict buffer ForwardPlusDispatchArgsBuffer { 

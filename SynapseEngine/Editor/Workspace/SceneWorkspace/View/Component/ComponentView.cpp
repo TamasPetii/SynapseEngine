@@ -15,45 +15,42 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #include "ComponentView.h"
-#include "Editor/Manager/EditorIcons.h"
-#include "Editor/Widgets/CardWidget.h"
-#include "Editor/Widgets/Vector3Widget.h"
-#include <imgui.h>
+#include "Editor/Widgets/UiWidgets.h"
 
-namespace Syn {
-
+namespace Syn
+{
     void ComponentView::Draw(ComponentViewModel& vm) {
         const ComponentState& state = vm.GetState();
 
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8, 8));
-
-        if (ImGui::Begin(SYN_ICON_INFO_CIRCLE " Inspector")) {
-
-            if (!state.hasSelection) {
-                ImGui::TextDisabled("No entity selected.");
-                ImGui::End();
-                ImGui::PopStyleVar();
-                return;
-            }
-
-            //Core
+        UI::InspectorWindow({
+            .title                   = keys.inspector.window,
+            .icon                    = UI::Icon::InfoCircle,
+            .disableToolbarWhenEmpty = true,
+            .isEmpty                 = !state.hasSelection,
+            .emptyState              = {
+                .icon  = UI::Icon::InfoCircle,
+                .title = keys.inspector.no_selection,
+            },
+            .toolbarPrefix           = [&] { DrawAddComponentButton(); },
+        }, [&] {
+            // Core
             _tagView.SetActiveEntity(state.activeEntityId);
             _tagView.Draw(vm.GetTagViewModel());
             _transformView.Draw(vm.GetTransformViewModel());
             _cameraView.Draw(vm.GetCameraViewModel());
 
-            //Rendering
-			_modelComponentView.Draw(vm.GetModelComponentViewModel());
+            // Rendering
+            _modelComponentView.Draw(vm.GetModelComponentViewModel());
             _animationView.Draw(vm.GetAnimationViewModel());
             _pipelineOverrideView.Draw(vm.GetPipelineOverrideViewModel());
             _materialOverrideView.Draw(vm.GetMaterialOverrideViewModel());
 
-            //Lights
+            // Lights
             _directionLightView.Draw(vm.GetDirectionLightViewModel());
             _pointLightView.Draw(vm.GetPointLightViewModel());
             _spotLightView.Draw(vm.GetSpotLightViewModel());
 
-            //Physics
+            // Physics
             _boxColliderView.Draw(vm.GetBoxColliderViewModel());
             _sphereColliderView.Draw(vm.GetSphereColliderViewModel());
             _capsuleColliderView.Draw(vm.GetCapsuleColliderViewModel());
@@ -61,35 +58,38 @@ namespace Syn {
             _meshColliderView.Draw(vm.GetMeshColliderViewModel());
             _rigidBodyView.Draw(vm.GetRigidBodyViewModel());
 
-            //Audio
+            // Audio
             _audioListenerView.Draw(vm.GetAudioListenerViewModel());
-			_audioSourceView.Draw(vm.GetAudioSourceViewModel());
+            _audioSourceView.Draw(vm.GetAudioSourceViewModel());
+        });
+    }
 
-            ImGui::Spacing();
-            ImGui::Separator();
-            ImGui::Spacing();
+    void ComponentView::DrawAddComponentButton() {
+        UI::Button({
+            .label   = keys.inspector.add_component,
+            .icon    = UI::Icon::Plus,
+            .onClick = [] { UI::OpenPopup(keys.inspector.available_components.id); },
+        });
 
-            ImGui::SetCursorPosX((ImGui::GetWindowSize().x - 150.0f) * 0.5f);
-            if (ImGui::Button(SYN_ICON_PLUS " Add Component", ImVec2(150.0f, 32.0f))) {
-                ImGui::OpenPopup("AddComponentPopup");
-            }
+        UI::Popup({
+            .id      = keys.inspector.available_components.id,
+            .padding = ImVec2(8.0f, 8.0f),
+        }, [&] {
+            UI::Text({
+                .text = keys.inspector.available_components,
+                .tone = UI::TextTone::Muted,
+            });
+            UI::Divider();
 
-            if (ImGui::BeginPopup("AddComponentPopup")) {
-                ImGui::TextDisabled("Available Components");
-                ImGui::Separator();
+            UI::MenuItem({
+                .label = keys.inspector.add_point_light,
+                .icon  = UI::Icon::Lightbulb,
+            });
 
-                if (ImGui::MenuItem(SYN_ICON_LIGHTBULB " Point Light")) {
-                    // TODO: Dispatch add component intent
-                }
-                if (ImGui::MenuItem(SYN_ICON_CUBE " Mesh Renderer")) {
-                    // TODO: Dispatch add component intent
-                }
-
-                ImGui::EndPopup();
-            }
-        }
-
-        ImGui::End();
-        ImGui::PopStyleVar();
+            UI::MenuItem({
+                .label = keys.inspector.add_mesh_renderer,
+                .icon  = UI::Icon::Cube,
+            });
+        });
     }
 }

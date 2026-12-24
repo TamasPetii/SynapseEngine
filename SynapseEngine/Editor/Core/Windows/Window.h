@@ -25,6 +25,18 @@ typedef struct VkSurfaceKHR_T* VkSurfaceKHR;
 
 namespace Syn 
 {
+    enum class WindowResizeEdge {
+        None,
+        TopLeft,
+        Top,
+        TopRight,
+        Right,
+        BottomRight,
+        Bottom,
+        BottomLeft,
+        Left
+    };
+
     struct WindowConfig {
         std::string title = "SynapseWindow";
         uint32_t width = 1280;
@@ -65,6 +77,13 @@ namespace Syn
         virtual void SetCallbacks(const WindowCallbacks& callbacks) = 0;
         virtual void SetIcon(uint32_t width, uint32_t height, const uint8_t* pixels) = 0;
         virtual void* GetNativePointer() const = 0;
+
+        virtual void Minimize() = 0;
+        virtual void ToggleMaximize() = 0;
+        virtual bool IsMaximized() const = 0;
+        virtual void RequestClose() = 0;
+        virtual void SetTitlebarHitTestCallback(std::function<bool(int, int)> callback) = 0;
+        virtual WindowResizeEdge GetHoveredResizeEdge() const { return WindowResizeEdge::None; }
 
         static std::unique_ptr<Window> Create(const WindowConfig& config);
     protected:

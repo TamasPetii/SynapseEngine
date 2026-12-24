@@ -34,6 +34,7 @@ namespace Syn
         SYN_INLINE bool Contains(EntityID entity) const;
         SYN_INLINE void Clear();
         SYN_INLINE void EnsureEntityMapping(EntityID entity) {} //Todo?
+        SYN_INLINE size_t Capacity() const { return _map.bucket_count(); }
     private:
         std::unordered_map<EntityID, DenseIndex> _map;
     };

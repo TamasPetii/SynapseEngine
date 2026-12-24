@@ -21,13 +21,25 @@
 namespace Syn {
     struct AudioViewportPlayIntent {};
     struct AudioViewportPauseIntent {};
+    struct AudioViewportTogglePlayIntent {};
     struct AudioViewportStopIntent {};
     struct AudioViewportSeekIntent { float timeInSeconds; };
+    struct AudioViewportSkipIntent { float deltaSeconds; };
+    struct AudioViewportSetVolumeIntent { float volume; };
+    struct AudioViewportToggleMuteIntent {};
+    struct AudioViewportSetSpeedIntent { float speed; };
+    struct AudioViewportToggleLoopIntent {};
 
     using AudioViewportIntent = std::variant<
         AudioViewportPlayIntent,
         AudioViewportPauseIntent,
+        AudioViewportTogglePlayIntent,
         AudioViewportStopIntent,
-        AudioViewportSeekIntent
+        AudioViewportSeekIntent,
+        AudioViewportSkipIntent,
+        AudioViewportSetVolumeIntent,
+        AudioViewportToggleMuteIntent,
+        AudioViewportSetSpeedIntent,
+        AudioViewportToggleLoopIntent
     >;
 }

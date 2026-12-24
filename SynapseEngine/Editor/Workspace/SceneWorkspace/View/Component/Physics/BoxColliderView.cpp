@@ -15,35 +15,39 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #include "BoxColliderView.h"
-#include "Editor/Manager/EditorIcons.h"
-#include "Editor/Widgets/CardWidget.h"
-#include "Editor/Widgets/PropertyGrid.h"
-#include <imgui.h>
+#include "Editor/Widgets/UiWidgets.h"
 
-namespace Syn {
-
+namespace Syn
+{
     void BoxColliderView::Draw(BoxColliderViewModel& vm) {
         BoxColliderState state = vm.GetState();
-
         if (!state.hasComponent) return;
 
-        constexpr const char* CardTitle = "Box Collider";
+        UI::PropertyCard({
+            .title = keys.inspector.box_collider.card,
+            .icon  = UI::Icon::BoxCollider,
+        }, [&](UI::PropertyScope& g) {
+            g.DragVec3({
+                .label         = keys.inspector.box_collider.half_extents,
+                .value         = state.halfExtents,
+                .speed         = 0.1f,
+                .min           = 0.0f,
+                .max           = 1000.0f,
+                .format        = "%.2f",
+                .onChange      = [&](glm::vec3 v) { vm.Dispatch(SetBoxColliderHalfExtentsIntent{ v, true }); },
+                .onDeactivated = [&](glm::vec3 v) { vm.Dispatch(SetBoxColliderHalfExtentsIntent{ v, false }); },
+            });
 
-        if (Syn::UI::BeginCard(CardTitle, SYN_ICON_BOX_COLLIDER, _isCardOpen))
-        {
-            if (Syn::UI::BeginPropertyGrid("BoxColliderGrid"))
-            {
-                if (Syn::UI::PropertyDragFloat3("Half Extents", state.halfExtents, 0.1f, 0.0f, 1000.0f, "%.2f")) {
-                    vm.Dispatch(SetBoxColliderHalfExtentsIntent{ state.halfExtents, !ImGui::IsItemDeactivatedAfterEdit() });
-                }
-
-                if (Syn::UI::PropertyDragFloat3("Local Offset", state.localOffset, 0.1f, -1000.0f, 1000.0f, "%.2f")) {
-                    vm.Dispatch(SetBoxColliderLocalOffsetIntent{ state.localOffset, !ImGui::IsItemDeactivatedAfterEdit() });
-                }
-
-                Syn::UI::EndPropertyGrid();
-            }
-        }
-        Syn::UI::EndCard();
+            g.DragVec3({
+                .label         = keys.inspector.box_collider.local_offset,
+                .value         = state.localOffset,
+                .speed         = 0.1f,
+                .min           = -1000.0f,
+                .max           = 1000.0f,
+                .format        = "%.2f",
+                .onChange      = [&](glm::vec3 v) { vm.Dispatch(SetBoxColliderLocalOffsetIntent{ v, true }); },
+                .onDeactivated = [&](glm::vec3 v) { vm.Dispatch(SetBoxColliderLocalOffsetIntent{ v, false }); },
+            });
+        });
     }
 }

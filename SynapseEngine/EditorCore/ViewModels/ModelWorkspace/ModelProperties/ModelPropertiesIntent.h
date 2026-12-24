@@ -15,12 +15,25 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
+#include <glm/glm.hpp>
 #include <variant>
 
 namespace Syn {
     struct ModelPropertiesRefreshIntent {};
 
+    struct ModelPropertiesSetNodeTransformIntent {
+        glm::vec3 position;
+        glm::vec3 rotation;
+        glm::vec3 scale;
+    };
+
+    struct ModelPropertiesResetNodeTransformIntent {};
+    struct ModelPropertiesResetAllTransformsIntent {};
+
     using ModelPropertiesIntent = std::variant<
-        ModelPropertiesRefreshIntent
+        ModelPropertiesRefreshIntent,
+        ModelPropertiesSetNodeTransformIntent,
+        ModelPropertiesResetNodeTransformIntent,
+        ModelPropertiesResetAllTransformsIntent
     >;
 }

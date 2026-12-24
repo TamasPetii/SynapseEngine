@@ -22,6 +22,7 @@
 
 #include "../../../Includes/Core.glsl"
 #include "../../../Includes/Common/FrameGlobalContext.glsl"
+#include "../../../Includes/Common/GpuFrameStats.glsl"
 #include "../../../Includes/Common/Camera.glsl"
 #include "../../../Includes/Common/Transform.glsl"
 #include "../../../Includes/Common/Tag.glsl"
@@ -129,12 +130,20 @@ void main() {
         uint visibility = chunkFullyInside ? INTERSECTION_INSIDE : INTERSECTION_INTERSECT;
         if (!chunkFullyInside && ctx.enableModelFrustumCulling == 1) { 
             visibility = TestConeSphereState(lightCollider.worldPos, lightCollider.worldDir, lightCollider.range, lightCollider.outerAngleCos, lightCollider.outerAngleSin, worldCollider.center, worldCollider.radius);
-            if (visibility == INTERSECTION_OUTSIDE) continue;
+            if (visibility == INTERSECTION_OUTSIDE) {
+                SYN_STAT_ADD_SUBGROUP(ctx, spotShadow, modelsCulledFrustum, 1u);
+                continue;
+            }
         }
 
         // 6. Calculate LOD based on Main Camera screen size
         float mainCamScreenSize = CalculateSphereScreenSizePerspective(worldCollider.center, worldCollider.radius, camera.view, camera.proj, cameraNear, screenRes);
-        if (mainCamScreenSize < 1.0) continue;
+        if (mainCamScreenSize < 1.0) {
+            SYN_STAT_ADD_SUBGROUP(ctx, spotShadow, modelsCulledSmall, 1u);
+            continue;
+        }
+
+        SYN_STAT_ADD_VISIBLE_MODEL_SUBGROUP(ctx, spotShadow);
 
         // 8. Encode Payload for sort/draw phase
         uint entityData = (entityId & 0x7FFFFFFF);
@@ -142,12 +151,12 @@ void main() {
 
         // 9. Fast-path: Process simple/small models directly to Radix Sort
         uint safeMeshCount = mAlloc.meshAllocationCount / 4;
-        uint maxInstances = ctx.modelCount * ctx.spotLightShadowMultiplier;
+        uint maxSortInstances = ctx.totalAllocatedInstances * ctx.spotLightShadowMultiplier;
+        uint maxVisibleBatches = ctx.maxMeshCullingBatches * ctx.spotLightShadowMultiplier;
 
         if (IsModelSimpleEnoughForFastPath(safeMeshCount, addrs.vertexCount)) 
         {
-            uint rawLod = CalculateLodFromScreenSize(mainCamScreenSize);
-            uint lod = min(rawLod + ctx.spotLightShadowLodBias, 3u);
+            uint lod = CalculateLodFromScreenSize(mainCamScreenSize, ctx.enableSpotLightShadowDynamicLod, ctx.spotLightShadowLodBias);
 
             for(uint m = 0; m < safeMeshCount; ++m) {
                 uint matIdx = GET_MATERIAL_INDEX(ctx.materialLookupBufferAddr, modelComp.materialOffset + m);
@@ -167,7 +176,7 @@ void main() {
 
                     uint sortSlot = atomicAdd(GET_SPOT_VISIBLE_COUNT_DATA(ctx.spotLightShadowVisibleMeshCountBufferAddr), 1);
 
-                    if (sortSlot < maxInstances) {
+                    if (sortSlot < maxSortInstances) {
                         GET_SPOT_DRAW_CALL_KEY_DATA(ctx.spotLightShadowDrawCallKeyBufferAddr, sortSlot) = drawCallKey;
                         GET_SPOT_SORTED_VALUE(ctx.spotLightShadowSortValuesBufferAddr, sortSlot) = sortSlot;
                         GET_SPOT_SHADOW_INSTANCE_UNSORTED(ctx.spotLightShadowUnsortedInstanceBufferAddr, sortSlot) = gpuPayload;
@@ -177,28 +186,30 @@ void main() {
             continue;
         }
 
-        // 10. Slow-path: Defer large/complex models to the Mesh Culling pass
-        uint needsWrite = 1;
-        uint subgroupWriteCount = subgroupAdd(needsWrite);
-        uint localOffset = subgroupExclusiveAdd(needsWrite);
-        uint baseOffset = 0;
+        // 10. Slow-path: Defer large/complex models to the Mesh Culling pass in batches
+        uint batchCount = (safeMeshCount + MESH_CULL_BATCH_SIZE - 1u) / MESH_CULL_BATCH_SIZE;
+        uint subgroupWriteCount = subgroupAdd(batchCount);
+        uint localOffset = subgroupExclusiveAdd(batchCount);
+        uint baseOffset = 0u;
         
         if (subgroupElect()) {
             baseOffset = atomicAdd(GET_DISPATCH_CMD(ctx.spotLightShadowModelCountBufferAddr).groupCountX, subgroupWriteCount);
         }
 
         baseOffset = subgroupBroadcastFirst(baseOffset);
-        
-        if(needsWrite == 1) {
-            uint finalIndex = baseOffset + localOffset;
-            
-            if (finalIndex < maxInstances) {
-                uint modelPayload = (modelComp.modelIndex & 0xFFFFFu);
-                modelPayload |= ((lightIdx & 0xFFFu) << 20);
 
+        uint modelPayload = (modelComp.modelIndex & 0xFFFFFu);
+        modelPayload |= ((lightIdx & 0xFFFu) << 20);
+        
+        for (uint b = 0u; b < batchCount; ++b) {
+            uint finalIndex = baseOffset + localOffset + b;
+            
+            if (finalIndex < maxVisibleBatches) {
                 VisibleModelData outData;
                 outData.entityId = entityData;
                 outData.modelIndex = modelPayload;
+                outData.meshStartOffset = b * MESH_CULL_BATCH_SIZE;
+                outData.padding = 0u;
 
                 GET_VISIBLE_MODEL(ctx.spotLightShadowModelVisibleIndexBufferAddr, finalIndex) = outData;
             }

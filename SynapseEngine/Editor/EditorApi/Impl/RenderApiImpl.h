@@ -28,9 +28,11 @@ namespace Syn {
             : _engine(engine), _textureManager(textureManager), _sceneManager(sm) {}
 
         void ResizeRenderTargets(uint32_t width, uint32_t height) override;
+        std::pair<uint32_t, uint32_t> GetRenderTargetSize() const override;
         TextureHandle GetViewportTexture(const std::string& groupName, const std::string& targetName, const std::string& viewName) override;
         EntityID ReadEntityIdAtPixel(uint32_t x, uint32_t y) override;
         std::pair<EntityID, uint32_t> ReadEntityAndMeshIdAtPixel(uint32_t x, uint32_t y) override;
+        std::pair<EntityID, uint32_t> ReadEntityAndMeshIdAtUV(float u, float v) override;
         glm::mat4 GetEditorCameraView() const override;
         glm::mat4 GetEditorCameraProjection() const override;
     private:
@@ -38,5 +40,6 @@ namespace Syn {
         GuiTextureManager* _textureManager;
         SceneManager* _sceneManager;
         std::unordered_map<std::string, TextureHandle> _viewportTextures;
+        uint64_t _cachedResourceGeneration = UINT64_MAX;
     };
 }

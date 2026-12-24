@@ -17,17 +17,21 @@
 #include "AnimationWorkspace.h"
 #include "Editor/Manager/EditorIcons.h"
 
+#include "Editor/Localization/Generated/Keys.h"
 #include "Editor/Workspace/Common/ContentBrowser/ContentBrowserView.h"
 #include "EditorCore/ViewModels/Common/ContentBrowser/ContentBrowserViewModel.h"
+
+#include "Editor/Workspace/Common/Viewport/ViewportView.h"
+#include "EditorCore/ViewModels/Common/Viewport/ViewportViewModel.h"
 
 #include "View/AnimationHierarchy/AnimationHierarchyView.h"
 #include "EditorCore/ViewModels/AnimationWorkspace/AnimationHierarchy/AnimationHierarchyViewModel.h"
 
-#include "View/AnimationViewport/AnimationViewportView.h"
-#include "EditorCore/ViewModels/AnimationWorkspace/AnimationViewport/AnimationViewportViewModel.h"
-
 #include "View/AnimationSequencer/AnimationSequencerView.h"
 #include "EditorCore/ViewModels/AnimationWorkspace/AnimationSequencer/AnimationSequencerViewModel.h"
+
+#include "View/AnimationProperties/AnimationPropertiesView.h"
+#include "EditorCore/ViewModels/AnimationWorkspace/AnimationProperties/AnimationPropertiesViewModel.h"
 
 #include "Engine/Scene/SceneNames.h"
 
@@ -46,7 +50,7 @@ namespace Syn {
 
         using ContentBrowserWin = EditorWindow<ContentBrowserView, ContentBrowserViewModel>;
         AddWindow<ContentBrowserWin>(
-            ContentBrowserView{ _iconManager, SYN_ICON_FOLDER_OPEN " Content Browser###Content_Animation" },
+            ContentBrowserView{ _iconManager, "Content_Animation" },
             ContentBrowserViewModel{ _context->GetApi<IFileSystemApi>(), _assetPath }
         );
 
@@ -60,16 +64,24 @@ namespace Syn {
             }
         );
 
-        using AnimationViewportWin = EditorWindow<AnimationViewportView, AnimationViewportViewModel>;
-        AddWindow<AnimationViewportWin>(
-            AnimationViewportView{},
-            AnimationViewportViewModel{
-                _context->GetApi<IRenderApi>(),
-                _context->GetApi<ISelectionApi>(),
-                _context->GetApi<ITransformApi>(),
-                _context->GetApi<ISettingsApi>(),
-                _context->GetApi<IAnimationApi>()
-            }
+        using ViewportWin = EditorWindow<ViewportView, ViewportViewModel>;
+        AddWindow<ViewportWin>(
+            ViewportView({
+                .title                 = keys.viewport.title_animation,
+                .id                    = "Viewport_Animation",
+                .icon                  = UI::Icon::Gamepad,
+                .enablePicking         = true,
+                .enableGizmo           = true,
+                .showSimulationToolbar = false,
+                .showSettingsToolbar   = true,
+            }),
+            ViewportViewModel({
+                .renderApi    = _context->GetApi<IRenderApi>(),
+                .selectionApi = _context->GetApi<ISelectionApi>(),
+                .transformApi = _context->GetApi<ITransformApi>(),
+                .settingsApi  = _context->GetApi<ISettingsApi>(),
+                .animationApi = _context->GetApi<IAnimationApi>(),
+            })
         );
 
         using AnimationSequencerWin = EditorWindow<AnimationSequencerView, AnimationSequencerViewModel>;
@@ -77,6 +89,15 @@ namespace Syn {
             AnimationSequencerView{},
             AnimationSequencerViewModel{
                 _context->GetApi<IAnimationApi>()
+            }
+        );
+
+        using AnimationPropertiesWin = EditorWindow<AnimationPropertiesView, AnimationPropertiesViewModel>;
+        AddWindow<AnimationPropertiesWin>(
+            AnimationPropertiesView{},
+            AnimationPropertiesViewModel{
+                _context->GetApi<IAnimationApi>(),
+                _context->GetApi<IModelApi>()
             }
         );
     }

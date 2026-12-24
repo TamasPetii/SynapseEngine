@@ -107,6 +107,10 @@ namespace Syn
         _registry = std::make_unique<Registry>();
         _sceneSettings = std::make_unique<SceneSettings>();
 
+        _hierarchyManager = std::make_unique<HierarchyManager>(_registry.get());
+        _hierarchyManager->EnsureWorkQueue<TransformComponent>();
+        _hierarchyManager->EnsureWorkQueue<TagComponent>();
+
 		_registry->EnsurePool<TransformComponent>();
         _registry->EnsurePool<CameraComponent>();
         _registry->EnsurePool<TagComponent>();
@@ -129,8 +133,6 @@ namespace Syn
 		_registry->EnsurePool<HierarchyComponent>();
 
         _physicsEngine = ServiceLocator::Get<PhysicsFactory>()();
-
-        _hierarchyManager = std::make_unique<HierarchyManager>(_registry.get());
 
         if(source)
 			source->Populate(*this);
@@ -292,7 +294,19 @@ namespace Syn
 
         RegisterComponentSparseMapBuffer<ModelComponent>(BufferNames::ModelSparseMap);
         RegisterComponentBuffer<ModelComponent, ModelComponentGPU>(BufferNames::ModelData);
-        RegisterComponentBuffer<ModelComponent, VisibleModelData>(BufferNames::ModelVisibleData, ComponentMemoryType::GpuOnly);
+
+        auto modelVisibleBatchSizing = [this]() -> uint32_t {
+            auto pool = _registry->GetPool<ModelComponent>();
+            uint32_t modelCount = pool ? static_cast<uint32_t>(pool->Size()) : 0u;
+            uint32_t maxBatches = _sceneDrawData ? _sceneDrawData->Models.maxMeshCullingBatches : 0u;
+            return std::max(modelCount, maxBatches);
+        };
+        auto modelVisibleBatchReady = [this]() -> bool {
+            auto pool = _registry->GetPool<ModelComponent>();
+            return pool && pool->Size() > 0;
+        };
+
+        RegisterGenericBuffer<VisibleModelData>(BufferNames::ModelVisibleData, modelVisibleBatchSizing, modelVisibleBatchReady, ComponentMemoryType::GpuOnly);
 
         RegisterComponentSparseMapBuffer<AnimationComponent>(BufferNames::AnimationSparseMap);
         RegisterComponentBuffer<AnimationComponent, AnimationComponentGPU>(BufferNames::AnimationData);
@@ -347,14 +361,10 @@ namespace Syn
         RegisterComponentBuffer<AudioListenerComponent, uint32_t>(BufferNames::AudioListenerVisibleData);
 
         RegisterGenericBuffer<VisibleModelData>(BufferNames::DirectionLightShadowModelVisibleData,
-            [this]() -> uint32_t {
-                auto pool = _registry->GetPool<ModelComponent>();
-                return pool ? static_cast<uint32_t>(pool->Size()) * SHADOW_MULTIPLIER : 0;
+            [modelVisibleBatchSizing]() -> uint32_t {
+                return modelVisibleBatchSizing() * SHADOW_MULTIPLIER;
             },
-            [this]() -> bool {
-                auto pool = _registry->GetPool<ModelComponent>();
-                return pool && pool->Size() > 0;
-            },
+            modelVisibleBatchReady,
             ComponentMemoryType::GpuOnly);
 
         RegisterGenericBuffer<uint32_t>(BufferNames::DirectionLightShadowMortonChunkVisibleIndex,
@@ -388,14 +398,10 @@ namespace Syn
             ComponentMemoryType::GpuOnly);
 
         RegisterGenericBuffer<VisibleModelData>(BufferNames::SpotLightShadowModelVisibleData,
-            [this]() -> uint32_t {
-                auto pool = _registry->GetPool<ModelComponent>();
-                return pool ? static_cast<uint32_t>(pool->Size()) * SPOT_SHADOW_MULTIPLIER : 0;
+            [modelVisibleBatchSizing]() -> uint32_t {
+                return modelVisibleBatchSizing() * SPOT_SHADOW_MULTIPLIER;
             },
-            [this]() -> bool {
-                auto pool = _registry->GetPool<ModelComponent>();
-                return pool && pool->Size() > 0;
-            },
+            modelVisibleBatchReady,
             ComponentMemoryType::GpuOnly);
 
         RegisterGenericBuffer<glm::vec2>(BufferNames::SpotLightShadowMortonChunkVisibleIndex,
@@ -429,14 +435,10 @@ namespace Syn
             ComponentMemoryType::GpuOnly);
 
         RegisterGenericBuffer<VisibleModelData>(BufferNames::PointLightShadowModelVisibleData,
-            [this]() -> uint32_t {
-                auto pool = _registry->GetPool<ModelComponent>();
-                return pool ? static_cast<uint32_t>(pool->Size()) * POINT_SHADOW_MULTIPLIER : 0;
+            [modelVisibleBatchSizing]() -> uint32_t {
+                return modelVisibleBatchSizing() * POINT_SHADOW_MULTIPLIER;
             },
-            [this]() -> bool {
-                auto pool = _registry->GetPool<ModelComponent>();
-                return pool && pool->Size() > 0;
-            },
+            modelVisibleBatchReady,
             ComponentMemoryType::GpuOnly);
 
         RegisterGenericBuffer<glm::vec2>(BufferNames::PointLightShadowMortonChunkVisibleIndex,

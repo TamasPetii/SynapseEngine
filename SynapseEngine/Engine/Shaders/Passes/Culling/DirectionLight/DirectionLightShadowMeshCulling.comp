@@ -16,9 +16,13 @@
 
 #version 460
 #extension GL_GOOGLE_include_directive : require
+#extension GL_KHR_shader_subgroup_basic : require
+#extension GL_KHR_shader_subgroup_arithmetic : require
+#extension GL_KHR_shader_subgroup_ballot : require
 
 #include "../../../Includes/Core.glsl"
 #include "../../../Includes/Common/FrameGlobalContext.glsl"
+#include "../../../Includes/Common/GpuFrameStats.glsl"
 #include "../../../Includes/Common/Camera.glsl"
 #include "../../../Includes/Common/Transform.glsl"
 #include "../../../Includes/Common/Model.glsl"
@@ -44,15 +48,21 @@ layout(set = 2, binding = 0) uniform sampler2D shadowDepthPyramid;
 void main() {
     FrameGlobalContext ctx = GET_FRAME_CONTEXT(pc.frameGlobalContextBufferAddr);
 
-    // Thread mapping: 1 WorkGroup = 1 Deferred Model, Local Threads collaboratively process its meshes
+    // Thread mapping: 1 WorkGroup = 1 Deferred Mesh Batch (32 meshes), 1 Local Thread = 1 Mesh
     uint jobIndex = gl_WorkGroupID.x;
     uint localThreadId = gl_LocalInvocationID.x;
 
-    // 1. Boundary check against the deferred model count
-    if (jobIndex >= GET_DISPATCH_CMD(ctx.directionLightShadowModelCountBufferAddr).groupCountX) return;
+    // 1. Boundary check against the deferred batch count
+    uint maxVisibleBatches = ctx.maxMeshCullingBatches * ctx.directionLightShadowMultiplier;
+    uint jobCount = min(GET_DISPATCH_CMD(ctx.directionLightShadowModelCountBufferAddr).groupCountX, maxVisibleBatches);
+    if (jobIndex >= jobCount) return;
     
-    // 2. Fetch deferred model metadata
+    // 2. Fetch deferred model batch metadata
     VisibleModelData modelData = GET_VISIBLE_MODEL(ctx.directionLightShadowModelVisibleIndexBufferAddr, jobIndex);
+
+    GpuModelAddresses addrs = GET_MODEL_ADDRESSES(ctx.modelAddressBufferAddr, modelData.modelIndex);
+    uint m = modelData.meshStartOffset + localThreadId;
+    if (m >= addrs.meshCount) return;
 
     // 3. Unpack the encoded payload provided by the Model Culling Pass
     uint rawPayload = modelData.entityId;
@@ -70,12 +80,11 @@ void main() {
 
     // 5. Resolve Model Allocation and Component
     ModelAllocationInfo mAlloc = GET_MODEL_ALLOC(ctx.globalModelAllocationBufferAddr, modelData.modelIndex);
-    GpuModelAddresses addrs = GET_MODEL_ADDRESSES(ctx.modelAddressBufferAddr, modelData.modelIndex);
     
     uint sparseIdx = GET_SPARSE_INDEX(ctx.modelSparseMapBufferAddr, pureEntityId);
     ModelComponent modelComp = GET_MODEL_COMP(ctx.modelBufferAddr, sparseIdx);
 
-    // 6. Evaluate Animation state upfront for the whole model
+    // 6. Evaluate Animation state upfront for the model
     uint animFrameIndex = 0;
     bool hasAnimation = false;
     GpuAnimationAddresses animAddrs;
@@ -104,74 +113,83 @@ void main() {
     vec2 screenRes = vec2(ctx.screenWidth, ctx.screenHeight);
     float cameraNear = GET_CAMERA_NEAR(camera);
 
-    // 8. Collaborative Loop: Process all meshes of the current model
-    for (uint m = localThreadId; m < addrs.meshCount; m += gl_WorkGroupSize.x) {    
+    // 8. Native 1:1 Mesh Processing (no loop)
+    // Resolve Material and Render Type
+    uint matIdx = GET_MATERIAL_INDEX(ctx.materialLookupBufferAddr, modelComp.materialOffset + m);
+    Material mat = GET_MATERIAL(ctx.materialBufferAddr, matIdx);
+    uint matType = GetMaterialRenderType(mat);
+
+    MeshAllocationInfo baseAlloc = GET_MESH_ALLOC(ctx.globalMeshAllocationBufferAddr, mAlloc.meshAllocationOffset + (m * 4));
+
+    GpuMeshCollider localMeshCollider;
+    mat4 meshToWorld = transform.transform;
+
+    // Skinned colliders are already in model space, the node transform is part of the bone matrices.
+    if (hasAnimation) {
+        uint frameOffset = animFrameIndex * animAddrs.descriptor.globalMeshCount;
+        localMeshCollider = GET_MESH_COLLIDER(animAddrs.frameMeshColliders, frameOffset + m);
+    } else {
+        localMeshCollider = GET_MESH_COLLIDER(addrs.meshColliders, baseAlloc.colliderIndex);
+        meshToWorld = transform.transform * GET_NODE_TRANSFORM(addrs.nodeTransforms, baseAlloc.nodeIndex).globalTransform;
+    }
+
+    // Transform mesh collider to world space
+    GpuMeshCollider worldCollider = TransformCollider(localMeshCollider, meshToWorld);
+
+    // 9. Precise Frustum Culling (Skip if parent model was entirely inside the cascade)
+    uint visibility = parentFullyInside ? INTERSECTION_INSIDE : INTERSECTION_INTERSECT;
+    if (!parentFullyInside && ctx.enableMeshFrustumCulling == 1) {
+        visibility = TestFrustum(worldCollider.center, worldCollider.radius, worldCollider.aabbMin, worldCollider.aabbMax, cascade);
+        if (visibility == INTERSECTION_OUTSIDE) {
+            SYN_STAT_ADD_SUBGROUP(ctx, dirShadow, meshesCulledFrustum, 1u);
+            return;
+        }
+    }
+
+    // 10. Calculate LOD based on Main Camera screen size
+    float mainCamScreenSize = CalculateSphereScreenSizePerspective(worldCollider.center, worldCollider.radius, camera.view, camera.proj, cameraNear, screenRes);
+    if (mainCamScreenSize < 1.0) {
+        SYN_STAT_ADD_SUBGROUP(ctx, dirShadow, meshesCulledSmall, 1u);
+        return;
+    }
+
+    // 11. Precise Occlusion Culling using Directional Light HZB
+    if (ctx.enableMeshOcclusionCulling == 1 && pc.isStaticPhase == 0) {
+        mat4 shadowViewProj = GET_DIRECTION_LIGHT_SHADOW(ctx.directionLightShadowDataBufferAddr, lightShadowDenseIndex).cascadeViewProjsVulkan[cascadeIdx];
+        vec4 shadowAtlasRect = GET_DIRECTION_LIGHT_SHADOW(ctx.directionLightShadowDataBufferAddr, lightShadowDenseIndex).cascadeAtlasRects[cascadeIdx];
         
-        // Resolve Material and Render Type
-        uint matIdx = GET_MATERIAL_INDEX(ctx.materialLookupBufferAddr, modelComp.materialOffset + m);
-        Material mat = GET_MATERIAL(ctx.materialBufferAddr, matIdx);
+        float shadowScreenSizePixels = 0.0;
+        if (IsSphereOccludedAtlasOrtho(worldCollider.center, worldCollider.radius, shadowViewProj, shadowAtlasRect, shadowDepthPyramid, float(ctx.directionLightShadowAtlasSize), ctx.directionLightShadowHizMipLevels, shadowScreenSizePixels)) {
+            SYN_STAT_ADD_SUBGROUP(ctx, dirShadow, meshesCulledHiz, 1u);
+            return;
+        }
+    }
 
-        uint matType = GetMaterialRenderType(mat);
+    // Map screen size to base LOD and apply shadow bias
+    uint lod = CalculateLodFromScreenSize(mainCamScreenSize, ctx.enableDirectionLightShadowDynamicLod, ctx.directionLightShadowLodBias);
 
-        // Resolve local mesh collider (Handle animation frame data if skinned)
-        GpuMeshCollider localMeshCollider = GET_MESH_COLLIDER(addrs.meshColliders, m);
+    // 12. Fetch Mesh Allocation and emit Draw Command
+    MeshAllocationInfo meshAlloc = GET_MESH_ALLOC(ctx.globalMeshAllocationBufferAddr, mAlloc.meshAllocationOffset + (m * 4) + lod);
+    uint pipeIdx = GET_PIPELINE_INDEX(ctx.pipelineLookupBufferAddr, modelComp.pipelineOffset + m);
 
-        if (hasAnimation) {
-            uint frameOffset = animFrameIndex * animAddrs.descriptor.globalMeshCount;
-            localMeshCollider = GET_MESH_COLLIDER(animAddrs.frameMeshColliders, frameOffset + m);
+    if (meshAlloc.activeTypes[pipeIdx][matType] == 1) {
+        uint slotIndex = 0;
+        uint indirectIdx = meshAlloc.indirectIndices[pipeIdx][matType];
+
+        // Append instance to the appropriate indirect draw command using atomic additions
+        if (pipeIdx == PIPELINE_MESHLET) {
+            uint64_t meshletBaseAddr = ctx.directionLightShadowIndirectGeometryCommandBufferAddr + (ctx.globalTraditionalCommandsCount * 16ul);
+            slotIndex = atomicAdd(GET_MESHLET_CMD(meshletBaseAddr, indirectIdx).groupCountX, 1);
+        } else {
+            slotIndex = atomicAdd(GET_TRADITIONAL_CMD(ctx.directionLightShadowIndirectGeometryCommandBufferAddr, indirectIdx).instanceCount, 1);
         }
 
-        // Transform mesh collider to world space
-        GpuMeshCollider worldCollider = TransformCollider(localMeshCollider, transform.transform);
-
-        // 9. Precise Frustum Culling (Skip if parent model was entirely inside the cascade)
-        uint visibility = parentFullyInside ? INTERSECTION_INSIDE : INTERSECTION_INTERSECT;
-        if (!parentFullyInside && ctx.enableMeshFrustumCulling == 1) {
-            visibility = TestFrustum(worldCollider.center, worldCollider.radius, worldCollider.aabbMin, worldCollider.aabbMax, cascade);
-            if (visibility == INTERSECTION_OUTSIDE) continue;
-        }
-
-        // 10. Calculate LOD based on Main Camera screen size
-        float mainCamScreenSize = CalculateSphereScreenSizePerspective(worldCollider.center, worldCollider.radius, camera.view, camera.proj, cameraNear, screenRes);
-        if (mainCamScreenSize < 1.0) continue;
-
-        // 11. Precise Occlusion Culling using Directional Light HZB
-        if (ctx.enableMeshOcclusionCulling == 1 && pc.isStaticPhase == 0) {
-            mat4 shadowViewProj = GET_DIRECTION_LIGHT_SHADOW(ctx.directionLightShadowDataBufferAddr, lightShadowDenseIndex).cascadeViewProjsVulkan[cascadeIdx];
-            vec4 shadowAtlasRect = GET_DIRECTION_LIGHT_SHADOW(ctx.directionLightShadowDataBufferAddr, lightShadowDenseIndex).cascadeAtlasRects[cascadeIdx];
-            
-            float shadowScreenSizePixels = 0.0;
-            if (IsSphereOccludedAtlasOrtho(worldCollider.center, worldCollider.radius, shadowViewProj, shadowAtlasRect, shadowDepthPyramid, float(ctx.directionLightShadowAtlasSize), ctx.directionLightShadowHizMipLevels, shadowScreenSizePixels)) {
-                continue;
-            }
-        }
-
-        // Map screen size to base LOD and apply shadow bias
-        uint rawLod = CalculateLodFromScreenSize(mainCamScreenSize);
-        uint lod = min(rawLod + ctx.directionLightShadowLodBias, 3u);
-
-        // 12. Fetch Mesh Allocation and emit Draw Command
-        MeshAllocationInfo meshAlloc = GET_MESH_ALLOC(ctx.globalMeshAllocationBufferAddr, mAlloc.meshAllocationOffset + (m * 4) + lod);
-        uint pipeIdx = GET_PIPELINE_INDEX(ctx.pipelineLookupBufferAddr, modelComp.pipelineOffset + m);
-
-        if (meshAlloc.activeTypes[pipeIdx][matType] == 1) {
-            uint slotIndex = 0;
-            uint indirectIdx = meshAlloc.indirectIndices[pipeIdx][matType];
-
-            // Append instance to the appropriate indirect draw command using atomic additions
-            if (pipeIdx == PIPELINE_MESHLET) {
-                uint64_t meshletBaseAddr = ctx.directionLightShadowIndirectGeometryCommandBufferAddr + (ctx.globalTraditionalCommandsCount * 16ul);
-                slotIndex = atomicAdd(GET_MESHLET_CMD(meshletBaseAddr, indirectIdx).groupCountX, 1);
-            } else {
-                slotIndex = atomicAdd(GET_TRADITIONAL_CMD(ctx.directionLightShadowIndirectGeometryCommandBufferAddr, indirectIdx).instanceCount, 1);
-            }
-
-            // Repack the payload with the updated precise mesh-level visibility flag
-            uint finalPayload = SET_BIT_TO(rawPayload, 31, visibility == INTERSECTION_INSIDE);
-            
-            // Write the encoded payload to the instance buffer
-            uint bufferIndex = (meshAlloc.instanceOffsets[pipeIdx][matType] * ctx.directionLightShadowMultiplier) + slotIndex;
-            GET_INSTANCE(ctx.directionLightShadowInstanceBufferAddr, bufferIndex) = finalPayload;
-        }
+        // Repack the payload with the updated precise mesh-level visibility flag
+        uint finalPayload = SET_BIT_TO(rawPayload, 31, visibility == INTERSECTION_INSIDE);
+        
+        // Write the encoded payload to the instance buffer
+        uint bufferIndex = (meshAlloc.instanceOffsets[pipeIdx][matType] * ctx.directionLightShadowMultiplier) + slotIndex;
+        GET_INSTANCE(ctx.directionLightShadowInstanceBufferAddr, bufferIndex) = finalPayload;
+        SYN_STAT_ADD_VISIBLE_MESHES_SUBGROUP(ctx, dirShadow, 1u);
     }
 }

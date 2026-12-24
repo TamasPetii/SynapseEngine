@@ -16,6 +16,7 @@
 
 #include "SwapChain.h"
 #include <algorithm>
+#include <cstdint>
 #include <limits>
 #include "Engine/Vk/Image/ImageViewNames.h"
 
@@ -32,10 +33,11 @@ namespace Syn::Vk {
     }
 
     void SwapChain::Recreate() {
+        _isDirty = false;
+        VkExtent2D extent = _getWindowExtentCallback();
 
-		VkExtent2D extent = _getWindowExtentCallback();
- 
         if (extent.width == 0 || extent.height == 0) {
+            _device.WaitIdle();
             Cleanup();
             return;
         }
@@ -131,24 +133,32 @@ namespace Syn::Vk {
 
     uint32_t SwapChain::AcquireNextImage(VkSemaphore presentSemaphore) {
         if (_handle == VK_NULL_HANDLE) {
-            return -1;
+            _isDirty = true;
+            return UINT32_MAX;
         }
 
-        uint32_t imageIndex;
+        uint32_t imageIndex = 0;
         VkResult result = vkAcquireNextImageKHR(_device.Handle(), _handle, UINT64_MAX, presentSemaphore, VK_NULL_HANDLE, &imageIndex);
 
         if (result == VK_ERROR_OUT_OF_DATE_KHR) {
-            Recreate();
-            return -1;
+            _isDirty = true;
+            return UINT32_MAX;
         }
-        else if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR) {
+        else if (result == VK_SUBOPTIMAL_KHR) {
+            _isDirty = true;
+            return imageIndex;
+        }
+        else if (result != VK_SUCCESS) {
             SYN_VK_ASSERT_MSG(result, "Failed to acquire swapchain image");
         }
         return imageIndex;
     }
 
-    void SwapChain::Present(uint32_t imageIndex, VkSemaphore renderFinishedSemaphore, VkFence presentFence) {
-        if (_handle == VK_NULL_HANDLE) return;
+    VkResult SwapChain::Present(uint32_t imageIndex, VkSemaphore renderFinishedSemaphore, VkFence presentFence) {
+        if (_handle == VK_NULL_HANDLE) {
+            _isDirty = true;
+            return VK_ERROR_OUT_OF_DATE_KHR;
+        }
 
         VkSwapchainPresentFenceInfoEXT presentFenceInfo{ VK_STRUCTURE_TYPE_SWAPCHAIN_PRESENT_FENCE_INFO_EXT };
         presentFenceInfo.swapchainCount = 1;
@@ -168,11 +178,13 @@ namespace Syn::Vk {
         VkResult result = vkQueuePresentKHR(presentQueue, &presentInfo);
 
         if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR) {
-            Recreate();
+            _isDirty = true;
         }
         else {
             SYN_VK_ASSERT_MSG(result, "Failed to present swapchain image");
         }
+
+        return result;
     }
 
     SwapChainSupportDetails SwapChain::QuerySwapChainSupport() {

@@ -1,0 +1,183 @@
+// Copyright (C) 2026 Tamás Péter
+// This file is part of SynapseEngine.
+//
+// SynapseEngine is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// SynapseEngine is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
+
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_buffer_reference2 : require
+#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
+#extension GL_KHR_shader_subgroup_basic : require
+#extension GL_KHR_shader_subgroup_arithmetic : require
+
+#include "../../../../../Includes/Core.glsl"
+#include "../../../../../Includes/Common/FrameGlobalContext.glsl"
+#include "../../../../../Includes/Common/Camera.glsl"
+#include "../../../../../Includes/Common/Cluster.glsl"
+
+#define THREAD_DIM 8
+
+layout(local_size_x = THREAD_DIM, local_size_y = THREAD_DIM, local_size_z = 1) in;
+
+#include "../../../../../Includes/PushConstants/ClusterSetupPC.glsl"
+
+layout(push_constant) uniform PushConstants {
+    ClusterSetupPC pc;
+};
+
+layout(set = 2, binding = 0) uniform sampler2D depthPyramid;
+
+shared uint s_minZ_uint;
+shared uint s_maxZ_uint;
+
+void main() {
+    FrameGlobalContext ctx = GET_FRAME_CONTEXT(pc.frameGlobalContextBufferAddr);
+
+    uint threadIdx = gl_LocalInvocationIndex;
+    ivec2 tileId = ivec2(gl_WorkGroupID.xy);
+    uint flattenTileIdx = tileId.y * ctx.tileCountX + tileId.x;
+
+    if (threadIdx == 0u) {
+        s_minZ_uint = floatBitsToUint(2.0);
+        s_maxZ_uint = floatBitsToUint(0.0);
+    }
+
+    barrier();
+
+    uint pixelsPerThreadX = max(ctx.tileSize / THREAD_DIM, 1u);
+    uint pixelsPerThreadY = max(ctx.tileSize / THREAD_DIM, 1u);
+
+    uint startX = tileId.x * ctx.tileSize + gl_LocalInvocationID.x * pixelsPerThreadX;
+    uint startY = tileId.y * ctx.tileSize + gl_LocalInvocationID.y * pixelsPerThreadY;
+
+    float threadMinZ = 2.0;
+    float threadMaxZ = 0.0;
+
+    for (uint y = 0u; y < pixelsPerThreadY; ++y) {
+        for (uint x = 0u; x < pixelsPerThreadX; ++x) {
+            ivec2 pixelCoord = min(ivec2(startX + x, startY + y), ivec2(ctx.screenWidth - 1.0, ctx.screenHeight - 1.0));
+            float linearDepth = texelFetch(depthPyramid, pixelCoord, 0).r;
+
+            if (linearDepth >= 0.9999) continue;
+
+            threadMinZ = min(threadMinZ, linearDepth);
+            threadMaxZ = max(threadMaxZ, linearDepth);
+        }
+    }
+
+    float sgMinZ = subgroupMin(threadMinZ);
+    float sgMaxZ = subgroupMax(threadMaxZ);
+
+    if (subgroupElect()) {
+        if (sgMinZ <= 1.0) {
+            atomicMin(s_minZ_uint, floatBitsToUint(sgMinZ));
+            atomicMax(s_maxZ_uint, floatBitsToUint(sgMaxZ));
+        }
+    }
+
+    barrier();
+
+    if (threadIdx == 0u) {
+        uint cameraIdx = GET_SPARSE_INDEX(ctx.cameraSparseMapBufferAddr, ctx.mainCameraEntity);
+        CameraComponent camera = GET_CAMERA(ctx.cameraBufferAddr, cameraIdx);
+        float near = GET_CAMERA_NEAR(camera);
+        float far  = GET_CAMERA_FAR(camera);
+
+        float rawMinZ = uintBitsToFloat(s_minZ_uint);
+        float rawMaxZ = uintBitsToFloat(s_maxZ_uint);
+
+        if (rawMinZ > 1.0) {
+            TileData opaqueTile;
+            opaqueTile.minZ = near;
+            opaqueTile.maxZ = far;
+            opaqueTile.sliceCount = 0u;
+            opaqueTile.clusterBaseOffset = 0u;
+            opaqueTile.sliceMask = 0ul;
+            GET_TILE_DATA(ctx.forwardPlusTileGridListBufferAddr, flattenTileIdx) = opaqueTile;
+
+            // Transparent objects can still appear in front of sky tiles -> [near, far]
+            uint transClusterIdx = atomicAdd(GET_CLUSTER_COUNT(ctx.forwardPlusTransparentClusterCountBufferAddr), 1u);
+
+            TileData transTile;
+            transTile.minZ = near;
+            transTile.maxZ = far;
+            transTile.sliceCount = 1u;
+            transTile.clusterBaseOffset = transClusterIdx;
+            transTile.sliceMask = 0ul;
+            GET_TILE_DATA(ctx.forwardPlusTransparentTileGridListBufferAddr, flattenTileIdx) = transTile;
+
+            ClusterData transCluster;
+            transCluster.tileIndex = flattenTileIdx;
+            transCluster.sliceIndex = 0u;
+            transCluster.minZ = near;
+            transCluster.maxZ = far;
+            transCluster.pointLightCount = 0u;
+            transCluster.pointLightOffset = 0u;
+            transCluster.spotLightCount = 0u;
+            transCluster.spotLightOffset = 0u;
+            transCluster.depthMask = 0xFFFFFFFFu;
+            GET_CLUSTER_DATA(ctx.forwardPlusTransparentClusterListBufferAddr, transClusterIdx) = transCluster;
+            return;
+        }
+
+        float finalMinZ = clamp(near + rawMinZ * (far - near), near, far);
+        float finalMaxZ = clamp(near + rawMaxZ * (far - near), finalMinZ, far);
+
+        // Opaque cluster: [finalMinZ, finalMaxZ]
+        uint clusterIdx = atomicAdd(GET_CLUSTER_COUNT(ctx.forwardPlusClusterCountBufferAddr), 1u);
+
+        TileData tileData;
+        tileData.minZ = finalMinZ;
+        tileData.maxZ = finalMaxZ;
+        tileData.sliceCount = 1u;
+        tileData.clusterBaseOffset = clusterIdx;
+        tileData.sliceMask = 0ul;
+        GET_TILE_DATA(ctx.forwardPlusTileGridListBufferAddr, flattenTileIdx) = tileData;
+
+        ClusterData clusterData;
+        clusterData.tileIndex = flattenTileIdx;
+        clusterData.sliceIndex = 0u;
+        clusterData.minZ = finalMinZ;
+        clusterData.maxZ = finalMaxZ;
+        clusterData.pointLightCount = 0u;
+        clusterData.pointLightOffset = 0u;
+        clusterData.spotLightCount = 0u;
+        clusterData.spotLightOffset = 0u;
+        clusterData.depthMask = 0xFFFFFFFFu;
+        GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, clusterIdx) = clusterData;
+
+        // Transparent cluster: [near, finalMaxZ]
+        uint transClusterIdx = atomicAdd(GET_CLUSTER_COUNT(ctx.forwardPlusTransparentClusterCountBufferAddr), 1u);
+
+        TileData transTile;
+        transTile.minZ = near;
+        transTile.maxZ = finalMaxZ;
+        transTile.sliceCount = 1u;
+        transTile.clusterBaseOffset = transClusterIdx;
+        transTile.sliceMask = 0ul;
+        GET_TILE_DATA(ctx.forwardPlusTransparentTileGridListBufferAddr, flattenTileIdx) = transTile;
+
+        ClusterData transCluster;
+        transCluster.tileIndex = flattenTileIdx;
+        transCluster.sliceIndex = 0u;
+        transCluster.minZ = near;
+        transCluster.maxZ = finalMaxZ;
+        transCluster.pointLightCount = 0u;
+        transCluster.pointLightOffset = 0u;
+        transCluster.spotLightCount = 0u;
+        transCluster.spotLightOffset = 0u;
+        transCluster.depthMask = 0xFFFFFFFFu;
+        GET_CLUSTER_DATA(ctx.forwardPlusTransparentClusterListBufferAddr, transClusterIdx) = transCluster;
+    }
+}

@@ -22,6 +22,7 @@
 
 #include "../../../Includes/Core.glsl"
 #include "../../../Includes/Common/FrameGlobalContext.glsl"
+#include "../../../Includes/Common/GpuFrameStats.glsl"
 #include "../../../Includes/Common/Camera.glsl"
 #include "../../../Includes/Common/Transform.glsl"
 #include "../../../Includes/Common/Tag.glsl"
@@ -113,7 +114,10 @@ void main()
     uint visibility = INTERSECTION_INTERSECT;
     if(ctx.enableModelFrustumCulling == 1) {
         visibility = TestConeSphereState(lightCollider.worldPos, lightCollider.worldDir, lightCollider.range, lightCollider.outerAngleCos, lightCollider.outerAngleSin, worldCollider.center, worldCollider.radius);
-        if (visibility == INTERSECTION_OUTSIDE) return;
+        if (visibility == INTERSECTION_OUTSIDE) {
+            SYN_STAT_ADD_SUBGROUP(ctx, spotShadow, modelsCulledFrustum, 1u);
+            return;
+        }
     }
 
     // 6. Calculate LOD (Screen size)
@@ -121,19 +125,24 @@ void main()
     vec2 screenRes = vec2(ctx.screenWidth, ctx.screenHeight);  
     float mainCamScreenSize = CalculateSphereScreenSizePerspective(worldCollider.center, worldCollider.radius, camera.view, camera.proj, cameraNear, screenRes);
 
-    if (mainCamScreenSize < 1.0) 
+    if (mainCamScreenSize < 1.0) {
+        SYN_STAT_ADD_SUBGROUP(ctx, spotShadow, modelsCulledSmall, 1u);
         return;
+    }
+
+    SYN_STAT_ADD_VISIBLE_MODEL_SUBGROUP(ctx, spotShadow);
 
     uint entityData = (entityId & 0x7FFFFFFF);
     entityData = SET_BIT_TO(entityData, 31, visibility == INTERSECTION_INSIDE);
 
     uint safeMeshCount = mAlloc.meshAllocationCount / 4;
+    uint maxSortInstances = ctx.totalAllocatedInstances * ctx.spotLightShadowMultiplier;
+    uint maxVisibleBatches = ctx.maxMeshCullingBatches * ctx.spotLightShadowMultiplier;
 
     // 9. Fast-Path
     if (IsModelSimpleEnoughForFastPath(safeMeshCount, addrs.vertexCount)) {
         
-        uint rawLod = CalculateLodFromScreenSize(mainCamScreenSize);
-        uint lod = min(rawLod + ctx.spotLightShadowLodBias, 3u);
+        uint lod = CalculateLodFromScreenSize(mainCamScreenSize, ctx.enableSpotLightShadowDynamicLod, ctx.spotLightShadowLodBias);
 
         for(uint m = 0; m < safeMeshCount; ++m) {
             uint matIdx = GET_MATERIAL_INDEX(ctx.materialLookupBufferAddr, modelComp.materialOffset + m);
@@ -153,19 +162,21 @@ void main()
                 uvec2 gpuPayload = uvec2(entityData, lightIdx);
 
                 uint sortSlot = atomicAdd(GET_SPOT_VISIBLE_COUNT_DATA(ctx.spotLightShadowVisibleMeshCountBufferAddr), 1);
-                GET_SPOT_DRAW_CALL_KEY_DATA(ctx.spotLightShadowDrawCallKeyBufferAddr, sortSlot) = drawCallKey;
-                GET_SPOT_SORTED_VALUE(ctx.spotLightShadowSortValuesBufferAddr, sortSlot) = sortSlot;
-                GET_SPOT_SHADOW_INSTANCE_UNSORTED(ctx.spotLightShadowUnsortedInstanceBufferAddr, sortSlot) = gpuPayload;
+                if (sortSlot < maxSortInstances) {
+                    GET_SPOT_DRAW_CALL_KEY_DATA(ctx.spotLightShadowDrawCallKeyBufferAddr, sortSlot) = drawCallKey;
+                    GET_SPOT_SORTED_VALUE(ctx.spotLightShadowSortValuesBufferAddr, sortSlot) = sortSlot;
+                    GET_SPOT_SHADOW_INSTANCE_UNSORTED(ctx.spotLightShadowUnsortedInstanceBufferAddr, sortSlot) = gpuPayload;
+                }
             }
         }
         return;
     }
 
-    // 10. Slow-Path: Defer to Mesh Culling
-    uint needsWrite = 1;
-    uint subgroupWriteCount = subgroupAdd(needsWrite);
-    uint localOffset = subgroupExclusiveAdd(needsWrite);
-    uint baseOffset = 0;
+    // 10. Slow-Path: Defer to Mesh Culling in batches
+    uint batchCount = (safeMeshCount + MESH_CULL_BATCH_SIZE - 1u) / MESH_CULL_BATCH_SIZE;
+    uint subgroupWriteCount = subgroupAdd(batchCount);
+    uint localOffset = subgroupExclusiveAdd(batchCount);
+    uint baseOffset = 0u;
 
     if (subgroupElect()) {
         baseOffset = atomicAdd(GET_DISPATCH_CMD(ctx.spotLightShadowModelCountBufferAddr).groupCountX, subgroupWriteCount);
@@ -173,16 +184,19 @@ void main()
 
     baseOffset = subgroupBroadcastFirst(baseOffset);
 
-    if (needsWrite == 1) {
-        uint finalIndex = baseOffset + localOffset;
-        
-        uint modelPayload = (modelComp.modelIndex & 0xFFFFFu);
-        modelPayload |= ((lightIdx & 0xFFFu) << 20);
+    uint modelPayload = (modelComp.modelIndex & 0xFFFFFu);
+    modelPayload |= ((lightIdx & 0xFFFu) << 20);
 
-        VisibleModelData outData;
-        outData.entityId = entityData; // [Bit 31: FullyInside, Bits 0-30: pureEntityId]
-        outData.modelIndex = modelPayload; // [Bits 20-31: LightIdx, Bits 0-19: pureModelIndex]
-        
-        GET_VISIBLE_MODEL(ctx.spotLightShadowModelVisibleIndexBufferAddr, finalIndex) = outData;
+    for (uint b = 0u; b < batchCount; ++b) {
+        uint finalIndex = baseOffset + localOffset + b;
+        if (finalIndex < maxVisibleBatches) {
+            VisibleModelData outData;
+            outData.entityId = entityData; // [Bit 31: FullyInside, Bits 0-30: pureEntityId]
+            outData.modelIndex = modelPayload; // [Bits 20-31: LightIdx, Bits 0-19: pureModelIndex]
+            outData.meshStartOffset = b * MESH_CULL_BATCH_SIZE;
+            outData.padding = 0u;
+            
+            GET_VISIBLE_MODEL(ctx.spotLightShadowModelVisibleIndexBufferAddr, finalIndex) = outData;
+        }
     }
 }

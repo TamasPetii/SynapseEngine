@@ -1,0 +1,83 @@
+// Copyright (C) 2026 Tamás Péter
+// This file is part of SynapseEngine.
+//
+// SynapseEngine is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// SynapseEngine is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
+
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_buffer_reference2 : require
+#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
+
+#include "../../../../../Includes/Core.glsl"
+#include "../../../../../Includes/Common/FrameGlobalContext.glsl"
+#include "../../../../../Includes/Common/Camera.glsl"
+#include "../../../../../Includes/Common/Cluster.glsl"
+#include "../../../../../Includes/Utils/ClusterMath.glsl"
+
+layout(local_size_x = 32, local_size_y = 1, local_size_z = 1) in;
+
+#include "../../../../../Includes/PushConstants/ClusterSetupPC.glsl"
+
+layout(push_constant) uniform PushConstants {
+    ClusterSetupPC pc;
+};
+
+void main() {
+    FrameGlobalContext ctx = GET_FRAME_CONTEXT(pc.frameGlobalContextBufferAddr);
+
+    uint threadId = gl_LocalInvocationID.x;
+    ivec2 tileId = ivec2(gl_WorkGroupID.xy);
+    uint flattenTileIdx = tileId.y * ctx.tileCountX + tileId.x;
+
+    uint cameraIdx = GET_SPARSE_INDEX(ctx.cameraSparseMapBufferAddr, ctx.mainCameraEntity);
+    CameraComponent camera = GET_CAMERA(ctx.cameraBufferAddr, cameraIdx);
+
+    float near = GET_CAMERA_NEAR(camera);
+    float far  = GET_CAMERA_FAR(camera);
+
+    uint sliceCount = max(ctx.maxSlicesPerTile, 1u);
+    uint baseOffset = flattenTileIdx * sliceCount;
+
+    if (threadId == 0u) {
+        TileData tileData;
+        tileData.minZ = near;
+        tileData.maxZ = far;
+        tileData.sliceCount = sliceCount;
+        tileData.clusterBaseOffset = baseOffset;
+        tileData.sliceMask = 0ul;
+        GET_TILE_DATA(ctx.forwardPlusTileGridListBufferAddr, flattenTileIdx) = tileData;
+
+        atomicAdd(GET_CLUSTER_COUNT(ctx.forwardPlusClusterCountBufferAddr), sliceCount);
+    }
+
+    for (uint sliceIdx = threadId; sliceIdx < sliceCount; sliceIdx += 32u) {
+        float sliceMinZ, sliceMaxZ;
+        GetClusterSliceBounds(sliceIdx, sliceCount, near, far, sliceMinZ, sliceMaxZ);
+
+        uint finalIndex = baseOffset + sliceIdx;
+
+        ClusterData clusterData;
+        clusterData.tileIndex = flattenTileIdx;
+        clusterData.sliceIndex = sliceIdx;
+        clusterData.minZ = sliceMinZ;
+        clusterData.maxZ = sliceMaxZ;
+        clusterData.pointLightCount = 0u;
+        clusterData.pointLightOffset = 0u;
+        clusterData.spotLightCount = 0u;
+        clusterData.spotLightOffset = 0u;
+        clusterData.depthMask = 0xFFFFFFFFu;
+
+        GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, finalIndex) = clusterData;
+    }
+}

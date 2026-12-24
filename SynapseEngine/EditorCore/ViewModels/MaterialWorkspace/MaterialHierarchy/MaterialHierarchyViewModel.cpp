@@ -15,10 +15,21 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #include "MaterialHierarchyViewModel.h"
-#include "Editor/Manager/EditorIcons.h" //Todo!
 #include <algorithm>
+#include <cctype>
+#include <unordered_set>
 
 namespace Syn {
+    namespace {
+        std::string ToLowerStr(const std::string& s) {
+            std::string out = s;
+            std::transform(out.begin(), out.end(), out.begin(), [](unsigned char c) {
+                return static_cast<char>(std::tolower(c));
+            });
+            return out;
+        }
+    }
+
     MaterialHierarchyViewModel::MaterialHierarchyViewModel(IMaterialApi* materialApi, IPreviewApi* previewApi)
         : _materialApi(materialApi), _previewApi(previewApi)
     {}
@@ -26,8 +37,8 @@ namespace Syn {
     void MaterialHierarchyViewModel::SyncWithEngine() {
         if (!_materialApi) return;
 
-        uint64_t currentVersion = _materialApi->GetVersion();
-        uint32_t currentSelection = _materialApi->GetSelectedMaterial();
+        const uint64_t currentVersion = _materialApi->GetVersion();
+        const uint32_t currentSelection = _materialApi->GetSelectedMaterial();
 
         if (currentVersion != _lastEngineVersion || _isDirty) {
             RebuildList();
@@ -68,44 +79,119 @@ namespace Syn {
                     _isDirty = true;
                 }
             }
+            else if constexpr (std::is_same_v<T, MaterialSetThumbnailSizeIntent>) {
+                _state.thumbnailSize = std::clamp(arg.thumbnailSize, 56.0f, 160.0f);
+            }
+            else if constexpr (std::is_same_v<T, MaterialSetViewModeIntent>) {
+                _state.viewMode = arg.mode;
+            }
+            else if constexpr (std::is_same_v<T, MaterialSetSortModeIntent>) {
+                if (_state.sortMode != arg.mode) {
+                    _state.sortMode = arg.mode;
+                    _isDirty = true;
+                }
+            }
+            else if constexpr (std::is_same_v<T, MaterialCreateIntent>) {
+                if (_materialApi) {
+                    const std::string uniqueName = MakeUniqueMaterialName(arg.name.empty() ? "NewMaterial" : arg.name);
+                    _materialApi->CreateMaterial(uniqueName, Material{});
+                    _isDirty = true;
+                }
+            }
+            else if constexpr (std::is_same_v<T, MaterialDuplicateIntent>) {
+                if (_materialApi && arg.sourceMaterialId != INVALID_MATERIAL_ID) {
+                    Material copyData{};
+                    if (_materialApi->GetMaterialData(arg.sourceMaterialId, copyData)) {
+                        const std::string srcName = _materialApi->GetMaterialName(arg.sourceMaterialId);
+                        const std::string uniqueName = MakeUniqueMaterialName(srcName + "_Copy");
+                        _materialApi->CreateMaterial(uniqueName, copyData);
+                        _isDirty = true;
+                    }
+                }
+            }
             else if constexpr (std::is_same_v<T, MaterialRefreshIntent>) {
                 _isDirty = true;
             }
-            }, intent);
+        }, intent);
     }
 
     void MaterialHierarchyViewModel::RebuildList() {
         if (!_materialApi) return;
 
         _state.filteredNodes.clear();
-        auto allMaterials = _materialApi->GetAllMaterials();
+        const auto allMaterials = _materialApi->GetAllMaterials();
+        _state.totalMaterialCount = static_cast<uint32_t>(allMaterials.size());
 
-        std::string searchLower = _state.searchQuery;
-        std::transform(searchLower.begin(), searchLower.end(), searchLower.begin(), ::tolower);
+        const std::string searchLower = ToLowerStr(_state.searchQuery);
+        _state.filteredNodes.reserve(allMaterials.size());
 
         for (const auto& mat : allMaterials) {
-            std::string nameLower = mat.name;
-            std::transform(nameLower.begin(), nameLower.end(), nameLower.begin(), ::tolower);
-
-            if (searchLower.empty() || nameLower.find(searchLower) != std::string::npos) {
-                MaterialNode node;
-                node.id = mat.id;
-                node.name = mat.name;
-                node.path = mat.path;
-                node.icon = SYN_ICON_BRUSH;
-
-                if (_previewApi) {
-                    if (_previewApi->GetPreviewUVs(PreviewResourceType::Material, mat.id, node.uv0, node.uv1)) {
-                        node.hasPreview = true;
-                    }
-                    else {
-                        node.hasPreview = false;
-                        _previewApi->RequestPreview(PreviewResourceType::Material, mat.id);
-                    }
+            if (!searchLower.empty()) {
+                const std::string nameLower = ToLowerStr(mat.name);
+                const std::string pathLower = ToLowerStr(mat.path);
+                if (nameLower.find(searchLower) == std::string::npos &&
+                    pathLower.find(searchLower) == std::string::npos) {
+                    continue;
                 }
+            }
 
-                _state.filteredNodes.push_back(node);
+            MaterialNode node;
+            node.id = mat.id;
+            node.name = mat.name;
+            node.path = mat.path;
+
+            if (_previewApi) {
+                if (_previewApi->GetPreviewUVs(PreviewResourceType::Material, mat.id, node.uv0, node.uv1)) {
+                    node.hasPreview = true;
+                } else {
+                    node.hasPreview = false;
+                    _previewApi->RequestPreview(PreviewResourceType::Material, mat.id);
+                }
+            }
+
+            _state.filteredNodes.push_back(std::move(node));
+        }
+
+        std::sort(_state.filteredNodes.begin(), _state.filteredNodes.end(), [this](const MaterialNode& a, const MaterialNode& b) {
+            switch (_state.sortMode) {
+                case MaterialSortMode::NameAsc: {
+                    const std::string la = ToLowerStr(a.name);
+                    const std::string lb = ToLowerStr(b.name);
+                    return (la != lb) ? (la < lb) : (a.id < b.id);
+                }
+                case MaterialSortMode::NameDesc: {
+                    const std::string la = ToLowerStr(a.name);
+                    const std::string lb = ToLowerStr(b.name);
+                    return (la != lb) ? (la > lb) : (a.id > b.id);
+                }
+                case MaterialSortMode::IdAsc:
+                    return a.id < b.id;
+                case MaterialSortMode::IdDesc:
+                    return a.id > b.id;
+                default:
+                    return a.id < b.id;
+            }
+        });
+    }
+
+    std::string MaterialHierarchyViewModel::MakeUniqueMaterialName(const std::string& baseName) const {
+        if (!_materialApi) return baseName;
+
+        std::unordered_set<std::string> existing;
+        const auto all = _materialApi->GetAllMaterials();
+        for (const auto& m : all) {
+            existing.insert(m.name);
+            existing.insert(m.path);
+        }
+
+        if (!existing.contains(baseName)) return baseName;
+
+        for (int suffix = 1; suffix < 10000; ++suffix) {
+            const std::string candidate = baseName + "_" + std::to_string(suffix);
+            if (!existing.contains(candidate)) {
+                return candidate;
             }
         }
+        return baseName + "_New";
     }
 }

@@ -19,15 +19,22 @@
 
 namespace Syn::Vk {
 
-    void RenderTargetGroup::AddAttachment(const std::string& name, const ImageConfig& config) {
-        _configs[name] = config;
-
+    void RenderTargetGroup::AddAttachment(const std::string& name, const ImageConfig& config, bool enabled) {
         if (_width == 0 || _height == 0) {
             _width = config.width;
             _height = config.height;
         }
 
-        _images[name] = std::make_unique<Image>(config);
+        AttachmentEntry entry{};
+        entry.config = config;
+        entry.config.width = _width;
+        entry.config.height = _height;
+        entry.enabled = enabled;
+        if (enabled) {
+            entry.image = std::make_unique<Image>(entry.config);
+        }
+
+        _attachments[name] = std::move(entry);
     }
 
     void RenderTargetGroup::Resize(uint32_t width, uint32_t height) {
@@ -38,18 +45,73 @@ namespace Syn::Vk {
         _width = width;
         _height = height;
 
-        for (auto& [name, config] : _configs) {
-            config.width = width;
-            config.height = height;
+        for (auto& [name, entry] : _attachments) {
+            entry.config.width = width;
+            entry.config.height = height;
         }
 
         CreateOrRecreateImages();
     }
 
+    bool RenderTargetGroup::ConfigureAttachment(const std::string& name, bool enabled, VkSampleCountFlagBits samples) {
+        auto it = _attachments.find(name);
+        if (it == _attachments.end()) {
+            return false;
+        }
+
+        auto& entry = it->second;
+        bool changed = false;
+
+        if (!enabled) {
+            if (entry.enabled || entry.image != nullptr) {
+                entry.enabled = false;
+                entry.config.samples = samples;
+                entry.image.reset();
+                changed = true;
+            }
+            return changed;
+        }
+
+        bool needsCreate = !entry.enabled || !entry.image
+            || entry.config.samples != samples
+            || entry.config.width != _width
+            || entry.config.height != _height;
+
+        entry.enabled = true;
+        entry.config.samples = samples;
+        entry.config.width = _width;
+        entry.config.height = _height;
+
+        if (needsCreate) {
+            entry.image.reset();
+            if (_width > 0 && _height > 0) {
+                entry.image = std::make_unique<Image>(entry.config);
+            }
+            changed = true;
+        }
+
+        return changed;
+    }
+
+    bool RenderTargetGroup::HasAttachment(const std::string& name) const {
+        return _attachments.find(name) != _attachments.end();
+    }
+
+    std::vector<std::string> RenderTargetGroup::GetAttachmentNames() const {
+        std::vector<std::string> names;
+        names.reserve(_attachments.size());
+        for (const auto& [name, entry] : _attachments) {
+            if (entry.enabled && entry.image) {
+                names.push_back(name);
+            }
+        }
+        return names;
+    }
+
     Image* RenderTargetGroup::GetImage(const std::string& name) const {
-        auto it = _images.find(name);
-        if (it != _images.end()) {
-            return it->second.get();
+        auto it = _attachments.find(name);
+        if (it != _attachments.end()) {
+            return it->second.image.get();
         }
 
         SYN_ASSERT(false, ("RenderTargetGroup: Image not found - " + name).c_str());
@@ -57,10 +119,11 @@ namespace Syn::Vk {
     }
 
     void RenderTargetGroup::CreateOrRecreateImages() {
-        _images.clear();
-
-        for (const auto& [name, config] : _configs) {
-            _images[name] = std::make_unique<Image>(config);
+        for (auto& [name, entry] : _attachments) {
+            entry.image.reset();
+            if (entry.enabled && _width > 0 && _height > 0) {
+                entry.image = std::make_unique<Image>(entry.config);
+            }
         }
     }
 }

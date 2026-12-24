@@ -1,0 +1,59 @@
+// Copyright (C) 2026 Tamás Péter
+// This file is part of SynapseEngine.
+//
+// SynapseEngine is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// SynapseEngine is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
+
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_buffer_reference2 : require
+#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
+
+#include "../../../../../../Includes/Core.glsl"
+#include "../../../../../../Includes/Common/FrameGlobalContext.glsl"
+#include "../../../../../../Includes/Common/Cluster.glsl"
+
+layout(local_size_x = 256, local_size_y = 1, local_size_z = 1) in;
+
+#include "../../../../../../Includes/PushConstants/ClusterRadixPC.glsl"
+
+layout(push_constant) uniform PushConstants {
+    ClusterRadixPC pc;
+};
+
+void main() {
+    FrameGlobalContext ctx = GET_FRAME_CONTEXT(pc.frameGlobalContextBufferAddr);
+
+    uint totalPairs = GET_RADIX_PAIR_COUNT(pc.pairCountBufferAddr);
+    uint globalId = gl_GlobalInvocationID.x;
+    if (globalId >= totalPairs) return;
+
+    uint currentCluster = GET_RADIX_PAIR_KEY(pc.pairKeysBufferAddr, globalId);
+    uint prevCluster = (globalId == 0u) ? INVALID_INDEX : GET_RADIX_PAIR_KEY(pc.pairKeysBufferAddr, globalId - 1u);
+    uint nextCluster = (globalId + 1u == totalPairs) ? INVALID_INDEX : GET_RADIX_PAIR_KEY(pc.pairKeysBufferAddr, globalId + 1u);
+
+    bool isStart = (currentCluster != prevCluster);
+    bool isEnd   = (currentCluster != nextCluster);
+
+    // Note: light entity indices were already sorted in-place into forwardPlusPointLightIndexListBufferAddr.
+    // Using modular uint32 arithmetic: 0 + (0 - start) + (end + 1) == end - start + 1 (exact count in 1 pass, <= 2 atomics/cluster).
+    if (isStart && isEnd) {
+        GET_CLUSTER_DATA(pc.clusterListBufferAddr, currentCluster).pointLightOffset = globalId;
+        GET_CLUSTER_DATA(pc.clusterListBufferAddr, currentCluster).pointLightCount  = 1u;
+    } else if (isStart) {
+        GET_CLUSTER_DATA(pc.clusterListBufferAddr, currentCluster).pointLightOffset = globalId;
+        atomicAdd(GET_CLUSTER_DATA(pc.clusterListBufferAddr, currentCluster).pointLightCount, 0u - globalId);
+    } else if (isEnd) {
+        atomicAdd(GET_CLUSTER_DATA(pc.clusterListBufferAddr, currentCluster).pointLightCount, globalId + 1u);
+    }
+}

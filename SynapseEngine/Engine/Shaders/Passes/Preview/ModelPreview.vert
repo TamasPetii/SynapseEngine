@@ -45,8 +45,8 @@ void main() {
     GpuVertexPosition v = GET_VERTEX_POS(addrs.vertexPositions, realVertexIndex);
     GpuVertexAttributes attr = GET_VERTEX_ATTR(addrs.vertexAttributes, realVertexIndex);
 
-    uint nodeIndex = UNPACK_UINT16_X(v.packedIndex);
-    uint meshIndex = UNPACK_UINT16_Y(v.packedIndex);
+    uint nodeIndex = pc.nodeIndex;
+    uint meshIndex = pc.meshIndex;
 
     GpuNodeTransform staticNodeTransform = GET_NODE_TRANSFORM(addrs.nodeTransforms, nodeIndex);
     mat4 finalModelMat = staticNodeTransform.globalTransform;

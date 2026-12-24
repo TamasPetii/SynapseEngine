@@ -21,10 +21,14 @@ namespace Syn {
     struct NewSceneIntent {};
     struct LoadSceneIntent {};
     struct SaveSceneIntent {};
+    struct UndoIntent {};
+    struct RedoIntent {};
 
     using MainMenuIntent = std::variant<
         NewSceneIntent,
         LoadSceneIntent,
-        SaveSceneIntent
+        SaveSceneIntent,
+        UndoIntent,
+        RedoIntent
     >;
 }

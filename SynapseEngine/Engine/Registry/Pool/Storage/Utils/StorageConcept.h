@@ -15,11 +15,22 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
+#include <concepts>
 #include <type_traits>
 #include "StorageCRTP.h"
 
 namespace Syn
 {
     template<typename T>
-    concept StorageConstraint = std::is_base_of_v<StorageCRTP<T, typename T::ValueType>, T>;
+    concept StorageConstraint =
+        std::is_base_of_v<StorageCRTP<T, typename T::ValueType>, T> &&
+        requires(const T& storage)
+        {
+            { storage.Size() } -> std::convertible_to<size_t>;
+            { storage.Capacity() } -> std::convertible_to<size_t>;
+            { storage.ElementSize() } -> std::convertible_to<size_t>;
+        } &&
+        !std::is_same_v<decltype(&T::Size), size_t(StorageCRTP<T, typename T::ValueType>::*)() const> &&
+        !std::is_same_v<decltype(&T::Capacity), size_t(StorageCRTP<T, typename T::ValueType>::*)() const> &&
+        !std::is_same_v<decltype(&T::ElementSize), size_t(StorageCRTP<T, typename T::ValueType>::*)() const>;
 }

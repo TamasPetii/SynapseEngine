@@ -1,0 +1,39 @@
+// Copyright (C) 2026 Tamás Péter
+// This file is part of SynapseEngine.
+//
+// SynapseEngine is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// SynapseEngine is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
+
+#pragma once
+#include "Engine/SynApi.h"
+#include "Engine/Scene/DrawData/ForwardPlusDrawGroup.h"
+#include "Engine/Render/IRenderPass.h"
+
+#include <vk_radix_sort.h>
+
+namespace Syn {
+    class SYN_API ClusterSpotLightRadixSortPass : public IRenderPass {
+    public:
+        explicit ClusterSpotLightRadixSortPass(ClusterPassDomain domain = ClusterPassDomain::Opaque) : _domain(domain) {}
+        ~ClusterSpotLightRadixSortPass();
+
+        std::string GetName() const override { return (_domain == ClusterPassDomain::Transparent) ? "ClusterSpotLightRadixSortPass_Transparent" : "ClusterSpotLightRadixSortPass"; }
+        std::string GetGroup() const override { return PassGroupNames::ForwardPlusClusterPasses; }
+
+        void Initialize() override;
+        void Execute(const RenderContext& context) override;
+    private:
+        ClusterPassDomain _domain = ClusterPassDomain::Opaque;
+        VrdxSorter _radixSorter = VK_NULL_HANDLE;
+    };
+}

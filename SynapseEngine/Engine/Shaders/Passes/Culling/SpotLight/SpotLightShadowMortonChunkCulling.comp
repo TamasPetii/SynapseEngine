@@ -22,6 +22,7 @@
 
 #include "../../../Includes/Core.glsl"
 #include "../../../Includes/Common/FrameGlobalContext.glsl"
+#include "../../../Includes/Common/GpuFrameStats.glsl"
 #include "../../../Includes/Common/Camera.glsl"
 #include "../../../Includes/Common/Culling.glsl"
 #include "../../../Includes/Common/SpotLight.glsl"
@@ -73,7 +74,10 @@ void main() {
     uint visibility = INTERSECTION_INTERSECT;
     if (ctx.enableChunkFrustumCulling == 1) {
          visibility = TestConeSphereState(lightCollider.worldPos, lightCollider.worldDir, lightCollider.range, lightCollider.outerAngleCos, lightCollider.outerAngleSin, sphereCenter, sphereRadius);
-         if (visibility == INTERSECTION_OUTSIDE) return;
+         if (visibility == INTERSECTION_OUTSIDE) {
+             SYN_STAT_ADD_SUBGROUP(ctx, spotShadow, chunksCulledFrustum, 1u);
+             return;
+         }
     }
 
     // 6. Subgroup-optimized writes to the visible Morton chunk list

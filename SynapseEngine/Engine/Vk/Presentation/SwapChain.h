@@ -42,6 +42,8 @@ namespace Syn::Vk {
         SwapChain& operator=(SwapChain&&) noexcept = default;
 
         void Recreate();
+        void MarkDirty() { _isDirty = true; }
+        bool IsDirty() const { return _isDirty; }
 
         VkSwapchainKHR Handle() const { return _handle; }
         VkFormat GetImageFormat() const { return _imageFormat; }
@@ -51,7 +53,7 @@ namespace Syn::Vk {
 		Image* GetImage(uint32_t index) const { return _images[index].get(); }
 
         uint32_t AcquireNextImage(VkSemaphore presentSemaphore);
-        void Present(uint32_t imageIndex, VkSemaphore renderFinishedSemaphore, VkFence presentFence);
+        VkResult Present(uint32_t imageIndex, VkSemaphore renderFinishedSemaphore, VkFence presentFence);
     private:
         void Init();
         void Cleanup();
@@ -70,5 +72,6 @@ namespace Syn::Vk {
         VkExtent2D _extent;
         std::vector<std::unique_ptr<Image>> _images;
         std::function<VkExtent2D()> _getWindowExtentCallback;
+        bool _isDirty = false;
     };
 }

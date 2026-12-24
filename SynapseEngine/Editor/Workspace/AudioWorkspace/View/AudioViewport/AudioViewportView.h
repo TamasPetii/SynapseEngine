@@ -17,12 +17,32 @@
 #pragma once
 #include "Editor/Workspace/IView.h"
 #include "EditorCore/ViewModels/AudioWorkspace/AudioViewport/AudioViewportViewModel.h"
+#include <cstdint>
 
-namespace Syn {
-    class AudioViewportView : public IView<AudioViewportViewModel> {
+namespace Syn
+{
+    enum class WaveformDisplayMode : uint8_t {
+        Mirrored,
+        StereoSplit
+    };
+
+    class AudioViewportView : public IView<AudioViewportViewModel>
+    {
     public:
         void Draw(AudioViewportViewModel& vm) override;
+
     private:
-        bool _cardState = true;
+        void DrawSettingsPopup(const AudioViewportState& state);
+        void ResetViewRange(const AudioViewportState& state);
+
+    private:
+        uint32_t _lastAudioId = INVALID_AUDIO_ID;
+        float _viewStartTime = 0.0f;
+        float _viewEndTime = 1.0f;
+
+        WaveformDisplayMode _displayMode = WaveformDisplayMode::Mirrored;
+        bool _showLevelMeter = true;
+        bool _showDbGuides = true;
+        float _skipStepSeconds = 5.0f;
     };
 }

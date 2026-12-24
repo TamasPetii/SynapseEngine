@@ -18,21 +18,43 @@
 #include <string>
 #include <vector>
 #include <cstdint>
-
 #include "EditorCore/Types/TextureHandle.h"
 
 namespace Syn {
+    enum class TextureViewMode : uint8_t {
+        Grid = 0,
+        List
+    };
+
+    enum class TextureSortMode : uint8_t {
+        NameAsc = 0,
+        NameDesc,
+        IdAsc,
+        IdDesc,
+        ResolutionDesc,
+        MemoryDesc
+    };
+
     struct TextureNode {
-        uint32_t id;
+        uint32_t id = 0xFFFFFFFF;
         std::string name;
         std::string path;
-        std::string icon;
         TextureHandle handle = InvalidTextureHandle;
+        uint32_t width = 0;
+        uint32_t height = 0;
+        uint32_t mipLevels = 1;
+        uint32_t format = 0;
+        uint64_t gpuMemoryBytes = 0;
+        bool isCompressed = false;
     };
 
     struct TextureHierarchyState {
         std::vector<TextureNode> filteredNodes;
+        uint32_t totalCount = 0;
         uint32_t selectedTexture = 0xFFFFFFFF;
-        std::string searchQuery = "";
+        std::string searchQuery;
+        TextureViewMode viewMode = TextureViewMode::Grid;
+        TextureSortMode sortMode = TextureSortMode::NameAsc;
+        float thumbnailSize = 96.0f;
     };
 }

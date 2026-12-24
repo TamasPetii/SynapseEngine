@@ -53,6 +53,7 @@
 #include "EditorCore/Api/IAudioSourceApi.h"
 #include "EditorCore/Api/IAudioListenerApi.h"
 #include "EditorCore/Api/IAudioApi.h"
+#include "EditorCore/Api/IVideoApi.h"
 #include "Engine/Registry/Type/TypeInfo.h"
 
 namespace Syn {

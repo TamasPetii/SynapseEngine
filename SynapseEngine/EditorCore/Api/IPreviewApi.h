@@ -16,8 +16,8 @@
 
 #pragma once
 #include <cstdint>
-#include <imgui.h>
 #include <glm/glm.hpp>
+#include <vector>
 
 #include "IApi.h"
 #include "EditorCore/Types/TextureHandle.h"

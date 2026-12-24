@@ -15,12 +15,101 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
+#include "TextureGraphState.h"
+#include <glm/glm.hpp>
+#include <string>
 #include <variant>
 
 namespace Syn {
-    struct DummyTextureGraphIntent {};
+    struct TexGraphCreateLinkIntent {
+        TextureGraphID startPinId;
+        TextureGraphID endPinId;
+    };
+
+    struct TexGraphDeleteLinkIntent {
+        TextureGraphID linkId;
+    };
+
+    struct TexGraphBreakPinLinksIntent {
+        TextureGraphID pinId;
+    };
+
+    struct TexGraphCreateTextureNodeIntent {
+        uint32_t textureId = 0xFFFFFFFF;
+        glm::vec2 position{ 80.0f, 80.0f };
+        TextureGraphID autoConnectPinId = 0;
+    };
+
+    struct TexGraphCreateColorNodeIntent {
+        glm::vec4 color{ 1.0f, 1.0f, 1.0f, 1.0f };
+        std::string label = "Color Tint";
+        glm::vec2 position{ 80.0f, 80.0f };
+        TextureGraphID autoConnectPinId = 0;
+    };
+
+    struct TexGraphCreateScalarNodeIntent {
+        float value = 1.0f;
+        float minVal = 0.0f;
+        float maxVal = 4.0f;
+        std::string label = "Scalar";
+        glm::vec2 position{ 80.0f, 80.0f };
+        TextureGraphID autoConnectPinId = 0;
+    };
+
+    struct TexGraphCreateSamplerNodeIntent {
+        uint32_t samplerId = 0xFFFFFFFF;
+        glm::vec2 position{ 80.0f, 80.0f };
+        TextureGraphID autoConnectPinId = 0;
+    };
+
+    struct TexGraphDeleteNodeIntent {
+        TextureGraphID nodeId;
+    };
+
+    struct TexGraphSetTextureAssetIntent {
+        TextureGraphID nodeId;
+        uint32_t textureId;
+    };
+
+    struct TexGraphSetColorValueIntent {
+        TextureGraphID nodeId;
+        glm::vec4 color;
+    };
+
+    struct TexGraphSetScalarValueIntent {
+        TextureGraphID nodeId;
+        float value;
+    };
+
+    struct TexGraphSetSamplerIntent {
+        TextureGraphID nodeId;
+        uint32_t samplerId;
+    };
+
+    struct TexGraphSetChannelMaskIntent {
+        TextureChannelMask mask;
+    };
+
+    struct TexGraphAutoLayoutIntent {};
+    struct TexGraphRefreshIntent {};
+    struct TexGraphClearPendingPositionsIntent {};
 
     using TextureGraphIntent = std::variant<
-        DummyTextureGraphIntent
+        TexGraphCreateLinkIntent,
+        TexGraphDeleteLinkIntent,
+        TexGraphBreakPinLinksIntent,
+        TexGraphCreateTextureNodeIntent,
+        TexGraphCreateColorNodeIntent,
+        TexGraphCreateScalarNodeIntent,
+        TexGraphCreateSamplerNodeIntent,
+        TexGraphDeleteNodeIntent,
+        TexGraphSetTextureAssetIntent,
+        TexGraphSetColorValueIntent,
+        TexGraphSetScalarValueIntent,
+        TexGraphSetSamplerIntent,
+        TexGraphSetChannelMaskIntent,
+        TexGraphAutoLayoutIntent,
+        TexGraphRefreshIntent,
+        TexGraphClearPendingPositionsIntent
     >;
 }

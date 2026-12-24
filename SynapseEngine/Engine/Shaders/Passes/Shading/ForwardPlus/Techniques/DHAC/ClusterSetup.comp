@@ -1,0 +1,106 @@
+// Copyright (C) 2026 Tamás Péter
+// This file is part of SynapseEngine.
+//
+// SynapseEngine is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// SynapseEngine is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
+
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_buffer_reference2 : require
+#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
+
+#include "../../../../../Includes/Core.glsl"
+#include "../../../../../Includes/Common/FrameGlobalContext.glsl"
+#include "../../../../../Includes/Common/Camera.glsl"
+#include "../../../../../Includes/Common/Cluster.glsl"
+#include "../../../../../Includes/Utils/ClusterMath.glsl"
+
+layout(local_size_x = 32, local_size_y = 1, local_size_z = 1) in;
+
+#include "../../../../../Includes/PushConstants/ClusterSetupPC.glsl"
+
+layout(push_constant) uniform PushConstants {
+    ClusterSetupPC pc;
+};
+
+layout(set = 2, binding = 0) uniform sampler2D hizDepth;
+
+shared float s_minZ;
+shared float s_maxZ;
+shared uint s_sliceCount;
+shared uint s_baseOffset;
+
+void main() {
+    FrameGlobalContext ctx = GET_FRAME_CONTEXT(pc.frameGlobalContextBufferAddr);
+
+    uint threadId = gl_LocalInvocationID.x;
+    ivec2 tileId = ivec2(gl_WorkGroupID.xy);
+    uint flattenTileIdx = tileId.y * ctx.tileCountX + tileId.x;
+
+    if (threadId == 0u) {
+        uint cameraIdx = GET_SPARSE_INDEX(ctx.cameraSparseMapBufferAddr, ctx.mainCameraEntity);
+        CameraComponent camera = GET_CAMERA(ctx.cameraBufferAddr, cameraIdx);
+        float near = GET_CAMERA_NEAR(camera);
+        float far  = GET_CAMERA_FAR(camera);
+
+        ivec2 mipSize = textureSize(hizDepth, int(ctx.hizMipLevel));
+        ivec2 texelCoord = min(tileId, mipSize - 1);
+        vec2 hizValue = texelFetch(hizDepth, texelCoord, int(ctx.hizMipLevel)).xy;
+
+        float zMax = near + hizValue.x * (far - near);
+        float zMin = near + hizValue.y * (far - near);
+
+        // Background -> Skip
+        if (hizValue.y >= 0.9999) {
+            s_minZ = near;
+            s_maxZ = far;
+            s_sliceCount = 0u;
+            s_baseOffset = 0u;
+        } else {
+            s_minZ = clamp(zMin, near, far);
+            s_maxZ = clamp(zMax, s_minZ, far);
+            s_sliceCount = CalculateClusterSliceCount(s_minZ, s_maxZ, ctx.sliceScaleFactor, ctx.maxSlicesPerTile);
+            s_baseOffset = atomicAdd(GET_CLUSTER_COUNT(ctx.forwardPlusClusterCountBufferAddr), s_sliceCount);
+        }
+
+        TileData tileData;
+        tileData.minZ = s_minZ;
+        tileData.maxZ = s_maxZ;
+        tileData.sliceCount = s_sliceCount;
+        tileData.clusterBaseOffset = s_baseOffset;
+        tileData.sliceMask = 0ul;
+        GET_TILE_DATA(ctx.forwardPlusTileGridListBufferAddr, flattenTileIdx) = tileData;
+    }
+
+    barrier();
+
+    for (uint sliceIdx = threadId; sliceIdx < s_sliceCount; sliceIdx += 32u) {
+        float sliceMinZ, sliceMaxZ;
+        GetClusterSliceBounds(sliceIdx, s_sliceCount, s_minZ, s_maxZ, sliceMinZ, sliceMaxZ);
+
+        uint finalIndex = s_baseOffset + sliceIdx;
+
+        ClusterData clusterData;
+        clusterData.tileIndex = flattenTileIdx;
+        clusterData.sliceIndex = sliceIdx;
+        clusterData.minZ = sliceMinZ;
+        clusterData.maxZ = sliceMaxZ;
+        clusterData.pointLightCount = 0u;
+        clusterData.pointLightOffset = 0u;
+        clusterData.spotLightCount = 0u;
+        clusterData.spotLightOffset = 0u;
+        clusterData.depthMask = 0xFFFFFFFFu;
+
+        GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, finalIndex) = clusterData;
+    }
+}

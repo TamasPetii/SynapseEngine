@@ -35,6 +35,7 @@ namespace Syn
 
         VkBuffer GetAddressBufferHandle() const;
         VkDeviceAddress GetAddressBufferDeviceAddress() const;
+        const RenderBuffer& GetAddressBuffer() const { return _addressBuffer; }
     protected:
         virtual void OnEntryCreated(uint32_t index) override;
         void WriteAddress(uint32_t index, const TAddressStruct& addresses);

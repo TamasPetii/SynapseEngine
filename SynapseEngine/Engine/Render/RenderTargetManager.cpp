@@ -34,11 +34,11 @@ namespace Syn {
         }
     }
 
-    void RenderTargetManager::AddAttachment(const std::string& groupName, const std::string& attachmentName, const Vk::ImageConfig& config) {
+    void RenderTargetManager::AddAttachment(const std::string& groupName, const std::string& attachmentName, const Vk::ImageConfig& config, bool enabled) {
         auto it = _groups.find(groupName);
         if (it != _groups.end()) {
             for (uint32_t i = 0; i < _framesInFlight; ++i) {
-                it->second[i]->AddAttachment(attachmentName, config);
+                it->second[i]->AddAttachment(attachmentName, config, enabled);
             }
         }
         else {
@@ -52,14 +52,44 @@ namespace Syn {
             return it->second[frameIndex].get();
         }
 
-        //SYN_ASSERT(false, ("RenderTargetManager: Group not found - " + name).c_str());
         return nullptr;
+    }
+
+    std::vector<std::string> RenderTargetManager::GetGroupNames() const {
+        std::vector<std::string> names;
+        names.reserve(_groups.size());
+        for (const auto& [name, frames] : _groups) {
+            names.push_back(name);
+        }
+        return names;
     }
 
     void RenderTargetManager::Resize(uint32_t frameIndex, uint32_t width, uint32_t height) {
         for (auto& [name, groupVector] : _groups) {
             groupVector[frameIndex]->Resize(width, height);
         }
+    }
+
+    void RenderTargetManager::ResizeAll(uint32_t width, uint32_t height) {
+        for (auto& [name, groupVector] : _groups) {
+            for (auto& group : groupVector) {
+                group->Resize(width, height);
+            }
+        }
+    }
+
+    bool RenderTargetManager::ConfigureAttachmentAll(const std::string& groupName, const std::string& attachmentName, bool enabled, VkSampleCountFlagBits samples) {
+        auto it = _groups.find(groupName);
+        if (it == _groups.end()) {
+            return false;
+        }
+
+        bool anyChanged = false;
+        for (auto& group : it->second) {
+            anyChanged |= group->ConfigureAttachment(attachmentName, enabled, samples);
+        }
+
+        return anyChanged;
     }
 
     void RenderTargetManager::RemoveGroup(const std::string& name) {

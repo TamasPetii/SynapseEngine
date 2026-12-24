@@ -36,6 +36,7 @@ namespace Syn::Vk
         VkImage Handle() const { return _handle; }
         VkFormat GetFormat() const { return _config.format; }
         VkExtent3D GetExtent() const { return { _config.width, _config.height, _config.depth }; }
+        VkDeviceSize GetAllocatedSize() const { return _allocatedSize; }
         const ImageConfig& GetConfig() const { return _config; }
         VkImageView GetView(const std::string& name = "") const;
 		VkImageLayout GetLayout() const { return _currentLayout; }
@@ -47,6 +48,7 @@ namespace Syn::Vk
         VkImage _handle = VK_NULL_HANDLE;
         VmaAllocator _allocator = VK_NULL_HANDLE;
         VmaAllocation _allocation = VK_NULL_HANDLE;
+        VkDeviceSize _allocatedSize = 0;
 
         VkImageLayout _currentLayout = VK_IMAGE_LAYOUT_UNDEFINED;
         VkPipelineStageFlags2 _currentStage = VK_PIPELINE_STAGE_2_NONE;

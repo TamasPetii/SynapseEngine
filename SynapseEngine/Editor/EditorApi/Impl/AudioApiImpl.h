@@ -31,17 +31,30 @@ namespace Syn {
         uint32_t GetSelected() const override;
 
         const CpuAudioData* GetAudioCpuData(uint32_t audioId) const override;
+        bool GetAudioMetadata(uint32_t audioId, AudioMetadata& outMetadata) const override;
 
         void Play() override;
         void Pause() override;
         void Stop() override;
         void SetPlaybackTime(float timeInSeconds) override;
+        void SetVolume(float volume) override;
+        void SetMuted(bool muted) override;
+        void SetPlaybackSpeed(float speed) override;
+        void SetLooping(bool looping) override;
 
         bool IsPlaying() const override;
         float GetPlaybackTime() const override;
         float GetDuration() const override;
+        float GetVolume() const override;
+        bool IsMuted() const override;
+        float GetPlaybackSpeed() const override;
+        bool IsLooping() const override;
     private:
         AudioManager* _audioManager;
         uint32_t _selectedAudioId = INVALID_AUDIO_ID;
+        float _volume = 1.0f;
+        bool _isMuted = false;
+        float _playbackSpeed = 1.0f;
+        bool _isLooping = false;
     };
 }

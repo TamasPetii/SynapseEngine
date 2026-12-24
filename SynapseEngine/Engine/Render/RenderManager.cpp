@@ -53,21 +53,27 @@ namespace Syn {
         if (!_activePipeline) 
             return;
 
-        if (_frameNeedsResize[frameIndex]) 
-        {
+        bool resourcesChanged = false;
+
+        if (IsResizePending()) {
             ServiceLocator::Get<Vk::Context>()->GetDevice()->WaitIdle();
-            _renderTargetManager->Resize(frameIndex, _newWidth, _newHeight);
-            _frameNeedsResize[frameIndex] = false;
+            _renderTargetManager->ResizeAll(_newWidth, _newHeight);
+            std::fill(_frameNeedsResize.begin(), _frameNeedsResize.end(), false);
+            resourcesChanged = true;
+        }
+
+        if (_onUpdateResourcesCallback && _onUpdateResourcesCallback(_renderTargetManager.get(), scene)) {
+            resourcesChanged = true;
+        }
+
+        if (resourcesChanged) {
+            ++_resourceGeneration;
         }
         
         auto cmd = _renderer->BeginFrame(frameIndex);
 
         if (!cmd) 
             return;
-
-        if (_preRenderCallback) {
-            _preRenderCallback(cmd->Handle(), frameIndex, scene);
-        }
 
         if (_preRenderCallback) {
             _preRenderCallback(cmd->Handle(), frameIndex, scene);
@@ -84,6 +90,10 @@ namespace Syn {
         };
 
         _activePipeline->Execute(context);
+
+        if (_postRenderCallback) {
+            _postRenderCallback(cmd->Handle(), frameIndex, scene);
+        }
 
         _renderer->EndFrame(frameIndex);
     }

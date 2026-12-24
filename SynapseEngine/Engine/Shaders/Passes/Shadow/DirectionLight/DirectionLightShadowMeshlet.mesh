@@ -66,6 +66,16 @@ void main() {
 
     SetMeshOutputsEXT(uint(meshlet.vertexCount), uint(meshlet.triangleCount));
 
+    uint nodeIndex = desc.nodeIndex;
+    uint meshIndex = desc.meshIndex;
+
+    GpuNodeTransform staticNode = GET_NODE_TRANSFORM(addrs.nodeTransforms, desc.nodeIndex);
+
+    #ifdef ENABLE_ALPHA_TEST
+    uint materialOffset = GET_MODEL_COMP(ctx.modelBufferAddr, payload.modelDenseIndex).materialOffset;
+    uint materialId = GET_MATERIAL_INDEX(ctx.materialLookupBufferAddr, materialOffset + desc.meshIndex);
+    #endif
+
     // 4. Fetch cascade matrices and atlas parameters
     mat4 viewProj = GET_DIRECTION_LIGHT_SHADOW(ctx.directionLightShadowDataBufferAddr, lightShadowDenseIndex).cascadeViewProjsVulkan[cascadeIdx];
     vec4 rect = GET_DIRECTION_LIGHT_SHADOW(ctx.directionLightShadowDataBufferAddr, lightShadowDenseIndex).cascadeAtlasRects[cascadeIdx];
@@ -77,10 +87,6 @@ void main() {
         uint globalVtxIdx = GET_MESHLET_VERTEX_INDEX(addrs.meshletVertexIndices, meshlet.vertexIndicesOffset + i);
         GpuVertexPosition v = GET_VERTEX_POS(addrs.vertexPositions, globalVtxIdx);
 
-
-
-        uint nodeIndex = UNPACK_UINT16_X(v.packedIndex);
-        GpuNodeTransform staticNode = GET_NODE_TRANSFORM(addrs.nodeTransforms, nodeIndex);
         mat4 finalMat = staticNode.globalTransform;
 
         // Apply hardware skinning if animation is active
@@ -126,9 +132,6 @@ void main() {
 
         #ifdef ENABLE_ALPHA_TEST
         GpuVertexAttributes attr = GET_VERTEX_ATTR(addrs.vertexAttributes, globalVtxIdx);
-        uint meshIndex = UNPACK_UINT16_Y(v.packedIndex);
-        uint materialOffset = GET_MODEL_COMP(ctx.modelBufferAddr, payload.modelDenseIndex).materialOffset;
-        uint materialId = GET_MATERIAL_INDEX(ctx.materialLookupBufferAddr, materialOffset + meshIndex);
         outMaterialId[i] = materialId;
         outUV[i] = vec2(attr.uv_x, 1.0 - attr.uv_y);
         #else

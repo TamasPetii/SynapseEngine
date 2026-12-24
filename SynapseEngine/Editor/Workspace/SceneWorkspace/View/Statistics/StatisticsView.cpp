@@ -15,255 +15,1003 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #include "StatisticsView.h"
-#include "Editor/Manager/EditorIcons.h"
-#include "Editor/Widgets/CardWidget.h"
-#include "Editor/Widgets/ToggleWidget.h"
-#include <imgui.h>
-#include <imgui_internal.h>
+#include "Editor/Widgets/UiWidgets.h"
+#include <array>
 #include <format>
 
 namespace Syn
 {
+    namespace
+    {
+        const char* SpatialAccelLabel(SpatialAccelerationType mode, bool mixed) {
+            if (mixed) return "Mixed";
+            switch (mode) {
+                case SpatialAccelerationType::StaticBvh: return "Static";
+                case SpatialAccelerationType::MortonBvh: return "Morton";
+                case SpatialAccelerationType::None:      return "Off";
+                default:                                 return "Off";
+            }
+        }
+
+        const char* CullingDeviceLabel(CullingDeviceType device) {
+            return (device == CullingDeviceType::GPU) ? "GPU" : "CPU";
+        }
+    }
+
     void StatisticsView::Draw(StatisticsViewModel& vm) {
         const StatisticsState& state = vm.GetState();
 
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8, 8));
+        UI::Window({
+            .title   = keys.statistics.window,
+            .icon    = UI::Icon::Tachometer,
+            .padding = ImVec2(8.0f, 8.0f),
+        }, [&] {
+            UI::Card({
+                .title = keys.statistics.overview_card,
+                .icon  = UI::Icon::ChartBar,
+            }, [&] {
+                DrawOverviewCard(vm, state);
+            });
 
-        if (ImGui::Begin(SYN_ICON_TACHOMETER " Render Statistics"))
-        {
-            float spacing = ImGui::GetStyle().ItemSpacing.x;
-            float tabWidth = (ImGui::GetContentRegionAvail().x - spacing * 4.0f) * 0.2f;
-
-            ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 4.0f);
-            if (Syn::UI::ToggleButton(SYN_ICON_LIST " All", state.activeTab == StatCategory::All, ImVec2(tabWidth, 32.0f))) {
-                vm.Dispatch(StatisticsSwitchTabIntent{ StatCategory::All });
-            }
-            ImGui::SameLine();
-            if (Syn::UI::ToggleButton(SYN_ICON_GLOBE " Scene", state.activeTab == StatCategory::Scene, ImVec2(tabWidth, 32.0f))) {
-                vm.Dispatch(StatisticsSwitchTabIntent{ StatCategory::Scene });
-            }
-            ImGui::SameLine();
-            if (Syn::UI::ToggleButton(SYN_ICON_SUN " Dir. Shadow", state.activeTab == StatCategory::DirectionalShadow, ImVec2(tabWidth, 32.0f))) {
-                vm.Dispatch(StatisticsSwitchTabIntent{ StatCategory::DirectionalShadow });
-            }
-            ImGui::SameLine();
-            if (Syn::UI::ToggleButton(SYN_ICON_LIGHTBULB " Point Shadow", state.activeTab == StatCategory::PointShadow, ImVec2(tabWidth, 32.0f))) {
-                vm.Dispatch(StatisticsSwitchTabIntent{ StatCategory::PointShadow });
-            }
-            ImGui::SameLine();
-            if (Syn::UI::ToggleButton(SYN_ICON_SPOTLIGHT " Spot Shadow", state.activeTab == StatCategory::SpotShadow, ImVec2(tabWidth, 32.0f))) {
-                vm.Dispatch(StatisticsSwitchTabIntent{ StatCategory::SpotShadow });
-            }
-            ImGui::PopStyleVar();
-
-            ImGui::Spacing();
-            ImGui::Separator();
-            ImGui::Spacing();
-
-            auto getCardState = [this](const char* name) -> bool& {
-                std::string key(name);
-                if (_cardStates.find(key) == _cardStates.end()) _cardStates[key] = true;
-                return _cardStates[key];
-                };
-
-            float mainContentBottomY = ImGui::GetWindowPos().y + ImGui::GetWindowContentRegionMax().y;
-
-            constexpr const char* CardOverviewTitle = "Aggregated Statistics";
-            if (Syn::UI::BeginCard(CardOverviewTitle, SYN_ICON_TACHOMETER, getCardState(CardOverviewTitle))) {
-                RenderOverviewCard(state);
-            }
-            Syn::UI::EndCard();
-
-            constexpr const char* CardTasksTitle = "Render Pass Statistics";
-            if (Syn::UI::BeginCard(CardTasksTitle, SYN_ICON_MICROCHIP, getCardState(CardTasksTitle))) {
-                RenderPassStatsCard(vm, state, mainContentBottomY);
-            }
-            Syn::UI::EndCard();
-        }
-        ImGui::End();
-        ImGui::PopStyleVar();
+            UI::Card({
+                .title = keys.statistics.passes_card,
+                .icon  = UI::Icon::Microchip,
+            }, [&] {
+                DrawPassStatsCard(vm, state);
+            });
+        });
     }
 
-    void StatisticsView::RenderOverviewCard(const StatisticsState& state) {
-        ImGui::Spacing();
+    void StatisticsView::DrawOverviewCard(StatisticsViewModel& vm, const StatisticsState& state) {
 
-        float meshletDrawPercent = state.cpuStats.totalMaxMeshlets > 0 ? ((static_cast<float>(state.totalMSInvocations) / 32.0f) / state.cpuStats.totalMaxMeshlets) : 0.0f;
-        float vertexEfficiency = state.cpuStats.maxPossibleVertices > 0 ? (static_cast<float>(state.totalVSInvocations) / state.cpuStats.maxPossibleVertices) : 0.0f;
+        static const std::array<UI::SelectOption<StatCategory>, 5> categoryOptions{{
+            { StatCategory::All,               keys.statistics.cat_all,          UI::Icon::List      },
+            { StatCategory::Scene,             keys.statistics.cat_scene,        UI::Icon::Globe     },
+            { StatCategory::DirectionalShadow, keys.statistics.cat_dir_shadow,   UI::Icon::Sun       },
+            { StatCategory::PointShadow,       keys.statistics.cat_point_shadow, UI::Icon::Lightbulb },
+            { StatCategory::SpotShadow,        keys.statistics.cat_spot_shadow,  UI::Icon::Spotlight },
+        }};
 
-        ImGui::PushStyleColor(ImGuiCol_PlotHistogram, ImVec4(0.2f, 0.7f, 0.3f, 1.0f));
-        ImGui::ProgressBar(meshletDrawPercent, ImVec2(-1.0f, 20.0f), std::format("Meshlets: {:.1f}% Submitted (Rest Culled)", meshletDrawPercent * 100.0f).c_str());
+        UI::Toolbar({
+            .id          = keys.statistics.overview_card.id,
+            .itemSpacing = 4.0f,
+        }, [&](UI::ToolbarScope& t) {
+            const float rowH = UI::FrameHeight();
 
-        ImGui::PushStyleColor(ImGuiCol_PlotHistogram, ImVec4(0.8f, 0.4f, 0.2f, 1.0f));
-        ImGui::ProgressBar(vertexEfficiency, ImVec2(-1.0f, 20.0f), std::format("Vertices: {:.1f}% Shaded (Rest Culled)", vertexEfficiency * 100.0f).c_str());
-        ImGui::PopStyleColor(2);
+            t.Left([&] {
+                UI::IconButton({
+                    .id      = keys.statistics.pause_tip.id,
+                    .icon    = state.isPaused ? UI::Icon::Play : UI::Icon::Pause,
+                    .tooltip = state.isPaused ? keys.statistics.resume_tip : keys.statistics.pause_tip,
+                    .active  = state.isPaused,
+                    .width   = rowH + 2.0f,
+                    .height  = rowH,
+                    .onClick = [&] { vm.Dispatch(StatisticsTogglePauseIntent{ !state.isPaused }); },
+                });
 
-        ImGui::Spacing();
-        ImGui::Spacing();
+                t.NextItem();
 
-        auto DrawStatRow = [](const char* label, const std::string& value) {
-            ImGui::Text("%s: ", label);
-            ImGui::SameLine();
-            ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.4f, 1.0f), "%s", value.c_str());
-            };
+                UI::Select<StatCategory>({
+                    .id       = keys.statistics.cat_all.id,
+                    .value    = state.activeCategory,
+                    .options  = categoryOptions,
+                    .width    = t.AvailableLeftWidth(110.0f, 110.0f),
+                    .onChange = [&](StatCategory cat) { vm.Dispatch(StatisticsSetCategoryIntent{ cat }); },
+                });
+            });
 
-        auto DrawSectionHeader = [](const char* title) {
-            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.6f, 0.8f, 1.0f, 1.0f));
-            ImGui::TextUnformatted(title);
-            ImGui::PopStyleColor();
-            ImGui::Separator();
-            ImGui::Spacing();
-            };
+            t.Right([&] {
+                UI::TimedCopyButton({
+                    .id      = keys.statistics.copy_csv_tip.id,
+                    .tooltip = keys.statistics.copy_csv_tip,
+                    .height  = rowH,
+                    .onCopy  = [&] { return vm.GenerateCsvExport(); },
+                });
 
-        DrawSectionHeader(SYN_ICON_LIGHTBULB " Lights & Shadows");
-        DrawStatRow("Total Lights in Scene", std::to_string(state.cpuStats.totalLights));
-        DrawStatRow("Visible Lights (Forward+)", std::to_string(state.cpuStats.visibleLights));
-        DrawStatRow("Visible Shadow-Casting Lights", std::to_string(state.cpuStats.visibleShadowLights));
+                t.NextItem();
 
-        if (state.activeTab != StatCategory::Scene) {
-            DrawStatRow("Shadow Instances Appended", std::to_string(state.cpuStats.appendedInstances));
-        }
+                UI::IconButton({
+                    .id      = keys.statistics.settings_tip.id,
+                    .icon    = UI::Icon::Cog,
+                    .tooltip = keys.statistics.settings_tip,
+                    .width   = rowH + 2.0f,
+                    .height  = rowH,
+                    .onClick = [&] { UI::OpenPopup(keys.statistics.settings_tip.id); },
+                });
+            });
+        });
 
-        ImGui::Spacing();
+        DrawSettingsPopup(vm, state);
 
-        DrawSectionHeader(SYN_ICON_MICROCHIP " CPU Submissions");
-        DrawStatRow("Total Models (Blueprints)", std::to_string(state.cpuStats.totalModels));
-        DrawStatRow("Total Allocated Instances", std::to_string(state.cpuStats.totalAllocatedInstances));
-        DrawStatRow("Draw Descriptors (Trad / Meshlet)", std::format("{} / {}", state.cpuStats.traditionalDrawDescriptors, state.cpuStats.meshletDrawDescriptors));
+        UI::Space();
 
-        ImGui::Spacing();
+        DrawCullingFunnelTable(state);
 
-        DrawSectionHeader(SYN_ICON_CUBES " Geometry");
-        DrawStatRow("Vertices (Assembled / Max)", std::format("{} / {}", state.totalInputVertices, state.cpuStats.maxPossibleVertices));
-        DrawStatRow("Primitives (Assembled / Max)", std::format("{} / {}", state.totalInputPrimitives, state.cpuStats.maxPossibleTriangles));
+        UI::Space();
 
-        ImGui::Spacing();
-
-        DrawSectionHeader(SYN_ICON_DESKTOP " Shader Invocations");
-        DrawStatRow("Vertex Shaders", std::to_string(state.totalVSInvocations));
-        DrawStatRow("Fragment Shaders", std::to_string(state.totalFSInvocations));
-        DrawStatRow("Mesh / Task Shaders", std::format("{} / {}", state.totalMSInvocations, state.totalTSInvocations));
-
-        ImGui::Spacing();
-
-        DrawSectionHeader(SYN_ICON_CUT " Clipping Stage");
-        DrawStatRow("Primitives Reaching Clipper", std::to_string(state.totalClippingInvocations));
-        DrawStatRow("Primitives Passed to Rasterizer", std::to_string(state.totalClippingPrimitives));
-
-        int64_t clippedDifference = static_cast<int64_t>(state.totalClippingInvocations) - static_cast<int64_t>(state.totalClippingPrimitives);
-        std::string cullText = clippedDifference >= 0 ? std::to_string(clippedDifference) + " (Culled)" : std::to_string(std::abs(clippedDifference)) + " (Added via Cut)";
-        DrawStatRow("Net Primitives Difference", cullText);
-
-        ImGui::Spacing();
+        DrawResourceSummary(state);
     }
 
-    void StatisticsView::RenderPassStatsCard(StatisticsViewModel& vm, const StatisticsState& state, float mainContentBottomY) {
-        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(6, 6));
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextDisabled(SYN_ICON_SEARCH);
-        ImGui::SameLine();
+    void StatisticsView::DrawSettingsPopup(StatisticsViewModel& vm, const StatisticsState& state) {
 
-        char searchBuffer[256];
-        strncpy(searchBuffer, state.searchQuery.c_str(), sizeof(searchBuffer));
-        searchBuffer[sizeof(searchBuffer) - 1] = '\0';
+        static const std::array<UI::SelectOption<float>, 6> refreshOptions{{
+            { 0.0f,  keys.statistics.every_frame },
+            { 0.10f, UI::Raw("0.10 s") },
+            { 0.25f, UI::Raw("0.25 s") },
+            { 0.50f, UI::Raw("0.50 s") },
+            { 1.00f, UI::Raw("1.00 s") },
+            { 2.00f, UI::Raw("2.00 s") },
+        }};
 
-        ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
-        if (ImGui::InputTextWithHint("##StatsSearch", "Filter render passes...", searchBuffer, IM_ARRAYSIZE(searchBuffer))) {
-            vm.Dispatch(StatisticsSetSearchQueryIntent{ std::string(searchBuffer) });
-        }
-        ImGui::PopStyleVar();
-        ImGui::Spacing();
-
-        ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(4, 4));
-        ImGui::PushStyleVar(ImGuiStyleVar_IndentSpacing, 16.0f);
-        ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.08f, 0.08f, 0.08f, 0.6f));
-        ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 8.0f);
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
-
-        float currentY = ImGui::GetCursorScreenPos().y;
-        float tableHeight = mainContentBottomY - currentY - 12.0f;
-        if (tableHeight < 350.0f) tableHeight = 350.0f;
-
-        ImGui::BeginChild("StatsTableContainer", ImVec2(0, tableHeight), ImGuiChildFlags_Borders, ImGuiWindowFlags_NoScrollbar);
-
-        if (ImGui::BeginTable("GpuStatsTable", 7, ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_Resizable | ImGuiTableFlags_ScrollY)) {
-            ImGui::TableSetupScrollFreeze(0, 1);
-            ImGui::TableSetupColumn("Group / Pass", ImGuiTableColumnFlags_WidthStretch, 2.0f);
-            ImGui::TableSetupColumn("Vertices", ImGuiTableColumnFlags_WidthFixed, 80.0f);
-            ImGui::TableSetupColumn("Primitives", ImGuiTableColumnFlags_WidthFixed, 80.0f);
-            ImGui::TableSetupColumn("VS Invoc", ImGuiTableColumnFlags_WidthFixed, 80.0f);
-            ImGui::TableSetupColumn("Clip In/Out", ImGuiTableColumnFlags_WidthFixed, 100.0f);
-            ImGui::TableSetupColumn("FS Invoc", ImGuiTableColumnFlags_WidthFixed, 80.0f);
-            ImGui::TableSetupColumn("MS/TS Invoc", ImGuiTableColumnFlags_WidthFixed, 100.0f);
-
-            ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
-            for (int i = 0; i < 7; ++i) {
-                ImGui::TableSetColumnIndex(i);
-                ImGui::PushID(i);
-                const char* columnName = ImGui::TableGetColumnName(i);
-                float cellWidth = ImGui::GetColumnWidth();
-                float textWidth = ImGui::CalcTextSize(columnName).x;
-                ImVec2 startPos = ImGui::GetCursorPos();
-
-                ImGui::TableHeader("");
-
-                ImGui::SetCursorPos(ImVec2(startPos.x + (cellWidth - textWidth) * 0.5f, startPos.y + 3.0f));
-                ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 1.0f, 1.0f, 1.0f));
-                ImGui::TextUnformatted(columnName);
-                ImGui::PopStyleColor();
-                ImGui::PopID();
-            }
-
-            for (const auto& group : state.groupedGpuStats) {
-                RenderGroupRow(group);
-            }
-
-            ImGui::EndTable();
-        }
-        ImGui::EndChild();
-
-        ImGui::PopStyleVar(4);
-        ImGui::PopStyleColor();
+        UI::Popup({
+            .id    = keys.statistics.settings_tip.id,
+            .width = 220.0f,
+        }, [&] {
+            UI::SectionHeader(keys.statistics.refresh_rate);
+            UI::Select<float>({
+                .id       = keys.statistics.refresh_rate.id,
+                .value    = state.refreshIntervalSec,
+                .options  = refreshOptions,
+                .width    = 220.0f,
+                .onChange = [&](float v) { vm.Dispatch(StatisticsSetRefreshIntervalIntent{ v }); },
+            });
+        });
     }
 
-    void StatisticsView::RenderGroupRow(const UiStatGroup& group) {
-        ImGui::PushID(group.name.c_str());
-        ImGui::TableNextRow();
-        ImGui::TableNextColumn();
+    void StatisticsView::DrawCullingFunnelTable(const StatisticsState& state) {
+        const auto& cull = state.culling;
 
-        ImGuiTreeNodeFlags groupFlags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanFullWidth | ImGuiTreeNodeFlags_DefaultOpen;
-        if (group.passes.empty()) groupFlags |= ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen;
+        const std::array<UI::TableColumnDef, 3> columns{{
+            {
+                .id       = 0,
+                .label    = keys.statistics.col_stage,
+                .width    = 1.0f,
+                .stretch  = true,
+                .sortable = false,
+            },
+            {
+                .id       = 1,
+                .label    = keys.statistics.col_visible_total,
+                .width    = 134.0f,
+                .sortable = false,
+            },
+            {
+                .id       = 2,
+                .label    = keys.statistics.col_culled,
+                .width    = 68.0f,
+                .sortable = false,
+            },
+        }};
 
-        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.8f, 0.2f, 1.0f));
+        UI::TreeTable({
+            .id          = "statistics.funnel",
+            .columns     = columns,
+            .sortable    = false,
+            .resizable   = false,
+            .autoResizeY = true,
+        }, [&](UI::TreeTableScope& t) {
+            // 1. Chunks
+            {
+                const std::string chunkLabel = std::format("Chunks ({})", SpatialAccelLabel(cull.spatialAcceleration, cull.mixedSpatialModes));
+                const std::string ratio = cull.activeChunks.active
+                    ? std::format("{} / {}", UI::FormatCompactCount(cull.activeChunks.visible), UI::FormatCompactCount(cull.activeChunks.total))
+                    : std::string(LanguageManager::Instance().Get(keys.statistics.disabled));
+                const std::string pct = cull.activeChunks.active ? UI::FormatPercent(cull.activeChunks.culled, cull.activeChunks.total) : "-";
 
-        bool groupExpanded = ImGui::TreeNodeEx("GroupNode", groupFlags, "[%s]", group.name.c_str());
+                const std::array<UI::TableCell, 2> cells{{
+                    {
+                        .text = ratio,
+                        .mono = true,
+                        .tone = cull.activeChunks.active ? UI::TextTone::Primary : UI::TextTone::Muted,
+                    },
+                    {
+                        .text = pct,
+                        .mono = true,
+                        .tone = UI::TextTone::Muted,
+                    },
+                }};
 
-        ImGui::TableNextColumn(); ImGui::Text("%llu", group.inputAssemblyVertices);
-        ImGui::TableNextColumn(); ImGui::Text("%llu", group.inputAssemblyPrimitives);
-        ImGui::TableNextColumn(); ImGui::Text("%llu", group.vertexShaderInvocations);
-        ImGui::TableNextColumn(); ImGui::Text("%llu / %llu", group.clippingInvocations, group.clippingPrimitives);
-        ImGui::TableNextColumn(); ImGui::Text("%llu", group.fragmentShaderInvocations);
-        ImGui::TableNextColumn(); ImGui::Text("%llu / %llu", group.meshShaderInvocations, group.taskShaderInvocations);
+                t.Leaf({
+                    .id      = "chunks",
+                    .label   = UI::Raw(chunkLabel),
+                    .cells   = cells,
+                    .onHover = [&] {
+                        UI::InfoTooltip({
+                            .title    = keys.statistics.tooltip.chunk_title,
+                            .subtitle = UI::Raw(std::format("Mode: {}  |  Device: {}",
+                                SpatialAccelLabel(cull.spatialAcceleration, cull.mixedSpatialModes),
+                                CullingDeviceLabel(cull.cullingDevice))),
+                        }, [&](UI::TooltipScope& tt) {
+                            tt.Section([&](UI::TooltipTable& tbl) {
+                                tbl.Row({
+                                    .label     = keys.statistics.tooltip.static_bvh_chunks,
+                                    .value     = UI::Raw(cull.staticChunks.active
+                                        ? std::format("{} / {} ({} culled)", UI::FormatExactCount(cull.staticChunks.visible), UI::FormatExactCount(cull.staticChunks.total), UI::FormatPercent(cull.staticChunks.culled, cull.staticChunks.total))
+                                        : std::format("Inactive ({} in scene)", UI::FormatExactCount(state.resources.staticChunkCount))),
+                                    .highlight = true,
+                                });
 
-        ImGui::PopStyleColor();
+                                tbl.Row({
+                                    .label     = keys.statistics.tooltip.morton_bvh_chunks,
+                                    .value     = UI::Raw(cull.mortonChunks.active
+                                        ? std::format("{} / {} ({} culled)", UI::FormatExactCount(cull.mortonChunks.visible), UI::FormatExactCount(cull.mortonChunks.total), UI::FormatPercent(cull.mortonChunks.culled, cull.mortonChunks.total))
+                                        : std::format("Inactive ({} in scene)", UI::FormatExactCount(state.resources.mortonChunkCount))),
+                                    .highlight = true,
+                                });
 
-        if (groupExpanded && !group.passes.empty()) {
-            for (const auto& pass : group.passes) {
-                ImGui::TableNextRow();
-                ImGui::TableNextColumn();
+                                if (cull.activeChunks.active) {
+                                    tbl.Row({
+                                        .label     = keys.statistics.tooltip.visible_surviving,
+                                        .value     = UI::Raw(std::format("{} ({})", UI::FormatExactCount(cull.activeChunks.visible), UI::FormatPercent(cull.activeChunks.visible, cull.activeChunks.total))),
+                                        .highlight = true,
+                                    });
 
-                ImGui::Indent(16.0f);
-                ImGui::TextDisabled("%s", pass.passName.c_str());
-                ImGui::Unindent(16.0f);
+                                    tbl.Row({
+                                        .label     = keys.statistics.tooltip.culled_total,
+                                        .value     = UI::Raw(std::format("{} ({})", UI::FormatExactCount(cull.activeChunks.culled), UI::FormatPercent(cull.activeChunks.culled, cull.activeChunks.total))),
+                                        .highlight = true,
+                                    });
 
-                ImGui::TableNextColumn(); ImGui::Text("%llu", pass.inputAssemblyVertices);
-                ImGui::TableNextColumn(); ImGui::Text("%llu", pass.inputAssemblyPrimitives);
-                ImGui::TableNextColumn(); ImGui::Text("%llu", pass.vertexShaderInvocations);
-                ImGui::TableNextColumn(); ImGui::Text("%llu / %llu", pass.clippingInvocations, pass.clippingPrimitives);
-                ImGui::TableNextColumn(); ImGui::Text("%llu", pass.fragmentShaderInvocations);
-                ImGui::TableNextColumn(); ImGui::Text("%llu / %llu", pass.meshShaderInvocations, pass.taskShaderInvocations);
+                                    if (cull.shaderCountersEnabled) {
+                                        tbl.Row({
+                                            .label     = keys.statistics.tooltip.culled_frustum,
+                                            .value     = UI::Raw(std::format("{} ({})", UI::FormatExactCount(cull.activeChunks.culledFrustum), UI::FormatPercent(cull.activeChunks.culledFrustum, cull.activeChunks.total))),
+                                            .highlight = true,
+                                        });
+
+                                        tbl.Row({
+                                            .label     = keys.statistics.tooltip.culled_hiz,
+                                            .value     = (cull.cullingDevice == CullingDeviceType::GPU)
+                                                ? UI::Raw(std::format("{} ({})", UI::FormatExactCount(cull.activeChunks.culledHiz), UI::FormatPercent(cull.activeChunks.culledHiz, cull.activeChunks.total)))
+                                                : UI::UiText(keys.statistics.tooltip.na_cpu),
+                                            .highlight = true,
+                                        });
+                                    }
+                                }
+                            });
+                        });
+                    },
+                });
             }
-            ImGui::TreePop();
-        }
-        ImGui::PopID();
+
+            // 2. Models
+            {
+                const std::string ratio = cull.models.active
+                    ? std::format("{} / {}", UI::FormatCompactCount(cull.models.visible), UI::FormatCompactCount(cull.models.total))
+                    : "0 / 0";
+                const std::string pct = cull.models.active ? UI::FormatPercent(cull.models.culled, cull.models.total) : "-";
+
+                const std::array<UI::TableCell, 2> cells{{
+                    {
+                        .text = ratio,
+                        .mono = true,
+                        .tone = cull.models.active ? UI::TextTone::Primary : UI::TextTone::Muted,
+                    },
+                    {
+                        .text = pct,
+                        .mono = true,
+                        .tone = UI::TextTone::Muted,
+                    },
+                }};
+
+                t.Leaf({
+                    .id      = "models",
+                    .label   = keys.statistics.stage_models,
+                    .cells   = cells,
+                    .onHover = [&] {
+                        UI::InfoTooltip({
+                            .title    = keys.statistics.tooltip.model_title,
+                            .subtitle = UI::Raw(std::format("Device: {}  |  {}",
+                                CullingDeviceLabel(cull.cullingDevice),
+                                (cull.cullingDevice == CullingDeviceType::GPU) ? "Fast-Path + Deferred" : "CPU Frustum + Skinned Bounds")),
+                        }, [&](UI::TooltipScope& tt) {
+                            tt.Section([&](UI::TooltipTable& tbl) {
+                                tbl.Row({
+                                    .label     = keys.statistics.tooltip.visible_models,
+                                    .value     = UI::Raw(std::format("{} ({})", UI::FormatExactCount(cull.models.visible), UI::FormatPercent(cull.models.visible, cull.models.total))),
+                                    .highlight = true,
+                                });
+
+                                tbl.Row({
+                                    .label     = keys.statistics.tooltip.total_in_domain,
+                                    .value     = UI::Raw(UI::FormatExactCount(cull.models.total)),
+                                    .highlight = true,
+                                });
+
+                                tbl.Row({
+                                    .label     = keys.statistics.tooltip.culled_total,
+                                    .value     = UI::Raw(std::format("{} ({})", UI::FormatExactCount(cull.models.culled), UI::FormatPercent(cull.models.culled, cull.models.total))),
+                                    .highlight = true,
+                                });
+
+                                if (cull.shaderCountersEnabled) {
+                                    tbl.Row({
+                                        .label     = keys.statistics.tooltip.culled_frustum,
+                                        .value     = UI::Raw(std::format("{} ({})", UI::FormatExactCount(cull.models.culledFrustum), UI::FormatPercent(cull.models.culledFrustum, cull.models.total))),
+                                        .highlight = true,
+                                    });
+
+                                    tbl.Row({
+                                        .label     = keys.statistics.tooltip.culled_hiz,
+                                        .value     = (cull.cullingDevice == CullingDeviceType::GPU)
+                                            ? UI::Raw(std::format("{} ({})", UI::FormatExactCount(cull.models.culledHiz), UI::FormatPercent(cull.models.culledHiz, cull.models.total)))
+                                            : UI::UiText(keys.statistics.tooltip.na_cpu),
+                                        .highlight = true,
+                                    });
+
+                                    if (cull.models.culledSmall > 0) {
+                                        tbl.Row({
+                                            .label     = keys.statistics.tooltip.culled_subpixel,
+                                            .value     = UI::Raw(std::format("{} ({})", UI::FormatExactCount(cull.models.culledSmall), UI::FormatPercent(cull.models.culledSmall, cull.models.total))),
+                                            .highlight = true,
+                                        });
+                                    }
+
+                                    const uint64_t directCulled = cull.models.culledFrustum + cull.models.culledHiz + cull.models.culledSmall;
+                                    if (cull.models.culled > directCulled) {
+                                        const uint64_t parentCulled = cull.models.culled - directCulled;
+                                        tbl.Row({
+                                            .label     = keys.statistics.tooltip.culled_parent,
+                                            .value     = UI::Raw(std::format("{} ({})", UI::FormatExactCount(parentCulled), UI::FormatPercent(parentCulled, cull.models.total))),
+                                            .highlight = true,
+                                        });
+                                    }
+                                }
+
+                                tbl.Row({
+                                    .label     = keys.statistics.tooltip.unique_assets,
+                                    .value     = UI::Raw(UI::FormatExactCount(state.resources.uniqueModels)),
+                                    .highlight = true,
+                                });
+                            });
+                        });
+                    },
+                });
+            }
+
+            // 3. Meshes
+            {
+                const std::string ratio = cull.meshes.active
+                    ? std::format("{} / {}", UI::FormatCompactCount(cull.meshes.visible), UI::FormatCompactCount(cull.meshes.total))
+                    : "0 / 0";
+                const std::string pct = cull.meshes.active ? UI::FormatPercent(cull.meshes.culled, cull.meshes.total) : "-";
+
+                const std::array<UI::TableCell, 2> cells{{
+                    {
+                        .text = ratio,
+                        .mono = true,
+                        .tone = cull.meshes.active ? UI::TextTone::Primary : UI::TextTone::Muted,
+                    },
+                    {
+                        .text = pct,
+                        .mono = true,
+                        .tone = UI::TextTone::Muted,
+                    },
+                }};
+
+                t.Leaf({
+                    .id      = "meshes",
+                    .label   = keys.statistics.stage_meshes,
+                    .cells   = cells,
+                    .onHover = [&] {
+                        UI::InfoTooltip({
+                            .title    = keys.statistics.tooltip.mesh_title,
+                            .subtitle = keys.statistics.tooltip.mesh_subtitle,
+                        }, [&](UI::TooltipScope& tt) {
+                            tt.Section([&](UI::TooltipTable& tbl) {
+                                tbl.Row({
+                                    .label     = keys.statistics.tooltip.visible_meshes,
+                                    .value     = UI::Raw(std::format("{} ({})", UI::FormatExactCount(cull.meshes.visible), UI::FormatPercent(cull.meshes.visible, cull.meshes.total))),
+                                    .highlight = true,
+                                });
+
+                                tbl.Row({
+                                    .label     = keys.statistics.tooltip.total_instances,
+                                    .value     = UI::Raw(UI::FormatExactCount(cull.meshes.total)),
+                                    .highlight = true,
+                                });
+
+                                tbl.Row({
+                                    .label     = keys.statistics.tooltip.culled_total,
+                                    .value     = UI::Raw(std::format("{} ({})", UI::FormatExactCount(cull.meshes.culled), UI::FormatPercent(cull.meshes.culled, cull.meshes.total))),
+                                    .highlight = true,
+                                });
+
+                                if (cull.shaderCountersEnabled) {
+                                    tbl.Row({
+                                        .label     = keys.statistics.tooltip.culled_frustum,
+                                        .value     = UI::Raw(std::format("{} ({})", UI::FormatExactCount(cull.meshes.culledFrustum), UI::FormatPercent(cull.meshes.culledFrustum, cull.meshes.total))),
+                                        .highlight = true,
+                                    });
+
+                                    tbl.Row({
+                                        .label     = keys.statistics.tooltip.culled_hiz,
+                                        .value     = (cull.cullingDevice == CullingDeviceType::GPU)
+                                            ? UI::Raw(std::format("{} ({})", UI::FormatExactCount(cull.meshes.culledHiz), UI::FormatPercent(cull.meshes.culledHiz, cull.meshes.total)))
+                                            : UI::UiText(keys.statistics.tooltip.na_cpu),
+                                        .highlight = true,
+                                    });
+
+                                    if (cull.meshes.culledSmall > 0) {
+                                        tbl.Row({
+                                            .label     = keys.statistics.tooltip.culled_subpixel,
+                                            .value     = UI::Raw(std::format("{} ({})", UI::FormatExactCount(cull.meshes.culledSmall), UI::FormatPercent(cull.meshes.culledSmall, cull.meshes.total))),
+                                            .highlight = true,
+                                        });
+                                    }
+
+                                    const uint64_t directCulled = cull.meshes.culledFrustum + cull.meshes.culledHiz + cull.meshes.culledSmall;
+                                    if (cull.meshes.culled > directCulled) {
+                                        const uint64_t parentCulled = cull.meshes.culled - directCulled;
+                                        tbl.Row({
+                                            .label     = keys.statistics.tooltip.culled_parent,
+                                            .value     = UI::Raw(std::format("{} ({})", UI::FormatExactCount(parentCulled), UI::FormatPercent(parentCulled, cull.meshes.total))),
+                                            .highlight = true,
+                                        });
+                                    }
+                                }
+
+                                tbl.Row({
+                                    .label     = keys.statistics.tooltip.unique_submeshes,
+                                    .value     = UI::Raw(UI::FormatExactCount(state.resources.uniqueMeshes)),
+                                    .highlight = true,
+                                });
+
+                                tbl.Row({
+                                    .label     = keys.statistics.tooltip.draw_commands,
+                                    .value     = UI::Raw(std::format("{} ({} Trad / {} Meshlet)",
+                                        UI::FormatExactCount(state.resources.totalDrawCommands),
+                                        UI::FormatExactCount(state.resources.traditionalDrawCommands),
+                                        UI::FormatExactCount(state.resources.meshletDrawCommands))),
+                                    .highlight = true,
+                                });
+                            });
+                        });
+                    },
+                });
+            }
+
+            // 4. Meshlets
+            {
+                const auto& ml = cull.meshlets;
+                const bool active = cull.shaderCountersEnabled && ml.active;
+                const std::string ratio = !cull.shaderCountersEnabled
+                    ? std::string(LanguageManager::Instance().Get(keys.statistics.dist_off))
+                    : (ml.active ? std::format("{} / {}", UI::FormatCompactCount(ml.visible), UI::FormatCompactCount(ml.total)) : "0 / 0");
+                const std::string pct = active ? UI::FormatPercent(ml.culled, ml.total) : "-";
+
+                const std::array<UI::TableCell, 2> cells{{
+                    {
+                        .text = ratio,
+                        .mono = true,
+                        .tone = active ? UI::TextTone::Primary : UI::TextTone::Muted,
+                    },
+                    {
+                        .text = pct,
+                        .mono = true,
+                        .tone = UI::TextTone::Muted,
+                    },
+                }};
+
+                t.Leaf({
+                    .id      = "meshlets",
+                    .label   = keys.statistics.stage_meshlets,
+                    .cells   = cells,
+                    .onHover = [&] {
+                        UI::InfoTooltip({
+                            .title    = keys.statistics.tooltip.meshlet_title,
+                            .subtitle = cull.shaderCountersEnabled ? keys.statistics.tooltip.meshlet_sub_on : keys.statistics.tooltip.meshlet_sub_off,
+                        }, [&](UI::TooltipScope& tt) {
+                            tt.Section([&](UI::TooltipTable& tbl) {
+                                tbl.Row({
+                                    .label     = keys.statistics.tooltip.scene_lod0_meshlets,
+                                    .value     = UI::Raw(UI::FormatExactCount(state.resources.totalMeshletInstances)),
+                                    .highlight = true,
+                                });
+
+                                tbl.Row({
+                                    .label     = keys.statistics.tooltip.task_tested,
+                                    .value     = UI::Raw(UI::FormatExactCount(ml.total)),
+                                    .highlight = true,
+                                });
+
+                                tbl.Row({
+                                    .label     = keys.statistics.tooltip.emitted_surviving,
+                                    .value     = UI::Raw(std::format("{} ({})", UI::FormatExactCount(ml.visible), UI::FormatPercent(ml.visible, ml.total))),
+                                    .highlight = true,
+                                });
+
+                                tbl.Row({
+                                    .label     = keys.statistics.tooltip.culled_backface,
+                                    .value     = UI::Raw(std::format("{} ({})", UI::FormatExactCount(ml.culledCone), UI::FormatPercent(ml.culledCone, ml.total))),
+                                    .highlight = true,
+                                });
+
+                                tbl.Row({
+                                    .label     = keys.statistics.tooltip.culled_frustum,
+                                    .value     = UI::Raw(std::format("{} ({})", UI::FormatExactCount(ml.culledFrustum), UI::FormatPercent(ml.culledFrustum, ml.total))),
+                                    .highlight = true,
+                                });
+
+                                tbl.Row({
+                                    .label     = keys.statistics.tooltip.culled_hiz,
+                                    .value     = UI::Raw(std::format("{} ({})", UI::FormatExactCount(ml.culledHiz), UI::FormatPercent(ml.culledHiz, ml.total))),
+                                    .highlight = true,
+                                });
+                            });
+                        });
+                    },
+                });
+            }
+
+            // 5. Triangles
+            {
+                const uint64_t clipIn = state.totalClippingInvocations;
+                const uint64_t clipOut = state.totalClippingPrimitives;
+                const bool active = (clipIn > 0 || clipOut > 0);
+                const std::string ratio = std::format("{} / {}", UI::FormatCompactCount(clipOut), UI::FormatCompactCount(clipIn));
+
+                std::string pct = "-";
+                if (clipIn > 0) {
+                    const int64_t diff = static_cast<int64_t>(clipIn) - static_cast<int64_t>(clipOut);
+                    if (diff >= 0) {
+                        pct = UI::FormatPercent(static_cast<uint64_t>(diff), clipIn);
+                    } else {
+                        const double addPct = (static_cast<double>(-diff) / static_cast<double>(clipIn)) * 100.0;
+                        pct = (addPct < 0.05) ? "+<0.1%" : std::format("+{:.1f}%", addPct);
+                    }
+                }
+
+                const std::array<UI::TableCell, 2> cells{{
+                    {
+                        .text = ratio,
+                        .mono = true,
+                        .tone = active ? UI::TextTone::Primary : UI::TextTone::Muted,
+                    },
+                    {
+                        .text = pct,
+                        .mono = true,
+                        .tone = UI::TextTone::Muted,
+                    },
+                }};
+
+                t.Leaf({
+                    .id      = "triangles",
+                    .label   = keys.statistics.stage_triangles,
+                    .cells   = cells,
+                    .onHover = [&] {
+                        DrawPassStatsTooltip(
+                            keys.statistics.tooltip.hw_title,
+                            keys.statistics.tooltip.hw_subtitle,
+                            state.totalInputVertices,
+                            state.totalInputPrimitives,
+                            state.totalVSInvocations,
+                            state.totalFSInvocations,
+                            clipIn,
+                            clipOut,
+                            clipOut
+                        );
+                    },
+                });
+            }
+        });
+    }
+
+    void StatisticsView::DrawResourceSummary(const StatisticsState& state) {
+        const auto& res = state.resources;
+        const auto& lights = state.lights;
+        const auto& fp = state.forwardPlus;
+        const bool countersEnabled = state.culling.shaderCountersEnabled;
+
+        UI::PropertyGrid({
+            .id = "statistics.resources",
+        }, [&](UI::PropertyScope& g) {
+            g.Section(keys.statistics.resources.scene_section, [&] {
+                g.ReadOnly({
+                    .label   = keys.statistics.resources.unique_models,
+                    .value   = UI::Raw(UI::FormatExactCount(res.uniqueModels)),
+                    .mono    = true,
+                    .tooltip = keys.statistics.resources.unique_models_tip,
+                });
+
+                g.ReadOnly({
+                    .label   = keys.statistics.resources.unique_meshes,
+                    .value   = UI::Raw(UI::FormatExactCount(res.uniqueMeshes)),
+                    .mono    = true,
+                    .tooltip = keys.statistics.resources.unique_meshes_tip,
+                });
+
+                g.ReadOnly({
+                    .label   = keys.statistics.resources.max_triangles,
+                    .value   = UI::Raw(UI::FormatCompactCount(res.maxPossibleTriangles)),
+                    .mono    = true,
+                    .tooltip = UI::Raw(std::format("Unpadded LOD0 triangle budget for this domain: {}", UI::FormatExactCount(res.maxPossibleTriangles))),
+                });
+
+                g.ReadOnly({
+                    .label   = keys.statistics.resources.max_vertices,
+                    .value   = UI::Raw(UI::FormatCompactCount(res.maxPossibleVertices)),
+                    .mono    = true,
+                    .tooltip = UI::Raw(std::format("Unpadded LOD0 vertex budget for this domain: {}", UI::FormatExactCount(res.maxPossibleVertices))),
+                });
+
+                g.ReadOnly({
+                    .label   = keys.statistics.resources.draw_commands,
+                    .value   = UI::Raw(UI::FormatExactCount(res.totalDrawCommands)),
+                    .mono    = true,
+                    .tooltip = keys.statistics.resources.draw_commands_tip,
+                });
+
+                g.Indent([&] {
+                    g.ReadOnly({
+                        .label   = keys.statistics.resources.traditional,
+                        .value   = UI::Raw(UI::FormatExactCount(res.traditionalDrawCommands)),
+                        .mono    = true,
+                        .tooltip = keys.statistics.resources.traditional_tip,
+                    });
+
+                    g.ReadOnly({
+                        .label   = keys.statistics.resources.mesh_shader,
+                        .value   = UI::Raw(UI::FormatExactCount(res.meshletDrawCommands)),
+                        .mono    = true,
+                        .tooltip = keys.statistics.resources.mesh_shader_tip,
+                    });
+                });
+            });
+
+            g.Separator();
+
+            g.Section(keys.statistics.resources.lighting_section, [&] {
+                g.ReadOnly({
+                    .label   = keys.statistics.resources.lights_vis_tot,
+                    .value   = UI::Raw(std::format("{} / {}", UI::FormatExactCount(lights.visibleLights), UI::FormatExactCount(lights.totalLights))),
+                    .mono    = true,
+                    .tooltip = UI::Raw(std::format("Visible lights: {}  |  Total lights in domain: {}", UI::FormatExactCount(lights.visibleLights), UI::FormatExactCount(lights.totalLights))),
+                });
+
+                g.Indent([&] {
+                    g.ReadOnly({
+                        .label   = keys.statistics.resources.shadow_casting,
+                        .value   = UI::Raw(UI::FormatExactCount(lights.shadowCastingLights)),
+                        .mono    = true,
+                        .tooltip = keys.statistics.resources.shadow_casting_tip,
+                    });
+
+                    g.ReadOnly({
+                        .label   = keys.statistics.resources.shadow_views,
+                        .value   = UI::Raw(UI::FormatExactCount(lights.activeShadowViews)),
+                        .mono    = true,
+                        .tooltip = keys.statistics.resources.shadow_views_tip,
+                    });
+                });
+
+                if ((state.activeCategory == StatCategory::All || state.activeCategory == StatCategory::Scene) && fp.pipelineActive && fp.opaqueMaxClusters > 0) {
+                    const uint64_t totalClusters = static_cast<uint64_t>(fp.opaqueEnabled ? fp.opaqueActiveClusters : 0u)
+                        + static_cast<uint64_t>((fp.separatedTransparent && fp.transparentEnabled) ? fp.transparentActiveClusters : 0u);
+
+                    g.ReadOnly({
+                        .label   = keys.statistics.resources.fwplus_clusters,
+                        .value   = UI::Raw(UI::FormatExactCount(totalClusters)),
+                        .mono    = true,
+                        .tooltip = keys.statistics.resources.fwplus_clusters_tip,
+                    });
+
+                    g.Indent([&] {
+                        if (fp.opaqueEnabled) {
+                            g.ReadOnly({
+                                .label   = keys.statistics.resources.opaque,
+                                .value   = UI::Raw(std::format("{} / {} ({})",
+                                    UI::FormatCompactCount(fp.opaqueActiveClusters),
+                                    UI::FormatCompactCount(fp.opaqueMaxClusters),
+                                    UI::FormatPercent(fp.opaqueActiveClusters, fp.opaqueMaxClusters))),
+                                .mono    = true,
+                                .tooltip = UI::Raw(std::format("Active opaque clusters: {} / {}", UI::FormatExactCount(fp.opaqueActiveClusters), UI::FormatExactCount(fp.opaqueMaxClusters))),
+                            });
+                        } else {
+                            g.ReadOnly({
+                                .label   = keys.statistics.resources.opaque,
+                                .value   = keys.statistics.off,
+                                .tone    = UI::TextTone::Muted,
+                                .mono    = true,
+                                .tooltip = keys.statistics.resources.opaque_off_tip,
+                            });
+                        }
+
+                        if (!fp.separatedTransparent) {
+                            g.ReadOnly({
+                                .label   = keys.statistics.resources.transparent,
+                                .value   = keys.statistics.shared,
+                                .tone    = UI::TextTone::Muted,
+                                .mono    = true,
+                                .tooltip = keys.statistics.resources.transparent_shared_tip,
+                            });
+                        } else if (fp.transparentEnabled) {
+                            g.ReadOnly({
+                                .label   = keys.statistics.resources.transparent,
+                                .value   = UI::Raw(std::format("{} / {} ({})",
+                                    UI::FormatCompactCount(fp.transparentActiveClusters),
+                                    UI::FormatCompactCount(fp.transparentMaxClusters),
+                                    UI::FormatPercent(fp.transparentActiveClusters, fp.transparentMaxClusters))),
+                                .mono    = true,
+                                .tooltip = UI::Raw(std::format("Active transparent clusters: {} / {}", UI::FormatExactCount(fp.transparentActiveClusters), UI::FormatExactCount(fp.transparentMaxClusters))),
+                            });
+                        } else {
+                            g.ReadOnly({
+                                .label   = keys.statistics.resources.transparent,
+                                .value   = keys.statistics.off,
+                                .tone    = UI::TextTone::Muted,
+                                .mono    = true,
+                                .tooltip = keys.statistics.resources.transparent_off_tip,
+                            });
+                        }
+                    });
+                }
+            });
+
+            g.Separator();
+
+            g.Section(keys.statistics.resources.shaders_section, [&] {
+                g.Indent([&] {
+                    g.ReadOnly({
+                        .label   = keys.statistics.resources.vertex_shader,
+                        .value   = UI::Raw(UI::FormatCompactCount(state.totalVSInvocations)),
+                        .mono    = true,
+                        .tooltip = UI::Raw(std::format("Hardware VS invocations: {}", UI::FormatExactCount(state.totalVSInvocations))),
+                    });
+
+                    g.ReadOnly({
+                        .label   = keys.statistics.resources.fragment_shader,
+                        .value   = UI::Raw(UI::FormatCompactCount(state.totalFSInvocations)),
+                        .mono    = true,
+                        .tooltip = UI::Raw(std::format("Hardware FS invocations: {}", UI::FormatExactCount(state.totalFSInvocations))),
+                    });
+
+                    if (countersEnabled) {
+                        g.ReadOnly({
+                            .label   = keys.statistics.resources.task_shader,
+                            .value   = UI::Raw(UI::FormatCompactCount(state.totalTaskInvocations)),
+                            .mono    = true,
+                            .tooltip = UI::Raw(std::format("{} invocations ({} workgroups x 32 threads)",
+                                UI::FormatExactCount(state.totalTaskInvocations),
+                                UI::FormatExactCount(state.totalTaskWorkgroups))),
+                        });
+
+                        g.ReadOnly({
+                            .label   = keys.statistics.resources.mesh_shader_inv,
+                            .value   = UI::Raw(UI::FormatCompactCount(state.totalMeshInvocations)),
+                            .mono    = true,
+                            .tooltip = UI::Raw(std::format("{} invocations ({} surviving meshlets x 32 threads)",
+                                UI::FormatExactCount(state.totalMeshInvocations),
+                                UI::FormatExactCount(state.totalMeshWorkgroups))),
+                        });
+                    } else {
+                        g.ReadOnly({
+                            .label   = keys.statistics.resources.task_shader,
+                            .value   = keys.statistics.dist_off,
+                            .tone    = UI::TextTone::Muted,
+                            .mono    = true,
+                            .tooltip = keys.statistics.resources.task_dist_tip,
+                        });
+
+                        g.ReadOnly({
+                            .label   = keys.statistics.resources.mesh_shader_inv,
+                            .value   = keys.statistics.dist_off,
+                            .tone    = UI::TextTone::Muted,
+                            .mono    = true,
+                            .tooltip = keys.statistics.resources.mesh_dist_tip,
+                        });
+                    }
+                });
+            });
+        });
+    }
+
+    void StatisticsView::DrawPassStatsCard(StatisticsViewModel& vm, const StatisticsState& state) {
+
+        const UI::ExpandCommand expandCmd = UI::TreeToolbar({
+            .id          = keys.statistics.filter_passes.id,
+            .searchValue = state.searchQuery,
+            .placeholder = keys.statistics.filter_passes,
+            .expandTip   = keys.statistics.expand_groups,
+            .collapseTip = keys.statistics.collapse_groups,
+            .onSearch    = [&](std::string query) { vm.Dispatch(StatisticsSetSearchQueryIntent{ std::move(query) }); },
+        });
+
+        const std::array<UI::TableColumnDef, 3> columns{{
+            {
+                .id      = 0,
+                .label   = keys.statistics.col_pass,
+                .width   = 1.0f,
+                .stretch = true,
+            },
+            {
+                .id         = 1,
+                .label      = keys.statistics.col_tris,
+                .width      = 86.0f,
+                .preferDesc = true,
+            },
+            {
+                .id         = 2,
+                .label      = keys.statistics.col_share_pct,
+                .width      = 80.0f,
+                .preferDesc = true,
+            },
+        }};
+
+        const uint64_t totalDomainTriangles = state.totalClippingPrimitives;
+
+        UI::TreeTable({
+            .id           = "statistics.passes",
+            .columns      = columns,
+            .emptyText    = keys.statistics.empty_passes,
+            .isEmpty      = state.groupedGpuStats.empty(),
+            .expandCmd    = expandCmd,
+            .sortable     = true,
+            .sortTristate = true,
+            .resizable    = true,
+            .autoResizeY  = true,
+            .onSort       = [&](int colId, bool ascending, bool cleared) {
+                if (cleared) {
+                    vm.Dispatch(StatisticsSetSortModeIntent{ StatSortMode::ExecutionOrder });
+                } else if (colId == 0) {
+                    vm.Dispatch(StatisticsSetSortModeIntent{ ascending ? StatSortMode::NameAsc : StatSortMode::NameDesc });
+                } else {
+                    vm.Dispatch(StatisticsSetSortModeIntent{ ascending ? StatSortMode::TrianglesAsc : StatSortMode::TrianglesDesc });
+                }
+            },
+        }, [&](UI::TreeTableScope& t) {
+            t.ForEach(state.groupedGpuStats, [&](const UiStatGroup& group) {
+                const std::array<UI::TableCell, 2> groupCells{{
+                    {
+                        .text = UI::FormatCompactCount(group.clippingPrimitives),
+                        .mono = true,
+                        .tone = UI::TextTone::Primary,
+                    },
+                    {
+                        .text = UI::FormatPercent(group.clippingPrimitives, totalDomainTriangles),
+                        .mono = true,
+                        .tone = UI::TextTone::Muted,
+                    },
+                }};
+
+                t.Node({
+                    .id          = group.name,
+                    .label       = UI::Raw(group.name),
+                    .bold        = true,
+                    .defaultOpen = true,
+                    .hasChildren = !group.passes.empty(),
+                    .cells       = groupCells,
+                    .onHover     = [&] {
+                        DrawPassStatsTooltip(
+                            UI::Raw(group.name),
+                            keys.statistics.tooltip.pass_group_summary,
+                            group.inputAssemblyVertices,
+                            group.inputAssemblyPrimitives,
+                            group.vertexShaderInvocations,
+                            group.fragmentShaderInvocations,
+                            group.clippingInvocations,
+                            group.clippingPrimitives,
+                            totalDomainTriangles,
+                            group.passes.size()
+                        );
+                    },
+                }, [&] {
+                    size_t passIdx = 0;
+                    t.ForEach(group.passes, [&](const RenderPassStats& pass) {
+                        const std::string passId = std::format("{}_{}", pass.passName, passIdx++);
+                        const std::array<UI::TableCell, 2> passCells{{
+                            {
+                                .text = UI::FormatCompactCount(pass.clippingPrimitives),
+                                .mono = true,
+                                .tone = UI::TextTone::Secondary,
+                            },
+                            {
+                                .text = UI::FormatPercent(pass.clippingPrimitives, totalDomainTriangles),
+                                .mono = true,
+                                .tone = UI::TextTone::Muted,
+                            },
+                        }};
+
+                        t.Leaf({
+                            .id      = passId,
+                            .label   = UI::Raw(pass.passName),
+                            .cells   = passCells,
+                            .onHover = [&] {
+                                DrawPassStatsTooltip(
+                                    UI::Raw(pass.passName),
+                                    UI::Raw(group.name),
+                                    pass.inputAssemblyVertices,
+                                    pass.inputAssemblyPrimitives,
+                                    pass.vertexShaderInvocations,
+                                    pass.fragmentShaderInvocations,
+                                    pass.clippingInvocations,
+                                    pass.clippingPrimitives,
+                                    totalDomainTriangles
+                                );
+                            },
+                        });
+                    });
+                });
+            });
+        });
+    }
+
+    void StatisticsView::DrawPassStatsTooltip(
+        const UI::UiText& title,
+        const UI::UiText& subtitle,
+        uint64_t iaVertices,
+        uint64_t iaPrimitives,
+        uint64_t vsInvocations,
+        uint64_t fsInvocations,
+        uint64_t clipIn,
+        uint64_t clipOut,
+        uint64_t domainTotalTriangles,
+        size_t passCount)
+    {
+
+        UI::InfoTooltip({
+            .title    = title,
+            .subtitle = subtitle,
+        }, [&](UI::TooltipScope& tt) {
+            tt.Section([&](UI::TooltipTable& tbl) {
+                tbl.Row({
+                    .label     = keys.statistics.tooltip.final_visible_tris,
+                    .value     = UI::Raw(UI::FormatExactCount(clipOut)),
+                    .highlight = true,
+                });
+
+                tbl.Row({
+                    .label     = keys.statistics.tooltip.clipper_input,
+                    .value     = UI::Raw(UI::FormatExactCount(clipIn)),
+                    .highlight = true,
+                });
+
+                std::string diffStr = "0";
+                if (clipIn > 0) {
+                    const int64_t diff = static_cast<int64_t>(clipIn) - static_cast<int64_t>(clipOut);
+                    if (diff >= 0) {
+                        diffStr = std::format("{} culled ({})", UI::FormatExactCount(static_cast<uint64_t>(diff)), UI::FormatPercent(static_cast<uint64_t>(diff), clipIn));
+                    } else {
+                        const double addPct = (static_cast<double>(-diff) / static_cast<double>(clipIn)) * 100.0;
+                        const std::string addPctStr = (addPct < 0.05) ? "<0.1%" : std::format("{:.1f}%", addPct);
+                        diffStr = std::format("+{} added via clip ({})", UI::FormatExactCount(static_cast<uint64_t>(-diff)), addPctStr);
+                    }
+                }
+
+                tbl.Row({
+                    .label     = keys.statistics.tooltip.clipper_delta,
+                    .value     = UI::Raw(std::move(diffStr)),
+                    .highlight = true,
+                });
+
+                tbl.Row({
+                    .label     = keys.statistics.tooltip.ia_primitives,
+                    .value     = UI::Raw(UI::FormatExactCount(iaPrimitives)),
+                    .highlight = true,
+                });
+
+                tbl.Row({
+                    .label     = keys.statistics.tooltip.ia_vertices,
+                    .value     = UI::Raw(UI::FormatExactCount(iaVertices)),
+                    .highlight = true,
+                });
+
+                tbl.Row({
+                    .label     = keys.statistics.tooltip.vs_invocations,
+                    .value     = UI::Raw(UI::FormatExactCount(vsInvocations)),
+                    .highlight = true,
+                });
+
+                tbl.Row({
+                    .label     = keys.statistics.tooltip.fs_invocations,
+                    .value     = UI::Raw(UI::FormatExactCount(fsInvocations)),
+                    .highlight = true,
+                });
+            });
+
+            const std::string shareStr = UI::FormatPercent(clipOut, domainTotalTriangles);
+            if (passCount > 0) tt.Footer(UI::Raw(std::format("Domain Share: {}  |  {} passes", shareStr, passCount)));
+            else tt.Footer(UI::Raw(std::format("Domain Share: {}", shareStr)));
+        });
     }
 }

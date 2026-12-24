@@ -15,51 +15,44 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #include "TagView.h"
-#include "Editor/Manager/EditorIcons.h"
-#include "Editor/Widgets/CardWidget.h"
-#include "Editor/Manager/EditorIcons.h"
-#include "Editor/Widgets/PropertyGrid.h"
-#include <imgui.h>
+#include "Editor/Widgets/UiWidgets.h"
+#include <string>
 
-namespace Syn {
-
+namespace Syn
+{
     void TagView::Draw(TagViewModel& vm) {
-        constexpr const char* CardTagTitle = "Tag & Identity";
+        TagState state = vm.GetState();
 
-        if (Syn::UI::BeginCard(CardTagTitle, SYN_ICON_TAG, _isCardOpen)) {
+        UI::PropertyCard({
+            .title = keys.inspector.tag.card,
+            .icon  = UI::Icon::Tag,
+        }, [&](UI::PropertyScope& g) {
+            g.ReadOnly({
+                .label = keys.inspector.tag.entity_id,
+                .value = UI::Raw(std::to_string(_entityId)),
+                .tone  = UI::TextTone::Muted,
+                .mono  = true,
+            });
 
-            TagState tagState = vm.GetState();
+            g.Checkbox({
+                .label    = keys.inspector.tag.is_active,
+                .value    = state.isEnabled,
+                .onChange = [&](bool enabled) { vm.Dispatch(ToggleEntityIntent{ enabled }); },
+            });
 
-            if (Syn::UI::BeginPropertyGrid("TagPropsGrid")) {
+            g.InputText({
+                .label       = keys.inspector.tag.name,
+                .value       = state.name,
+                .placeholder = keys.inspector.tag.name_placeholder,
+                .onChange    = [&](std::string name) { vm.Dispatch(SetEntityNameIntent{ std::move(name) }); },
+            });
 
-                Syn::UI::BeginProperty("Entity ID");
-                ImGui::TextDisabled("%d", _entityId);
-
-                bool isEnabled = tagState.isEnabled;
-                if (Syn::UI::PropertyCheckbox("Is Active", isEnabled)) {
-                    vm.Dispatch(ToggleEntityIntent{ isEnabled });
-                }
-
-                Syn::UI::BeginProperty("Name");
-                char nameBuffer[256];
-                strncpy(nameBuffer, tagState.name.c_str(), sizeof(nameBuffer));
-                nameBuffer[sizeof(nameBuffer) - 1] = '\0';
-                if (ImGui::InputTextWithHint("##EntityName", "Entity Name", nameBuffer, IM_ARRAYSIZE(nameBuffer))) {
-                    vm.Dispatch(SetEntityNameIntent{ std::string(nameBuffer) });
-                }
-
-                Syn::UI::BeginProperty("Tag");
-                char tagBuffer[256];
-                strncpy(tagBuffer, tagState.tag.c_str(), sizeof(tagBuffer));
-                tagBuffer[sizeof(tagBuffer) - 1] = '\0';
-                if (ImGui::InputTextWithHint("##EntityTag", "Untagged", tagBuffer, IM_ARRAYSIZE(tagBuffer))) {
-                    vm.Dispatch(SetEntityTagIntent{ std::string(tagBuffer) });
-                }
-
-                Syn::UI::EndPropertyGrid();
-            }
-        }
-
-        Syn::UI::EndCard();
+            g.InputText({
+                .label       = keys.inspector.tag.tag,
+                .value       = state.tag,
+                .placeholder = keys.inspector.tag.tag_placeholder,
+                .onChange    = [&](std::string tag) { vm.Dispatch(SetEntityTagIntent{ std::move(tag) }); },
+            });
+        });
     }
 }

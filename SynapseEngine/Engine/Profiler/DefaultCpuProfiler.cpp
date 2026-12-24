@@ -53,13 +53,22 @@ namespace Syn {
         timings.clear();
 
         if (measurements.empty()) {
+            _history.RecordFrame(timings);
             return;
+        }
+
+        auto frameStartTime = measurements.front().startTime;
+        for (const auto& m : measurements) {
+            if (m.startTime < frameStartTime) {
+                frameStartTime = m.startTime;
+            }
         }
 
         GroupTiming* currentGroup = nullptr;
 
         for (const auto& m : measurements) {
-            float ms = std::chrono::duration<float, std::milli>(m.endTime - m.startTime).count();
+            const double ms = std::max(0.0, std::chrono::duration<double, std::milli>(m.endTime - m.startTime).count());
+            const float offsetMs = static_cast<float>(std::max(0.0, std::chrono::duration<double, std::milli>(m.startTime - frameStartTime).count()));
 
             if (currentGroup == nullptr || currentGroup->name != m.groupName) {
                 auto it = std::find_if(timings.begin(), timings.end(),
@@ -78,14 +87,16 @@ namespace Syn {
                 [&](const ProfilerEntry& e) { return e.name == m.entryName; });
 
             if (entryIt != currentGroup->entries.end()) {
-                entryIt->timeMs += ms;
+                entryIt->timeMs += static_cast<float>(ms);
             }
             else {
-                currentGroup->entries.push_back({ m.entryName, ms });
+                currentGroup->entries.push_back({ m.entryName, static_cast<float>(ms), offsetMs });
             }
 
-            currentGroup->totalTimeMs += ms;
+            currentGroup->totalTimeMs += static_cast<float>(ms);
         }
+
+        _history.RecordFrame(timings);
     }
 
     const std::vector<GroupTiming>& DefaultCpuProfiler::GetTimings(uint32_t frameIndex) const {

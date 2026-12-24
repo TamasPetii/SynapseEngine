@@ -71,6 +71,9 @@ namespace Syn
 		EntityID GetSelectedEntity() const { return _selectedEntity; }
 		void SetSelectedEntity(EntityID entity) { _selectedEntity = entity; }
 
+		uint32_t GetSelectedMeshIndex() const { return _selectedMeshIndex; }
+		void SetSelectedMeshIndex(uint32_t meshIndex) { _selectedMeshIndex = meshIndex; }
+
         const SystemContext& GetSystemContext() const { return _systemContext; }
     private:
         void InitializeSystems();
@@ -93,6 +96,7 @@ namespace Syn
         EntityID _sceneCameraEntity = NULL_ENTITY;
         EntityID _debugCameraEntity = NULL_ENTITY;
         EntityID _selectedEntity = NULL_ENTITY;
+        uint32_t _selectedMeshIndex = UINT32_MAX;
 
         std::unique_ptr<ComponentBufferManager> _componentBufferManager;
         std::vector<std::unique_ptr<ISystem>> _systems;
@@ -153,7 +157,7 @@ namespace Syn
             },
             [this]() -> bool {
                 auto pool = _registry->GetPool<TComponent>();
-                return pool && pool->Size() > 0;
+                return pool && !pool->GetSparseIndices().empty();
             });
     }
 }

@@ -19,9 +19,10 @@
 #include "StatisticsState.h"
 #include "StatisticsIntent.h"
 #include "Engine/Statistics/FrameStatisticsManager.h"
-#include <vector>
-#include <map>
+#include <chrono>
 #include <span>
+#include <string>
+#include <vector>
 
 namespace Syn {
     class StatisticsViewModel : public IViewModel<StatisticsState, StatisticsIntent> {
@@ -33,11 +34,20 @@ namespace Syn {
 
         void SyncWithEngine() override;
         void Dispatch(const StatisticsIntent& intent) override;
+
+        std::string GenerateCsvExport() const;
     private:
-        void ProcessStats(std::span<const RenderPassStats> rawStats);
+        void RebuildState();
+        void PopulateCullingOverview();
+        void PopulatePassStats(std::span<const RenderPassStats> rawStats);
+
+        static CullingStageStat MakeStage(uint64_t total, uint64_t visible, bool active);
+        static const char* GetCategoryName(StatCategory category);
 
         StatisticsState _state;
-        RawCpuRenderStats _lastRawCpuStats;
+        RawCpuRenderStats _lastRawCpuStats{};
         std::vector<RenderPassStats> _lastRawStats;
+        std::chrono::steady_clock::time_point _lastRefreshTime{};
+        bool _hasRefreshedOnce = false;
     };
 }

@@ -31,6 +31,10 @@ namespace Syn {
             options.AddMacroDefinition(def);
         }
 
+#ifndef SYN_DIST
+        options.AddMacroDefinition("SYN_ENABLE_GPU_STATS", "1");
+#endif
+
 #ifdef SYN_DEBUG
         options.SetGenerateDebugInfo();
         options.SetOptimizationLevel(shaderc_optimization_level_zero);

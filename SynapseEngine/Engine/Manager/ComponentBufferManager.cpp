@@ -99,4 +99,14 @@ namespace Syn
 
         return 0;
     }
+
+    std::vector<std::string> ComponentBufferManager::GetBufferNames() const
+    {
+        std::vector<std::string> names;
+        names.reserve(_buffers.size());
+        for (const auto& [name, state] : _buffers) {
+            names.push_back(name);
+        }
+        return names;
+    }
 }

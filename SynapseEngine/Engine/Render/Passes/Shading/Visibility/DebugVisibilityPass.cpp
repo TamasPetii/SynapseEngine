@@ -97,6 +97,7 @@ namespace Syn
 
         auto mainImage = group->GetImage(RenderTargetNames::Main);
         auto entityImage = group->GetImage(RenderTargetNames::EntityIndex);
+        auto visibilityImage = group->GetImage(RenderTargetNames::Visibility);
 
         _imageTransitions.push_back({
             .image = mainImage,
@@ -108,6 +109,14 @@ namespace Syn
 
         _imageTransitions.push_back({
             .image = entityImage,
+            .newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+            .dstStage = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
+            .dstAccess = VK_ACCESS_2_SHADER_READ_BIT,
+            .discardContent = false
+            });
+
+        _imageTransitions.push_back({
+            .image = visibilityImage,
             .newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
             .dstStage = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
             .dstAccess = VK_ACCESS_2_SHADER_READ_BIT,
@@ -145,13 +154,21 @@ namespace Syn
         auto imageManager = ServiceLocator::Get<ImageManager>();
         auto rtGroup = context.renderTargetManager->GetGroup(RenderTargetGroupNames::Main, context.frameIndex);
 
-        auto visibilityTexture = rtGroup->GetImage(RenderTargetNames::EntityIndex);
+        auto entityTexture = rtGroup->GetImage(RenderTargetNames::EntityIndex);
+        auto visibilityTexture = rtGroup->GetImage(RenderTargetNames::Visibility);
         auto nearestSampler = imageManager->GetSampler(SamplerNames::NearestClampEdge);
 
         Vk::PushDescriptorWriter pushWriter;
 
         pushWriter.AddCombinedImageSampler(
             0,
+            entityTexture->GetView(Vk::ImageViewNames::Default),
+            nearestSampler->Handle(),
+            VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
+        );
+
+        pushWriter.AddCombinedImageSampler(
+            1,
             visibilityTexture->GetView(Vk::ImageViewNames::Default),
             nearestSampler->Handle(),
             VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL

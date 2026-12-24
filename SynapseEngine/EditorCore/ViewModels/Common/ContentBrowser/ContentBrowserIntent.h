@@ -15,31 +15,99 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
+#include "ContentBrowserState.h"
 #include <string>
 #include <variant>
 
-namespace Syn 
+namespace Syn
 {
-    struct ChangeDirectoryIntent { 
+    struct ChangeDirectoryIntent {
         std::string newPath;
     };
 
-    struct SelectEntryIntent { 
+    struct SelectEntryIntent {
         std::string path;
     };
 
-    struct SetThumbnailSizeIntent { 
+    struct SetThumbnailSizeIntent {
         float newSize;
     };
 
-    struct RefreshDirectoryIntent {
+    struct RefreshDirectoryIntent {};
 
+    struct NavigateBackIntent {};
+    struct NavigateForwardIntent {};
+    struct NavigateUpIntent {};
+    struct NavigateHomeIntent {};
+
+    struct SetSearchQueryIntent {
+        std::string query;
+    };
+
+    struct SetAssetFilterIntent {
+        ContentAssetFilter filter;
+    };
+
+    struct SetViewModeIntent {
+        ContentViewMode mode;
+    };
+
+    struct SetSortModeIntent {
+        ContentSortMode mode;
+    };
+
+    struct ToggleFolderTreeIntent {
+        bool visible;
+    };
+
+    struct SetShowHiddenFilesIntent {
+        bool show;
+    };
+
+    struct SetShowFileExtensionsIntent {
+        bool show;
+    };
+
+    struct SetRecursiveSearchIntent {
+        bool recursive;
+    };
+
+    struct SetRestrictToProjectRootIntent {
+        bool restrictToRoot;
+    };
+
+    struct ToggleFolderExpandIntent {
+        std::string folderPath;
+    };
+
+    struct ExpandAllFoldersIntent {};
+    struct CollapseAllFoldersIntent {};
+
+    struct CreateFolderIntent {
+        std::string folderName;
     };
 
     using ContentBrowserIntent = std::variant<
         ChangeDirectoryIntent,
         SelectEntryIntent,
         SetThumbnailSizeIntent,
-        RefreshDirectoryIntent
+        RefreshDirectoryIntent,
+        NavigateBackIntent,
+        NavigateForwardIntent,
+        NavigateUpIntent,
+        NavigateHomeIntent,
+        SetSearchQueryIntent,
+        SetAssetFilterIntent,
+        SetViewModeIntent,
+        SetSortModeIntent,
+        ToggleFolderTreeIntent,
+        SetShowHiddenFilesIntent,
+        SetShowFileExtensionsIntent,
+        SetRecursiveSearchIntent,
+        SetRestrictToProjectRootIntent,
+        ToggleFolderExpandIntent,
+        ExpandAllFoldersIntent,
+        CollapseAllFoldersIntent,
+        CreateFolderIntent
     >;
 }

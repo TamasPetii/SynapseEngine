@@ -29,7 +29,7 @@
 #include "../../../../Includes/Common/Material.glsl"
 
 layout(location = 0) out vec2 outUV;
-layout(location = 1) out flat uvec3 outId; //(PackedEntity, MaterialID, PartialPayload)
+layout(location = 1) out flat uvec4 outId; // (EntityId, MaterialId, DrawDescriptorIdx, PartialPayload)
 
 #include "../../../../Includes/PushConstants/TraditionalMeshletPassPC.glsl"
 
@@ -41,7 +41,8 @@ void main() {
     FrameGlobalContext ctx = GET_FRAME_CONTEXT(pc.frameGlobalContextBufferAddr);
 
     // 1. Fetch Draw Descriptor
-    MeshDrawDescriptor desc = GET_DRAW_DESCRIPTOR(ctx.globalIndirectCommandDescriptorBufferAddr, pc.baseDescriptorOffset + gl_DrawIDARB);
+    uint drawDescriptorIdx = pc.baseDescriptorOffset + gl_DrawIDARB;
+    MeshDrawDescriptor desc = GET_DRAW_DESCRIPTOR(ctx.globalIndirectCommandDescriptorBufferAddr, drawDescriptorIdx);
 
     // 2. Fetch Instance and Entity ID
     uint rawEntityData = GET_INSTANCE(ctx.globalInstanceIndexBufferAddr, desc.instanceOffset + gl_InstanceIndex);
@@ -67,8 +68,8 @@ void main() {
     CameraComponent camera = GET_CAMERA(ctx.cameraBufferAddr, cameraDenseIndex);
 
     // 6. Evaluate Static Hierarchy (Default pose)
-    uint nodeIndex = UNPACK_UINT16_X(v.packedIndex);
-    uint meshIndex = UNPACK_UINT16_Y(v.packedIndex);
+    uint nodeIndex = desc.nodeIndex;
+    uint meshIndex = desc.meshIndex;
     
     GpuNodeTransform staticNodeTransform = GET_NODE_TRANSFORM(addrs.nodeTransforms, nodeIndex);
     mat4 finalModelMat = staticNodeTransform.globalTransform;
@@ -124,7 +125,5 @@ void main() {
 
     outUV = vec2(attr.uv_x, 1.0 - attr.uv_y);
 
-    uint packedEntity = PACK_VISIBILITY_ENTITY(entityId, VIS_PIPELINE_TRADITIONAL);
-    uint partialPayload = PACK_PARTIAL_TRADITIONAL(desc.lodIndex, meshIndex);
-    outId = uvec3(packedEntity, resolvedMaterialId, partialPayload);
+    outId = uvec4(entityId, resolvedMaterialId, drawDescriptorIdx, PACK_VIS_TRAD_PARTIAL());
 }

@@ -22,6 +22,7 @@
 #include "Engine/Vk/Rendering/GpuUploader.h"
 #include "Engine/Image/ImageManager.h"
 #include "Engine/Image/SamplerNames.h"
+#include <algorithm>
 
 namespace Syn
 {
@@ -49,6 +50,7 @@ namespace Syn
 
             if (state->source) {
                 VideoInfo info = state->source->GetInfo();
+                info.isNetworkStream = true;
                 state->video->info = info;
                 state->converter = _builder->CreateConverter(info);
                 state->uploader = _builder->CreateUploader(info);
@@ -66,6 +68,7 @@ namespace Syn
 
             if (state->source) {
                 VideoInfo info = state->source->GetInfo();
+                info.isNetworkStream = true;
                 state->video->info = info;
                 state->converter = _builder->CreateConverter(info);
                 state->uploader = _builder->CreateUploader(info);
@@ -92,12 +95,8 @@ namespace Syn
 
         this->ProcessDirtyReadyEntries(
             [this, &addressUpdates, textureData](uint32_t index, const EntryType& entry) {
-                if (!entry.resource->video || !entry.resource->video->image) return;
-
-                auto targetImage = entry.resource->video->convertedImage ?
-                    entry.resource->video->convertedImage :
-                    entry.resource->video->image;
-
+                if (!entry.resource) return;
+                auto targetImage = entry.resource->GetActiveDisplayImage();
                 if (!targetImage) return;
 
                 if (_callbacks.updateVideoTexture) {
@@ -110,6 +109,50 @@ namespace Syn
 
         if (!addressUpdates.empty()) {
             this->WriteAddresses(addressUpdates);
+        }
+    }
+
+    void VideoManager::Play(uint32_t videoId) {
+        if (auto stream = GetResource(videoId)) {
+            stream->isPlaying.store(true, std::memory_order_relaxed);
+        }
+    }
+
+    void VideoManager::Pause(uint32_t videoId) {
+        if (auto stream = GetResource(videoId)) {
+            stream->isPlaying.store(false, std::memory_order_relaxed);
+        }
+    }
+
+    void VideoManager::Stop(uint32_t videoId) {
+        if (auto stream = GetResource(videoId)) {
+            stream->isPlaying.store(false, std::memory_order_relaxed);
+            stream->stopRequested.store(true, std::memory_order_release);
+        }
+    }
+
+    void VideoManager::Seek(uint32_t videoId, double timeInSeconds) {
+        if (auto stream = GetResource(videoId)) {
+            stream->seekTargetSeconds.store(std::max(0.0, timeInSeconds), std::memory_order_release);
+        }
+    }
+
+    void VideoManager::StepFrame(uint32_t videoId) {
+        if (auto stream = GetResource(videoId)) {
+            stream->isPlaying.store(false, std::memory_order_relaxed);
+            stream->stepOnceRequested.store(true, std::memory_order_release);
+        }
+    }
+
+    void VideoManager::SetLooping(uint32_t videoId, bool looping) {
+        if (auto stream = GetResource(videoId)) {
+            stream->isLooping.store(looping, std::memory_order_relaxed);
+        }
+    }
+
+    void VideoManager::SetPlaybackSpeed(uint32_t videoId, float speed) {
+        if (auto stream = GetResource(videoId)) {
+            stream->playbackSpeed.store(std::clamp(speed, 0.25f, 4.0f), std::memory_order_relaxed);
         }
     }
 
@@ -141,16 +184,61 @@ namespace Syn
             {
                 std::lock_guard lock(this->_mutex);
                 for (auto& entry : this->_entries) {
-                    if (entry.state == ResourceState::Ready && entry.resource && entry.resource->isPlaying) {
-                        activeStreams.push_back({ this->_pathToId.at(entry.path), entry.resource });
+                    if (entry.state == ResourceState::Ready && entry.resource) {
+                        const bool hasWork =
+                            entry.resource->isPlaying.load(std::memory_order_relaxed) ||
+                            entry.resource->stopRequested.load(std::memory_order_acquire) ||
+                            entry.resource->stepOnceRequested.load(std::memory_order_acquire) ||
+                            entry.resource->seekTargetSeconds.load(std::memory_order_acquire) >= 0.0;
+                        if (hasWork) {
+                            activeStreams.push_back({ this->_pathToId.at(entry.path), entry.resource });
+                        }
                     }
                 }
             }
 
             for (auto& [streamId, stream] : activeStreams) {
-                if (!stream->source || !stream->video || stream->isUploading) continue;
+                if (!stream->source || !stream->video || !stream->converter || !stream->uploader || stream->isUploading) {
+                    continue;
+                }
 
-                if (stream->video->info.frameRate > 0.0) {
+                bool forceDecodeNow = false;
+
+                if (stream->stopRequested.exchange(false, std::memory_order_acq_rel)) {
+                    stream->isPlaying.store(false, std::memory_order_relaxed);
+                    stream->source->Reset();
+                    stream->converter->Flush();
+                    stream->currentTimeSeconds.store(0.0, std::memory_order_relaxed);
+                    stream->decodedFrameIndex.store(0, std::memory_order_relaxed);
+                    stream->hasStarted = false;
+                    forceDecodeNow = true;
+                }
+
+                const double pendingSeek = stream->seekTargetSeconds.exchange(-1.0, std::memory_order_acq_rel);
+                if (pendingSeek >= 0.0) {
+                    stream->source->Seek(pendingSeek);
+                    stream->converter->Flush();
+                    stream->currentTimeSeconds.store(pendingSeek, std::memory_order_relaxed);
+                    if (stream->video->info.frameRate > 0.0) {
+                        stream->decodedFrameIndex.store(
+                            static_cast<uint64_t>(pendingSeek * stream->video->info.frameRate),
+                            std::memory_order_relaxed);
+                    }
+                    stream->hasStarted = false;
+                    forceDecodeNow = true;
+                }
+
+                if (stream->stepOnceRequested.exchange(false, std::memory_order_acq_rel)) {
+                    stream->hasStarted = false;
+                    forceDecodeNow = true;
+                }
+
+                const bool isPlaying = stream->isPlaying.load(std::memory_order_relaxed);
+                if (!isPlaying && !forceDecodeNow) {
+                    continue;
+                }
+
+                if (!forceDecodeNow && stream->video->info.frameRate > 0.0) {
                     auto now = std::chrono::steady_clock::now();
 
                     if (!stream->hasStarted) {
@@ -158,8 +246,9 @@ namespace Syn
                         stream->hasStarted = true;
                     }
 
-                    double elapsed = std::chrono::duration<double>(now - stream->lastDecodeTime).count();
-                    double frameDuration = 1.0 / stream->video->info.frameRate;
+                    const float speed = std::clamp(stream->playbackSpeed.load(std::memory_order_relaxed), 0.25f, 4.0f);
+                    const double elapsed = std::chrono::duration<double>(now - stream->lastDecodeTime).count();
+                    const double frameDuration = (1.0 / stream->video->info.frameRate) / static_cast<double>(speed);
 
                     if (elapsed < frameDuration) {
                         continue;
@@ -167,15 +256,40 @@ namespace Syn
 
                     if (elapsed > frameDuration * 2.0) {
                         stream->lastDecodeTime = now;
-                    }
-                    else {
+                    } else {
                         stream->lastDecodeTime += std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(frameDuration));
                     }
                 }
 
-                bool success = _builder->ProcessNextPacket(*(stream->source), *(stream->video), *(stream->converter));
+                bool success = false;
+                const int maxAttempts = forceDecodeNow ? 16 : 1;
+                for (int attempt = 0; attempt < maxAttempts; ++attempt) {
+                    if (!_builder->ProcessNextPacket(*(stream->source), *(stream->video), *(stream->converter))) {
+                        break;
+                    }
+                    success = true;
+                    if (stream->video->transientGpuData && !stream->video->transientGpuData->bitstreamData.empty()) {
+                        break;
+                    }
+                }
 
                 if (success) {
+                    const uint64_t nextFrameIdx = stream->decodedFrameIndex.fetch_add(1, std::memory_order_relaxed) + 1;
+                    const auto& info = stream->video->info;
+                    if (stream->video->transientGpuData && stream->video->transientGpuData->pts >= 0 && info.timeBase > 0.0) {
+                        const double ptsSec = static_cast<double>(stream->video->transientGpuData->pts) * info.timeBase;
+                        stream->currentTimeSeconds.store(std::max(0.0, ptsSec), std::memory_order_relaxed);
+                        if (info.frameRate > 0.0) {
+                            stream->decodedFrameIndex.store(static_cast<uint64_t>(std::max(0.0, ptsSec) * info.frameRate), std::memory_order_relaxed);
+                        }
+                    } else if (info.frameRate > 0.0) {
+                        stream->currentTimeSeconds.store(static_cast<double>(nextFrameIdx) / info.frameRate, std::memory_order_relaxed);
+                    }
+
+                    if (!stream->video->transientGpuData || stream->video->transientGpuData->bitstreamData.empty()) {
+                        continue;
+                    }
+
                     stream->isUploading = true;
 
                     auto uploader = stream->uploader.get();
@@ -187,6 +301,7 @@ namespace Syn
                             auto result = uploader->Upload(*(videoData->transientGpuData), cmd, gpuUploader);
 
                             if (result.texture != nullptr) {
+                                std::lock_guard<std::mutex> imgLock(streamState->imageMutex);
                                 videoData->image = result.texture;
                             }
 
@@ -208,10 +323,16 @@ namespace Syn
                     };
 
                     ServiceLocator::Get<Vk::GpuUploader>()->Submit(std::move(request));
-
                 }
-                else if (stream->isLooping) {
+                else if (stream->isLooping.load(std::memory_order_relaxed)) {
                     stream->source->Reset();
+                    stream->converter->Flush();
+                    stream->currentTimeSeconds.store(0.0, std::memory_order_relaxed);
+                    stream->decodedFrameIndex.store(0, std::memory_order_relaxed);
+                    stream->hasStarted = false;
+                }
+                else {
+                    stream->isPlaying.store(false, std::memory_order_relaxed);
                     stream->hasStarted = false;
                 }
             }

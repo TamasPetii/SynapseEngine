@@ -58,29 +58,146 @@ void GetClusterViewSpaceAABB(
     aabbMax = max(max(max(minP0, minP1), max(minP2, minP3)), max(max(maxP0, maxP1), max(maxP2, maxP3)));
 }
 
-uint CalculateClusterSliceCount(float tileMinZ, float tileMaxZ, float sliceScaleFactor) {
+uint CalculateClusterSliceCount(float tileMinZ, float tileMaxZ, float sliceScaleFactor, uint maxSlices) {
     float range = tileMaxZ - tileMinZ;
-    if (range < 0.1) return 1;
+    if (range < 0.1 || maxSlices <= 1u) return 1u;
 
-    float ratio = tileMaxZ / tileMinZ;
+    float ratio = tileMaxZ / max(tileMinZ, 0.0001);
     uint slices = uint(log2(ratio) * sliceScaleFactor);
     
-    return clamp(slices + 1, 1, 16);
+    return clamp(slices + 1u, 1u, maxSlices);
+}
+
+void GetClusterSliceBounds(uint sliceIdx, uint sliceCount, float tileMinZ, float tileMaxZ, out float sliceMinZ, out float sliceMaxZ) {
+    if (sliceCount <= 1u) {
+        sliceMinZ = tileMinZ;
+        sliceMaxZ = tileMaxZ;
+        return;
+    }
+
+    float t0 = float(sliceIdx) / float(sliceCount);
+    float t1 = float(sliceIdx + 1u) / float(sliceCount);
+
+#ifdef USE_CLUSTER_LINEAR_SLICING
+    sliceMinZ = mix(tileMinZ, tileMaxZ, t0);
+    sliceMaxZ = mix(tileMinZ, tileMaxZ, t1);
+#else
+    float ratio = tileMaxZ / max(tileMinZ, 0.0001);
+    sliceMinZ = tileMinZ * pow(ratio, t0);
+    sliceMaxZ = tileMinZ * pow(ratio, t1);
+#endif
 }
 
 uint GetClusterSliceIndex(float viewSpaceDepth, float tileMinZ, float tileMaxZ, uint sliceCount) {
-    if (sliceCount == 0) return 0;
-    if (viewSpaceDepth <= tileMinZ) return 0;
-    if (viewSpaceDepth >= tileMaxZ) return sliceCount - 1;
-    if (sliceCount <= 1) return 0;
+    if (sliceCount <= 1u) return 0u;
+    if (viewSpaceDepth <= tileMinZ) return 0u;
+    if (viewSpaceDepth >= tileMaxZ) return sliceCount - 1u;
 
-    float ratio = tileMaxZ / tileMinZ;
+#ifdef USE_CLUSTER_LINEAR_SLICING
+    float range = max(tileMaxZ - tileMinZ, 0.0001);
+    float t = (viewSpaceDepth - tileMinZ) / range;
+    uint sliceIdx = uint(t * float(sliceCount));
+#else
+    float ratio = tileMaxZ / max(tileMinZ, 0.0001);
     float logTileRatio = log2(ratio);
-    float logDepthRatio = log2(viewSpaceDepth / tileMinZ);
-    
-    uint sliceIdx = uint((logDepthRatio / logTileRatio) * float(sliceCount));
+    float logDepthRatio = log2(viewSpaceDepth / max(tileMinZ, 0.0001));
+    uint sliceIdx = uint((logDepthRatio / max(logTileRatio, 0.0001)) * float(sliceCount));
+#endif
 
-    return clamp(sliceIdx, 0, sliceCount - 1);
+    return clamp(sliceIdx, 0u, sliceCount - 1u);
+}
+
+uint BitCount64(uint64_t mask) {
+    uvec2 parts = unpackUint2x32(mask);
+    return bitCount(parts.x) + bitCount(parts.y);
+}
+
+uint64_t ConstructSliceRangeMask(uint startBit, uint endBit) {
+    uint64_t mask = 0xFFFFFFFFFFFFFFFFul;
+    mask >>= (63u - (endBit - startBit));
+    mask <<= startBit;
+    return mask;
+}
+
+bool IsSliceBitSet(uint sliceIdx, uint64_t mask) {
+    return (mask & (1ul << sliceIdx)) != 0ul;
+}
+
+uint CountSliceBitsBefore(uint sliceIdx, uint64_t mask) {
+    return BitCount64(mask & ((1ul << sliceIdx) - 1ul));
+}
+
+uint GetTileActiveClusterCount(uint sliceCount, uint64_t mask) {
+    uint maskCount = BitCount64(mask);
+    return (maskCount > 0u) ? maskCount : sliceCount;
+}
+
+bool ResolveTileClusterOffset(
+    float viewSpaceDepth, float tileMinZ, float tileMaxZ, uint sliceCount,
+    uint64_t sliceMask, out uint outLocalOffset)
+{
+    outLocalOffset = 0u;
+    if (sliceCount == 0u) {
+        return false;
+    }
+
+    uint sliceIdx = GetClusterSliceIndex(viewSpaceDepth, tileMinZ, tileMaxZ, sliceCount);
+
+    // Dense slicing (DHAC, DBAC, DBBC, DBC, VFC, or transparent tiles)
+    if (sliceMask == 0ul) {
+        outLocalOffset = sliceIdx;
+        return true;
+    }
+
+    // DHBAC sparse bitmask slicing: cluster offset = number of set bits preceding sliceIdx
+    if (IsSliceBitSet(sliceIdx, sliceMask)) {
+        outLocalOffset = CountSliceBitsBefore(sliceIdx, sliceMask);
+        return true;
+    }
+
+    // Guard against +/-1 slice boundary float rounding between depth linearization and view-space reconstruction
+    if (sliceIdx > 0u && IsSliceBitSet(sliceIdx - 1u, sliceMask)) {
+        outLocalOffset = CountSliceBitsBefore(sliceIdx - 1u, sliceMask);
+        return true;
+    }
+    if (sliceIdx + 1u < sliceCount && IsSliceBitSet(sliceIdx + 1u, sliceMask)) {
+        outLocalOffset = CountSliceBitsBefore(sliceIdx + 1u, sliceMask);
+        return true;
+    }
+
+    return false;
+}
+
+uint ConstructEntityDepthMask(float minZ, float maxZ, float depthRangeMin, float depthRangeMax, float depthRangeRecip) {
+    if (maxZ < depthRangeMin || minZ > depthRangeMax) {
+        return 0u;
+    }
+
+    float startF = clamp(floor((minZ - depthRangeMin) * depthRangeRecip), 0.0, 31.0);
+    float endF   = clamp(floor((maxZ - depthRangeMin) * depthRangeRecip), 0.0, 31.0);
+
+    uint maskStart = uint(startF);
+    uint maskEnd   = max(uint(endF), maskStart);
+
+    uint lightMask = 0xFFFFFFFFu;
+    lightMask >>= (31u - (maskEnd - maskStart));
+    lightMask <<= maskStart;
+    return lightMask;
+}
+
+void GetSpotLightConeViewZRange(
+    vec3 viewSpacePos, vec3 viewSpaceDir, float range, float outerAngleCos, float outerAngleSin,
+    out float outMinZ, out float outMaxZ
+) {
+    float apexZ = -viewSpacePos.z;
+    float dz = -viewSpaceDir.z;
+    float sinAlpha = sqrt(max(1.0 - dz * dz, 0.0));
+
+    float maxFwd = (dz >= outerAngleCos)  ?  1.0 : (dz * outerAngleCos + sinAlpha * outerAngleSin);
+    float minFwd = (-dz >= outerAngleCos) ? -1.0 : (dz * outerAngleCos - sinAlpha * outerAngleSin);
+
+    outMinZ = apexZ + range * min(0.0, minFwd);
+    outMaxZ = apexZ + range * max(0.0, maxFwd);
 }
 
 #endif

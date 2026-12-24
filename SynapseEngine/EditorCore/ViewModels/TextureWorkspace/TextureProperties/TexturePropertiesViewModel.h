@@ -23,14 +23,21 @@
 namespace Syn {
     class TexturePropertiesViewModel : public IViewModel<TexturePropertiesState, TexturePropertiesIntent> {
     public:
-        TexturePropertiesViewModel(ITextureApi* textureApi);
+        explicit TexturePropertiesViewModel(ITextureApi* textureApi);
         ~TexturePropertiesViewModel() override = default;
 
         const TexturePropertiesState& GetState() const override { return _state; }
         void SyncWithEngine() override;
         void Dispatch(const TexturePropertiesIntent& intent) override;
+
+        static std::string DecodeVkFormatName(uint32_t vkFormat);
+        static bool IsSrgbFormat(uint32_t vkFormat);
+        static const char* DecodeImageTypeName(uint32_t vkImageType);
+
     private:
         ITextureApi* _textureApi = nullptr;
+        uint32_t _lastSelectedId = INVALID_TEXTURE_ID;
+        uint64_t _lastVersion = UINT64_MAX;
         TexturePropertiesState _state;
     };
 }

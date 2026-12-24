@@ -24,6 +24,7 @@
 namespace Syn
 {
     class Registry;
+    struct IPool;
 
     class SYN_API RegistryInsider
     {
@@ -33,5 +34,9 @@ namespace Syn
         static EntityID& GetEntityCounter(Registry& reg, Passkey<RegistryInsider>);
         static std::vector<EntityID>& GetFreeEntities(Registry& reg, Passkey<RegistryInsider>);
         static SparseSet& GetActiveEntities(Registry& reg, Passkey<RegistryInsider>);
+
+        static const std::vector<EntityID>& GetFreeEntities(const Registry& reg, Passkey<RegistryInsider>);
+        static const SparseSet& GetActiveEntities(const Registry& reg, Passkey<RegistryInsider>);
+        static const DataPool<IPool*>& GetPools(const Registry& reg, Passkey<RegistryInsider>);
     };
 }

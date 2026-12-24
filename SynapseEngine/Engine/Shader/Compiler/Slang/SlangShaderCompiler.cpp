@@ -36,10 +36,13 @@ namespace Syn {
         const char* searchPaths[] = { "Assets/Shaders", "Engine/Shaders" };
 
         std::vector<PreprocessorMacroDesc> macros;
-        macros.reserve(shader.defines.size());
+        macros.reserve(shader.defines.size() + 1);
         for (const auto& def : shader.defines) {
             macros.push_back({ def.c_str(), "1" });
         }
+#ifndef SYN_DIST
+        macros.push_back({ "SYN_ENABLE_GPU_STATS", "1" });
+#endif
 
         SessionDesc sessionDesc = {};
         sessionDesc.targets = &targetDesc;

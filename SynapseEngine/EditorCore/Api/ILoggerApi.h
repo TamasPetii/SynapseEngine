@@ -17,13 +17,15 @@
 #pragma once
 #include "IApi.h"
 #include "Engine/Logger/LogMessage.h"
-#include <span>
+#include <cstdint>
+#include <vector>
 
 namespace Syn {
     class ILoggerApi : public IApi {
     public:
         virtual ~ILoggerApi() = default;
-        virtual const std::vector<LogMessage>& GetLogs() const = 0;
+        virtual uint64_t GetVersion() const = 0;
+        virtual void CopyLogs(std::vector<LogMessage>& outLogs) const = 0;
         virtual void ClearLogs() = 0;
     };
 }

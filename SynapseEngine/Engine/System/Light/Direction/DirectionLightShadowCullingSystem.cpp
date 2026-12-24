@@ -47,7 +47,7 @@
 
 namespace Syn
 {
-	constexpr bool ENABLE_DEBUG_LOGGING = false;
+    constexpr bool ENABLE_DEBUG_LOGGING = false;
 
     struct LightVis {
         bool isVisible = false;
@@ -81,7 +81,7 @@ namespace Syn
             TypeInfo<AnimationSystem>::ID,
             TypeInfo<MaterialSystem>::ID,
             TypeInfo<CameraSystem>::ID,
-            TypeInfo<StaticSpatialSahSystem>::ID, 
+            TypeInfo<StaticSpatialSahSystem>::ID,
             TypeInfo<TagSystem>::ID,
             TypeInfo<PipelineOverrideSystem>::ID
         };
@@ -105,6 +105,9 @@ namespace Syn
                 shadowGroup.meshletCmds[i].groupCountX = 0;
                 shadowGroup.paddedMeshletCounts[i * 16] = 0;
             }
+#ifndef SYN_DIST
+            drawData->CpuCullingStats.dirShadow.Reset();
+#endif
             });
 
         if (settings->culling.directionLightShadowCullingDevice == CullingDeviceType::GPU) {
@@ -142,88 +145,93 @@ namespace Syn
 
         // Extract entity properties (runs exactly once per entity)
         auto withEntityData = [modelPool, transformPool, animPool, overridePool, pipeOverridePool, modelSnapshot, tagPool, animSnapshot, drawData]
-            (EntityID entity, auto&& nextFunc) {
-                if (!modelPool->Has(entity))
+        (EntityID entity, auto&& nextFunc) {
+            if (!modelPool->Has(entity))
+                return;
+
+            const auto& modelComp = modelPool->Get(entity);
+
+            if (modelComp.modelIndex == NULL_INDEX || modelComp.modelIndex >= drawData->Models.modelAllocations.Size())
+                return;
+
+            if (tagPool && tagPool->Has(entity)) {
+                const auto& tag = tagPool->Get(entity);
+
+                if (!tag.globalEnabled || !modelComp.castShadow) {
                     return;
+                }
+            }
 
-                const auto& modelComp = modelPool->Get(entity);
+            const auto& snapshotEntry = modelSnapshot[modelComp.modelIndex];
+            if (snapshotEntry.resource == nullptr || snapshotEntry.state != ResourceState::Ready)
+                return;
 
-                if (modelComp.modelIndex == NULL_INDEX || modelComp.modelIndex >= drawData->Models.modelAllocations.Size())
-                    return;
+            const auto& transformComp = transformPool->Get(entity);
+            const auto& modelAlloc = drawData->Models.modelAllocations[modelComp.modelIndex];
 
-                if (tagPool && tagPool->Has(entity)) {
-                    const auto& tag = tagPool->Get(entity);
+            bool hasAnimation = false;
+            uint32_t animFrameIndex = 0;
+            const Animation* animResource = nullptr;
 
-                    if (!tag.globalEnabled || !modelComp.castShadow) {
-                        return;
+            if (animPool && animPool->Has(entity)) {
+                const auto& animComp = animPool->Get(entity);
+                if (animComp.isReady && animComp.animationIndex != NULL_INDEX && animComp.animationIndex < animSnapshot.size()) {
+                    const auto& aSnapshotEntry = animSnapshot[animComp.animationIndex];
+                    if (aSnapshotEntry.resource != nullptr && aSnapshotEntry.state == ResourceState::Ready) {
+                        hasAnimation = true;
+                        animFrameIndex = animComp.frameIndex;
+                        animResource = static_cast<const Animation*>(aSnapshotEntry.resource.get());
                     }
                 }
+            }
 
-                const auto& snapshotEntry = modelSnapshot[modelComp.modelIndex];
-                if (snapshotEntry.resource == nullptr || snapshotEntry.state != ResourceState::Ready)
-                    return;
+            std::span<const uint32_t> overrides;
+            if (overridePool && overridePool->Has(entity)) {
+                overrides = overridePool->Get(entity).materials;
+            }
 
-                const auto& transformComp = transformPool->Get(entity);
-                const auto& modelAlloc = drawData->Models.modelAllocations[modelComp.modelIndex];
+            std::span<const uint32_t> pipeOverrides;
+            if (pipeOverridePool && pipeOverridePool->Has(entity)) {
+                pipeOverrides = pipeOverridePool->Get(entity).pipelines;
+            }
 
-                bool hasAnimation = false;
-                uint32_t animFrameIndex = 0;
-                const Animation* animResource = nullptr;
+            const StaticMesh* modelResource = static_cast<const StaticMesh*>(snapshotEntry.resource.get());
 
-                if (animPool && animPool->Has(entity)) {
-                    const auto& animComp = animPool->Get(entity);
-                    if (animComp.isReady && animComp.animationIndex != NULL_INDEX && animComp.animationIndex < animSnapshot.size()) {
-                        const auto& aSnapshotEntry = animSnapshot[animComp.animationIndex];
-                        if (aSnapshotEntry.resource != nullptr && aSnapshotEntry.state == ResourceState::Ready) {
-                            hasAnimation = true;
-                            animFrameIndex = animComp.frameIndex;
-                            animResource = static_cast<const Animation*>(aSnapshotEntry.resource.get());
-                        }
-                    }
-                }
+            // Calculate Global World Collider
+            GpuMeshCollider globalLocalCollider = modelResource->cpuData.globalCollider;
 
-                std::span<const uint32_t> overrides;
-                if (overridePool && overridePool->Has(entity)) {
-                    overrides = overridePool->Get(entity).materials;
-                }
+            if (hasAnimation) {
+                globalLocalCollider = animResource->cpuData.frameGlobalColliders[animFrameIndex];
+            }
 
-                std::span<const uint32_t> pipeOverrides;
-                if (pipeOverridePool && pipeOverridePool->Has(entity)) {
-                    pipeOverrides = pipeOverridePool->Get(entity).pipelines;
-                }
+            GpuMeshCollider worldCollider = MeshUtils::TransformCollider(globalLocalCollider, transformComp.transform);
 
-                const StaticMesh* modelResource = static_cast<const StaticMesh*>(snapshotEntry.resource.get());
+            EntityCullData data{
+                .entity = entity,
+                .transform = transformComp.transform,
+                .globalWorldCollider = worldCollider,
+                .meshCount = modelAlloc.meshAllocationCount / 4,
+                .modelResource = modelResource,
+                .modelAlloc = &modelAlloc,
+                .hasAnimation = hasAnimation,
+                .animFrameIndex = animFrameIndex,
+                .animResource = animResource,
+                .materialOverrides = overrides,
+                .pipelineOverrides = pipeOverrides
+            };
 
-                // Calculate Global World Collider
-                GpuMeshCollider globalLocalCollider = modelResource->cpuData.globalCollider;
-
-                if (hasAnimation) {
-                    globalLocalCollider = animResource->cpuData.frameGlobalColliders[animFrameIndex];
-                }
-
-                GpuMeshCollider worldCollider = MeshUtils::TransformCollider(globalLocalCollider, transformComp.transform);
-
-                EntityCullData data{
-                    .entity = entity,
-                    .transform = transformComp.transform,
-                    .globalWorldCollider = worldCollider,
-                    .meshCount = modelAlloc.meshAllocationCount / 4,
-                    .modelResource = modelResource,
-                    .modelAlloc = &modelAlloc,
-                    .hasAnimation = hasAnimation,
-                    .animFrameIndex = animFrameIndex,
-                    .animResource = animResource,
-                    .materialOverrides = overrides,
-                    .pipelineOverrides = pipeOverrides
-                };
-
-                nextFunc(data);
+            nextFunc(data);
             };
 
 
         //Mesh-level culling and indirect command dispatch
         auto cullMeshes = [settings, drawData, matTypeSnapshot, cameraComp, screenRes]
         (const EntityCullData& data, uint32_t lightIndex, uint32_t cascadeIdx, const FrustumCollider& frustum, bool parentFullyInside) {
+#ifndef SYN_DIST
+            uint32_t localVisibleMeshes = 0;
+            uint32_t localCulledFrustumMeshes = 0;
+            uint32_t localCulledSmallMeshes = 0;
+#endif
             for (uint32_t m = 0; m < data.meshCount; ++m)
             {
                 uint32_t matIdx = data.modelResource->cpuData.meshMaterialIndices[m];
@@ -244,16 +252,21 @@ namespace Syn
                 if (data.meshCount > 1)
                 {
                     GpuMeshCollider localCollider;
+                    glm::mat4 meshToWorld = data.transform;
 
+                    // Skinned colliders are already in model space; static ones are mesh-local and need the node transform.
                     if (data.hasAnimation) {
                         uint32_t frameOffset = data.animFrameIndex * data.animResource->cpuData.descriptor.globalMeshCount;
                         localCollider = data.animResource->cpuData.frameMeshColliders[frameOffset + m];
                     }
                     else {
                         localCollider = data.modelResource->cpuData.meshColliders[m];
+                        uint32_t nodeIdx = drawData->Models.meshAllocations[data.modelAlloc->meshAllocationOffset + (m * 4)].nodeIndex;
+                        if (nodeIdx < data.modelResource->cpuData.nodeTransforms.size())
+                            meshToWorld = data.transform * data.modelResource->cpuData.nodeTransforms[nodeIdx];
                     }
 
-                    worldCollider = MeshUtils::TransformCollider(localCollider, data.transform);
+                    worldCollider = MeshUtils::TransformCollider(localCollider, meshToWorld);
 
                     if (!parentFullyInside && settings->culling.enableFrustumCulling && settings->culling.enableMeshFrustumCulling)
                         isVisible = CollisionTester::IsInFrustum(worldCollider, frustum);
@@ -262,18 +275,27 @@ namespace Syn
                     worldCollider = data.globalWorldCollider;
                 }
 
-                if (isVisible)
+                if (!isVisible) {
+#ifndef SYN_DIST
+                    localCulledFrustumMeshes++;
+#endif
+                    continue;
+                }
+
                 {
                     // LOD computed from main camera view to save vertex processing in shadows
                     float screenSizePixels = CollisionTester::CalculateSphereScreenSize(
                         worldCollider.center, worldCollider.radius,
                         cameraComp.view, cameraComp.proj, cameraComp.nearPlane, screenRes);
 
-                    if (screenSizePixels < 1.0f)
+                    if (screenSizePixels < 1.0f) {
+#ifndef SYN_DIST
+                        localCulledSmallMeshes++;
+#endif
                         continue;
+                    }
 
-                    uint32_t lod = CollisionTester::CalculateLodFromScreenSize(screenSizePixels);
-                    lod = std::min(lod + SHADOW_LOD_BIAS, 3u);
+                    uint32_t lod = CollisionTester::CalculateLodFromScreenSize(screenSizePixels, settings->culling.enableDirectionLightShadowDynamicLod, SHADOW_LOD_BIAS);
 
                     uint32_t allocIndex = data.modelAlloc->meshAllocationOffset + (m * 4) + lod;
                     const auto& meshAlloc = drawData->Models.meshAllocations[allocIndex];
@@ -317,9 +339,17 @@ namespace Syn
                                     static_cast<uint32_t>(data.entity), lightIndex, cascadeIdx, lod, screenSizePixels, bufferIndex);
                             }
                         }
+#ifndef SYN_DIST
+                        localVisibleMeshes++;
+#endif
                     }
                 }
             }
+#ifndef SYN_DIST
+            if (localVisibleMeshes > 0) drawData->CpuCullingStats.dirShadow.visibleMeshes.fetch_add(localVisibleMeshes, std::memory_order_relaxed);
+            if (localCulledFrustumMeshes > 0) drawData->CpuCullingStats.dirShadow.meshesCulledFrustum.fetch_add(localCulledFrustumMeshes, std::memory_order_relaxed);
+            if (localCulledSmallMeshes > 0) drawData->CpuCullingStats.dirShadow.meshesCulledSmall.fetch_add(localCulledSmallMeshes, std::memory_order_relaxed);
+#endif
             };
 
 
@@ -329,6 +359,10 @@ namespace Syn
             EntityID lightEntity = drawData->DirectionLightShadow.visibleLights[lightIndex];
             const auto& shadowComp = shadowPool->Get(lightEntity);
 
+#ifndef SYN_DIST
+            uint32_t localVisibleModels = 0;
+            uint32_t localCulledFrustumModels = 0;
+#endif
             for (uint32_t cascadeIdx = 0; cascadeIdx < 4; ++cascadeIdx)
             {
                 IntersectionType visibility = chunkVisibilities[cascadeIdx];
@@ -336,17 +370,28 @@ namespace Syn
                 if (visibility == IntersectionType::Intersect && settings->culling.enableFrustumCulling && settings->culling.enableModelFrustumCulling) {
                     visibility = CollisionTester::IsInFrustumIntersectionType(data.globalWorldCollider, shadowComp.cascadeFrustums[cascadeIdx]);
 
-                    if (visibility == IntersectionType::Outside)
+                    if (visibility == IntersectionType::Outside) {
+#ifndef SYN_DIST
+                        localCulledFrustumModels++;
+#endif
                         continue;
+                    }
                 }
                 else if (visibility == IntersectionType::Outside) {
                     continue;
                 }
 
+#ifndef SYN_DIST
+                localVisibleModels++;
+#endif
                 bool parentFullyInside = (visibility == IntersectionType::Inside);
 
                 cullMeshes(data, lightIndex, cascadeIdx, shadowComp.cascadeFrustums[cascadeIdx], parentFullyInside);
             }
+#ifndef SYN_DIST
+            if (localVisibleModels > 0) drawData->CpuCullingStats.dirShadow.visibleModels.fetch_add(localVisibleModels, std::memory_order_relaxed);
+            if (localCulledFrustumModels > 0) drawData->CpuCullingStats.dirShadow.modelsCulledFrustum.fetch_add(localCulledFrustumModels, std::memory_order_relaxed);
+#endif
             };
 
 
@@ -397,6 +442,10 @@ namespace Syn
                     // Allocate light visibilities purely for the hot path of this specific chunk
                     std::array<LightVis, MAX_DIR_LIGHTS> lightVisibilities;
                     bool isVisibleInAnyLight = false;
+#ifndef SYN_DIST
+                    uint32_t localVisibleChunkViews = 0;
+                    uint32_t localCulledChunkViews = 0;
+#endif
 
                     for (uint32_t lightIdx = 0; lightIdx < activeShadowLightCount; ++lightIdx)
                     {
@@ -419,12 +468,24 @@ namespace Syn
                             if (visibility != IntersectionType::Outside) {
                                 lightVisibilities[lightIdx].isVisible = true;
                                 isVisibleInAnyLight = true;
+#ifndef SYN_DIST
+                                localVisibleChunkViews++;
+#endif
+                            } else {
+#ifndef SYN_DIST
+                                localCulledChunkViews++;
+#endif
                             }
                         }
                     }
 
+#ifndef SYN_DIST
+                    if (localVisibleChunkViews > 0) drawData->CpuCullingStats.dirShadow.visibleChunks.fetch_add(localVisibleChunkViews, std::memory_order_relaxed);
+                    if (localCulledChunkViews > 0) drawData->CpuCullingStats.dirShadow.chunksCulledFrustum.fetch_add(localCulledChunkViews, std::memory_order_relaxed);
+#endif
+
                     // Prune chunk entirely if no directional light cascade intersects it
-                    if (!isVisibleInAnyLight) 
+                    if (!isVisibleInAnyLight)
                         return;
 
                     // Register chunk as visible for shadow pass
@@ -468,7 +529,7 @@ namespace Syn
             auto& mainGroup = drawData->Models;
             auto& shadowGroup = drawData->DirectionLightShadow;
 
-            if (settings->culling.directionLightShadowCullingDevice == CPU )
+            if (settings->culling.directionLightShadowCullingDevice == CPU)
             {
                 // Sync CPU counters to indirect commands
                 for (uint32_t i = 0; i < mainGroup.activeTraditionalCount; ++i) {
@@ -503,7 +564,7 @@ namespace Syn
                     size_t meshletGpuOffset = tradSize;
                     shadowGroup.indirectBuffer.Write(frameIndex, shadowGroup.meshletCmds.Data(), meshletSize, meshletGpuOffset);
                 }
-            }        
+            }
             });
     }
 }

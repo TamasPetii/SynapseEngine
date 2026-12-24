@@ -17,17 +17,24 @@
 #pragma once
 #include "Engine/SynApi.h"
 #include "ISink.h"
+#include <atomic>
+#include <cstdint>
+#include <deque>
+#include <vector>
 
 namespace Syn
 {
     class SYN_API MemorySink : public ISink {
     public:
-        explicit MemorySink(size_t maxHistory = 1000);
+        explicit MemorySink(size_t maxHistory = 2000);
         void Log(const LogMessage& msg) override;
         void Clear();
-		const std::vector<LogMessage>& GetLogs() const { return _logs; }
+
+        uint64_t GetVersion() const;
+        void CopyLogs(std::vector<LogMessage>& outLogs) const;
     private:
-        std::vector<LogMessage> _logs;
+        std::deque<LogMessage> _logs;
         size_t _maxHistory;
+        std::atomic<uint64_t> _version{ 0 };
     };
 }

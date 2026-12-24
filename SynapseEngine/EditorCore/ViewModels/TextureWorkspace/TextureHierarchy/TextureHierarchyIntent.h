@@ -15,6 +15,7 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
+#include "TextureHierarchyState.h"
 #include <string>
 #include <variant>
 #include <cstdint>
@@ -30,9 +31,24 @@ namespace Syn {
 
     struct TextureRefreshIntent {};
 
+    struct TextureSetViewModeIntent {
+        TextureViewMode mode;
+    };
+
+    struct TextureSetThumbnailSizeIntent {
+        float size;
+    };
+
+    struct TextureSetSortModeIntent {
+        TextureSortMode mode;
+    };
+
     using TextureHierarchyIntent = std::variant<
         TextureSelectIntent,
         TextureSetSearchQueryIntent,
-        TextureRefreshIntent
+        TextureRefreshIntent,
+        TextureSetViewModeIntent,
+        TextureSetThumbnailSizeIntent,
+        TextureSetSortModeIntent
     >;
 }

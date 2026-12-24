@@ -71,7 +71,7 @@ namespace Syn
         MeshInstanceDescriptor desc{};
         desc.meshIndex = 0;
         desc.nodeIndex = 0;
-        desc.parentNodeIndex = UINT16_MAX;
+        desc.parentNodeIndex = UINT32_MAX;
         desc.vertexCount = static_cast<uint32_t>(model.meshes[0].vertices.size());
         desc.indexCount = static_cast<uint32_t>(model.meshes[0].indices.size());
         model.meshNodeDescriptors.push_back(desc);

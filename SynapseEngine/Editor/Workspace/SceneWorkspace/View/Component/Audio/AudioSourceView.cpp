@@ -15,71 +15,92 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #include "AudioSourceView.h"
-#include "Editor/Manager/EditorIcons.h" 
-#include "Editor/Widgets/CardWidget.h"
-#include "Editor/Widgets/PropertyGrid.h"
-#include <imgui.h>
+#include "Editor/Widgets/UiWidgets.h"
 
-namespace Syn {
-
+namespace Syn
+{
     void AudioSourceView::Draw(AudioSourceViewModel& vm) {
         AudioSourceState state = vm.GetState();
-
         if (!state.hasComponent) return;
 
-        constexpr const char* CardTitle = "Audio Source";
+        UI::PropertyCard({
+            .title = keys.inspector.audio_source.card,
+            .icon  = UI::Icon::Audio,
+        }, [&](UI::PropertyScope& g) {
+            g.DragInt({
+                .label    = keys.inspector.audio_source.sound_index,
+                .value    = static_cast<int>(state.soundIndex),
+                .speed    = 1.0f,
+                .min      = 0,
+                .max      = 10000,
+                .onChange = [&](int v) { vm.Dispatch(SetAudioSourceSoundIndexIntent{ static_cast<uint32_t>(v) }); },
+            });
 
-        if (Syn::UI::BeginCard(CardTitle, SYN_ICON_AUDIO, _isCardOpen))
-        {
-            if (Syn::UI::BeginPropertyGrid("AudioSourceGrid"))
-            {
-                Syn::UI::BeginProperty("Sound Index");
-                int soundIndexInt = static_cast<int>(state.soundIndex);
-                if (ImGui::DragInt("##SoundIndex", &soundIndexInt, 1.0f, 0, 10000)) {
-                    vm.Dispatch(SetAudioSourceSoundIndexIntent{ static_cast<uint32_t>(soundIndexInt) });
-                }
+            g.Separator();
 
-                Syn::UI::PropertySeparator();
+            g.Checkbox({
+                .label    = keys.inspector.audio_source.play,
+                .value    = state.play,
+                .onChange = [&](bool v) { vm.Dispatch(SetAudioSourcePlayIntent{ v }); },
+            });
 
-                Syn::UI::BeginProperty("Play");
-                bool playState = state.play;
-                if (ImGui::Checkbox("##Play", &playState)) {
-                    vm.Dispatch(SetAudioSourcePlayIntent{ playState });
-                }
+            g.Checkbox({
+                .label    = keys.inspector.audio_source.loop,
+                .value    = state.loop,
+                .onChange = [&](bool v) { vm.Dispatch(SetAudioSourceLoopIntent{ v }); },
+            });
 
-                Syn::UI::BeginProperty("Loop");
-                bool loopState = state.loop;
-                if (ImGui::Checkbox("##Loop", &loopState)) {
-                    vm.Dispatch(SetAudioSourceLoopIntent{ loopState });
-                }
+            g.Checkbox({
+                .label    = keys.inspector.audio_source.spatialized,
+                .value    = state.isSpatialized,
+                .onChange = [&](bool v) { vm.Dispatch(SetAudioSourceIsSpatializedIntent{ v }); },
+            });
 
-                Syn::UI::BeginProperty("Spatialized");
-                bool spatializedState = state.isSpatialized;
-                if (ImGui::Checkbox("##Spatialized", &spatializedState)) {
-                    vm.Dispatch(SetAudioSourceIsSpatializedIntent{ spatializedState });
-                }
+            g.Separator();
 
-                Syn::UI::PropertySeparator();
+            g.DragFloat({
+                .label         = keys.inspector.audio_source.volume,
+                .value         = state.volume,
+                .speed         = 0.01f,
+                .min           = 0.0f,
+                .max           = 1.0f,
+                .format        = "%.2f",
+                .onChange      = [&](float v) { vm.Dispatch(SetAudioSourceVolumeIntent{ v, true }); },
+                .onDeactivated = [&](float v) { vm.Dispatch(SetAudioSourceVolumeIntent{ v, false }); },
+            });
 
-                if (Syn::UI::PropertyDragFloat("Volume", state.volume, 0.01f, 0.0f, 1.0f, "%.2f")) {
-                    vm.Dispatch(SetAudioSourceVolumeIntent{ state.volume, !ImGui::IsItemDeactivatedAfterEdit() });
-                }
+            g.DragFloat({
+                .label         = keys.inspector.audio_source.pitch,
+                .value         = state.pitch,
+                .speed         = 0.01f,
+                .min           = 0.1f,
+                .max           = 3.0f,
+                .format        = "%.2f",
+                .onChange      = [&](float v) { vm.Dispatch(SetAudioSourcePitchIntent{ v, true }); },
+                .onDeactivated = [&](float v) { vm.Dispatch(SetAudioSourcePitchIntent{ v, false }); },
+            });
 
-                if (Syn::UI::PropertyDragFloat("Pitch", state.pitch, 0.01f, 0.1f, 3.0f, "%.2f")) {
-                    vm.Dispatch(SetAudioSourcePitchIntent{ state.pitch, !ImGui::IsItemDeactivatedAfterEdit() });
-                }
+            g.DragFloat({
+                .label         = keys.inspector.audio_source.min_distance,
+                .value         = state.minDistance,
+                .speed         = 0.1f,
+                .min           = 0.0f,
+                .max           = 10000.0f,
+                .format        = "%.2f",
+                .onChange      = [&](float v) { vm.Dispatch(SetAudioSourceMinDistanceIntent{ v, true }); },
+                .onDeactivated = [&](float v) { vm.Dispatch(SetAudioSourceMinDistanceIntent{ v, false }); },
+            });
 
-                if (Syn::UI::PropertyDragFloat("Min Distance", state.minDistance, 0.1f, 0.0f, 10000.0f, "%.2f")) {
-                    vm.Dispatch(SetAudioSourceMinDistanceIntent{ state.minDistance, !ImGui::IsItemDeactivatedAfterEdit() });
-                }
-
-                if (Syn::UI::PropertyDragFloat("Max Distance", state.maxDistance, 0.1f, 0.0f, 10000.0f, "%.2f")) {
-                    vm.Dispatch(SetAudioSourceMaxDistanceIntent{ state.maxDistance, !ImGui::IsItemDeactivatedAfterEdit() });
-                }
-
-                Syn::UI::EndPropertyGrid();
-            }
-        }
-        Syn::UI::EndCard();
+            g.DragFloat({
+                .label         = keys.inspector.audio_source.max_distance,
+                .value         = state.maxDistance,
+                .speed         = 0.1f,
+                .min           = 0.0f,
+                .max           = 10000.0f,
+                .format        = "%.2f",
+                .onChange      = [&](float v) { vm.Dispatch(SetAudioSourceMaxDistanceIntent{ v, true }); },
+                .onDeactivated = [&](float v) { vm.Dispatch(SetAudioSourceMaxDistanceIntent{ v, false }); },
+            });
+        });
     }
 }

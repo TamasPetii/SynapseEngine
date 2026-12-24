@@ -24,89 +24,27 @@ namespace Syn {
     void MaterialPropertiesViewModel::SyncWithEngine() {
         if (!_materialApi) return;
 
-        uint32_t selectedId = _materialApi->GetSelectedMaterial();
-
-        if (selectedId == 0xFFFFFFFF) {
+        const uint32_t selectedId = _materialApi->GetSelectedMaterial();
+        if (selectedId == INVALID_MATERIAL_ID) {
             _state.hasSelection = false;
+            _state.selectedMaterialId = INVALID_MATERIAL_ID;
             return;
         }
 
-        Material matData;
+        RefreshTextureCatalogIfNeeded();
+
+        Material matData{};
         if (_materialApi->GetMaterialData(selectedId, matData)) {
             _state.hasSelection = true;
-            _state.selectedMaterialId = selectedId;
-            _state.materialName = _materialApi->GetMaterialName(selectedId);
+            if (_state.selectedMaterialId != selectedId || _state.materialName.empty()) {
+                _state.selectedMaterialId = selectedId;
+                _state.materialName = _materialApi->GetMaterialName(selectedId);
+            }
             _state.materialData = matData;
-
-            _state.availableTextures.clear();
-            auto texs = _textureApi ? _textureApi->GetAllTextures() : std::vector<TextureItemData>();
-            for (const auto& t : texs) {
-                _state.availableTextures.push_back({ t.id, t.name });
-            }
-
-            _state.availableSamplers.clear();
-            auto samps = _textureApi ? _textureApi->GetAllSamplers() : std::vector<SamplerItemData>();
-            for (const auto& s : samps) {
-                _state.availableSamplers.push_back({ s.id, s.name });
-            }
-
-            auto getTexName = [&](uint32_t id) -> std::string {
-                if (id == 0xFFFFFFFF) return "None";
-                for (const auto& t : texs) {
-                    if (t.id == id) return t.name;
-                }
-                return "Unknown";
-                };
-
-            auto getSamplerName = [&](uint32_t id) -> std::string {
-                if (id == 0xFFFFFFFF || id == 0xFF) return "Default";
-                for (const auto& s : samps) {
-                    if (s.id == id) return s.name;
-                }
-                return "Unknown";
-                };
-
-            _state.albedoName = getTexName(matData.albedoTexture);
-            _state.albedoSamplerName = getSamplerName(matData.albedoSampler);
-
-            _state.normalName = getTexName(matData.normalTexture);
-            _state.normalSamplerName = getSamplerName(matData.normalSampler);
-
-            _state.metalnessName = getTexName(matData.metalnessTexture);
-            _state.metalnessSamplerName = getSamplerName(matData.metalnessSampler);
-
-            _state.roughnessName = getTexName(matData.roughnessTexture);
-            _state.roughnessSamplerName = getSamplerName(matData.roughnessSampler);
-
-            _state.metallicRoughnessName = getTexName(matData.metallicRoughnessTexture);
-            _state.metallicRoughnessSamplerName = getSamplerName(matData.metallicRoughnessSampler);
-
-            _state.emissiveName = getTexName(matData.emissiveTexture);
-            _state.emissiveSamplerName = getSamplerName(matData.emissiveSampler);
-
-            _state.aoName = getTexName(matData.ambientOcclusionTexture);
-            _state.aoSamplerName = getSamplerName(matData.ambientOcclusionSampler);
-
-            _state.opacityName = getTexName(matData.opacityTexture);
-            _state.opacitySamplerName = getSamplerName(matData.opacitySampler);
-
-            _state.clearcoatName = getTexName(matData.clearcoatTexture);
-            _state.clearcoatSamplerName = getSamplerName(matData.clearcoatSampler);
-
-            _state.clearcoatRoughnessName = getTexName(matData.clearcoatRoughnessTexture);
-            _state.clearcoatRoughnessSamplerName = getSamplerName(matData.clearcoatRoughnessSampler);
-
-            _state.clearcoatNormalName = getTexName(matData.clearcoatNormalTexture);
-            _state.clearcoatNormalSamplerName = getSamplerName(matData.clearcoatNormalSampler);
-
-            _state.specularName = getTexName(matData.specularTexture);
-            _state.specularSamplerName = getSamplerName(matData.specularSampler);
-
-            _state.specularColorName = getTexName(matData.specularColorTexture);
-            _state.specularColorSamplerName = getSamplerName(matData.specularColorSampler);
-        }
-        else {
+            RefreshSlotDisplays();
+        } else {
             _state.hasSelection = false;
+            _state.selectedMaterialId = INVALID_MATERIAL_ID;
         }
     }
 
@@ -115,11 +53,87 @@ namespace Syn {
             using T = std::decay_t<decltype(arg)>;
 
             if constexpr (std::is_same_v<T, UpdateMaterialPropertyIntent>) {
-                if (_state.hasSelection) {
+                if (_state.hasSelection && _materialApi) {
                     _materialApi->UpdateMaterialData(_state.selectedMaterialId, arg.updatedMaterial);
                     _state.materialData = arg.updatedMaterial;
+                    RefreshSlotDisplays();
                 }
             }
-            }, intent);
+        }, intent);
+    }
+
+    void MaterialPropertiesViewModel::RefreshTextureCatalogIfNeeded() {
+        if (!_textureApi) return;
+
+        const uint64_t currentVersion = _textureApi->GetVersion();
+        if (currentVersion == _lastTextureCatalogVersion && !_state.availableSamplers.empty()) {
+            return;
+        }
+        _lastTextureCatalogVersion = currentVersion;
+
+        _state.availableTextures.clear();
+        const auto texs = _textureApi->GetAllTextures();
+        _state.availableTextures.reserve(texs.size());
+        for (const auto& t : texs) {
+            _state.availableTextures.push_back({ t.id, t.name, t.handle });
+        }
+
+        _state.availableSamplers.clear();
+        const auto samps = _textureApi->GetAllSamplers();
+        _state.availableSamplers.reserve(samps.size());
+        for (const auto& s : samps) {
+            _state.availableSamplers.push_back({ s.id, s.name });
+        }
+    }
+
+    void MaterialPropertiesViewModel::RefreshSlotDisplays() {
+        const Material& m = _state.materialData;
+        auto setSlot = [&](MaterialTextureSlot slot, uint32_t texId, uint32_t sampId) {
+            _state.textureSlots[static_cast<size_t>(slot)] = BuildSlotDisplay(texId, sampId);
+        };
+
+        setSlot(MaterialTextureSlot::Albedo,             m.albedoTexture,             m.albedoSampler);
+        setSlot(MaterialTextureSlot::Normal,             m.normalTexture,             m.normalSampler);
+        setSlot(MaterialTextureSlot::Metalness,          m.metalnessTexture,          m.metalnessSampler);
+        setSlot(MaterialTextureSlot::Roughness,          m.roughnessTexture,          m.roughnessSampler);
+        setSlot(MaterialTextureSlot::MetallicRoughness,  m.metallicRoughnessTexture,  m.metallicRoughnessSampler);
+        setSlot(MaterialTextureSlot::Emissive,           m.emissiveTexture,           m.emissiveSampler);
+        setSlot(MaterialTextureSlot::AmbientOcclusion,   m.ambientOcclusionTexture,   m.ambientOcclusionSampler);
+        setSlot(MaterialTextureSlot::Opacity,            m.opacityTexture,            m.opacitySampler);
+        setSlot(MaterialTextureSlot::Clearcoat,          m.clearcoatTexture,          m.clearcoatSampler);
+        setSlot(MaterialTextureSlot::ClearcoatRoughness, m.clearcoatRoughnessTexture, m.clearcoatRoughnessSampler);
+        setSlot(MaterialTextureSlot::ClearcoatNormal,    m.clearcoatNormalTexture,    m.clearcoatNormalSampler);
+        setSlot(MaterialTextureSlot::Specular,           m.specularTexture,           m.specularSampler);
+        setSlot(MaterialTextureSlot::SpecularColor,      m.specularColorTexture,      m.specularColorSampler);
+    }
+
+    TextureSlotDisplay MaterialPropertiesViewModel::BuildSlotDisplay(uint32_t texId, uint32_t sampId) const {
+        TextureSlotDisplay slot{};
+
+        if (texId != INVALID_TEXTURE_ID) {
+            slot.textureName = "Unknown";
+            for (const auto& t : _state.availableTextures) {
+                if (t.id == texId) {
+                    slot.textureName = t.name;
+                    slot.previewHandle = t.handle;
+                    break;
+                }
+            }
+            if (slot.previewHandle == InvalidTextureHandle && _textureApi) {
+                slot.previewHandle = _textureApi->GetTextureHandle(texId);
+            }
+        }
+
+        if (sampId != INVALID_SAMPLER_ID && sampId != INVALID_SAMPLER_INDEX) {
+            slot.samplerName = "Unknown";
+            for (const auto& s : _state.availableSamplers) {
+                if (s.id == sampId) {
+                    slot.samplerName = s.name;
+                    break;
+                }
+            }
+        }
+
+        return slot;
     }
 }

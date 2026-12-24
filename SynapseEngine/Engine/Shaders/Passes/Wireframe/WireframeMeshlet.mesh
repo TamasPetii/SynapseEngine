@@ -68,6 +68,7 @@ void main() {
     uint globalMeshletIdx = submeshDraw.meshletOffset + localMeshletID;
     GpuMeshletDescriptor meshlet = GET_MESHLET_DESC(addrs.meshletDescriptors, globalMeshletIdx);
     GpuMeshletCollider collider = GET_MESHLET_COLLIDER(addrs.meshletColliders, globalMeshletIdx);
+    bool hasAnimation = false;
 
     // 5. Evaluate Animation frame collider if applicable
     if (ctx.animationSparseMapBufferAddr != 0) {
@@ -80,9 +81,16 @@ void main() {
                 if (animAddrs.isReady == 1) {
                     uint frameOffset = animComp.frameIndex * animAddrs.descriptor.globalMeshletCount;
                     collider = GET_MESHLET_COLLIDER(animAddrs.frameMeshletColliders, frameOffset + globalMeshletIdx);
+                    hasAnimation = true;
                 }
             }
         }
+    }
+
+    // Static colliders are in mesh local space, skinned ones are already in model space.
+    mat4 meshletToWorld = transform.transform;
+    if (!hasAnimation) {
+        meshletToWorld = transform.transform * GET_NODE_TRANSFORM(addrs.nodeTransforms, desc.nodeIndex).globalTransform;
     }
 
     vec3 debugColor = idToColor(entityId ^ globalMeshletIdx);
@@ -127,7 +135,7 @@ void main() {
             localPos = centerPos + (rot * scaledPos);
         }
 
-        vec3 worldPos = (transform.transform * vec4(localPos, 1.0)).xyz;
+        vec3 worldPos = (meshletToWorld * vec4(localPos, 1.0)).xyz;
 
         gl_MeshVerticesEXT[i].gl_Position = camera.viewProjVulkan * vec4(worldPos, 1.0);
         outColor[i] = vec4(debugColor, 1.0);

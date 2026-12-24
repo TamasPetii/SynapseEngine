@@ -33,11 +33,15 @@ namespace Syn {
         RenderTargetManager& operator=(const RenderTargetManager&) = delete;
 
         void CreateGroup(const std::string& name);
-        void AddAttachment(const std::string& groupName, const std::string& attachmentName, const Vk::ImageConfig& config);
+        void AddAttachment(const std::string& groupName, const std::string& attachmentName, const Vk::ImageConfig& config, bool enabled = true);
 
         Vk::RenderTargetGroup* GetGroup(const std::string& name, uint32_t frameIndex) const;
+        std::vector<std::string> GetGroupNames() const;
+        uint32_t GetFramesInFlight() const { return _framesInFlight; }
 
         void Resize(uint32_t frameIndex, uint32_t width, uint32_t height);
+        void ResizeAll(uint32_t width, uint32_t height);
+        bool ConfigureAttachmentAll(const std::string& groupName, const std::string& attachmentName, bool enabled, VkSampleCountFlagBits samples = VK_SAMPLE_COUNT_1_BIT);
 
         void RemoveGroup(const std::string& name);
     private:

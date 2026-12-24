@@ -17,6 +17,10 @@
 #pragma once
 #include "Editor/Workspace/IView.h"
 #include "EditorCore/ViewModels/MaterialWorkspace/MaterialGraph/MaterialGraphViewModel.h"
+#include <imgui.h>
+#include <cstdint>
+#include <glm/glm.hpp>
+#include <string>
 
 namespace ax {
     namespace NodeEditor {
@@ -37,11 +41,51 @@ namespace Syn {
         MaterialGraphView& operator=(MaterialGraphView&& other) noexcept;
 
         void Draw(MaterialGraphViewModel& vm) override;
+
     private:
-        const char* GetPinName(GraphPinType type);
-        void DrawMaterialNode(const GraphNodeData& node);
-        void DrawTextureNode(const GraphNodeData& node);
+        void ApplyNodeEditorStyle();
+        void RenderTopBar(MaterialGraphViewModel& vm, const MaterialGraphState& state);
+        void RenderCanvasInteractions(MaterialGraphViewModel& vm);
+        void RenderSuspendedOverlays(MaterialGraphViewModel& vm, const MaterialGraphState& state);
+
+        void DrawMaterialNode(MaterialGraphViewModel& vm, const GraphNodeData& node, const MaterialGraphState& state);
+        void DrawTextureNode(MaterialGraphViewModel& vm, const GraphNodeData& node);
+        void DrawColorNode(MaterialGraphViewModel& vm, const GraphNodeData& node);
+        void DrawScalarNode(MaterialGraphViewModel& vm, const GraphNodeData& node);
+
+        void DrawInputPinRow(const GraphPinData& pin, bool connected, const MaterialGraphState& state,
+            const ImVec2& contentStart, float nodeWidth) const;
+        void DrawOutputPinRow(const GraphPinData& pin, bool connected, const ImVec4& accentCol,
+            const ImVec2& contentStart, float nodeWidth) const;
+        void DrawPinSocket(const ImVec2& center, const ImVec4& color, bool connected) const;
+
+        void RenderAddNodeMenuItems(MaterialGraphViewModel& vm, const MaterialGraphState& state,
+            const glm::vec2& spawnPos, GraphID autoConnectPinId);
+
+        static ImVec4 GetPinColor(GraphPinType type, GraphPinDataType dataType);
+        static ImVec4 GetDataTypeColor(GraphPinDataType dataType);
+
     private:
         ax::NodeEditor::EditorContext* _context = nullptr;
+
+        uint64_t _lastLayoutRevision = 0;
+        bool _pendingFitView = false;
+        glm::vec2 _visibleCanvasCenter{ 260.0f, 180.0f };
+        int _toolbarSpawnCascade = 0;
+
+        // Deferred popups (rendered inside ed::Suspend() for exact screen-space coordinates)
+        GraphID _contextNodeId = 0;
+        GraphID _contextLinkId = 0;
+        GraphID _contextPinId = 0;
+        GraphID _newNodeSourcePinId = 0;
+        glm::vec2 _popupSpawnCanvasPos{ 120.0f, 120.0f };
+
+        GraphID _texturePickerNodeId = 0;
+        GraphID _colorPickerNodeId = 0;
+        bool _openBgContextPopup = false;
+        bool _openTexturePickerPopup = false;
+        bool _openColorPickerPopup = false;
+
+        std::string _texSearchQuery;
     };
 }

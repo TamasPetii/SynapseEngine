@@ -17,16 +17,22 @@
 #pragma once
 #include "Editor/Workspace/IView.h"
 #include "EditorCore/ViewModels/MaterialWorkspace/MaterialHierarchy/MaterialHierarchyViewModel.h"
-#include <unordered_map>
 #include <string>
 
-namespace Syn {
-    class MaterialHierarchyView : public IView<MaterialHierarchyViewModel> {
+namespace Syn
+{
+    class MaterialHierarchyView : public IView<MaterialHierarchyViewModel>
+    {
     public:
         void Draw(MaterialHierarchyViewModel& vm) override;
+
     private:
-        void RenderTopBar(MaterialHierarchyViewModel& vm);
+        void DrawCreateMaterialModal(MaterialHierarchyViewModel& vm);
+        void DrawMaterialTooltip(const MaterialNode& node) const;
+        void DrawMaterialContextMenu(MaterialHierarchyViewModel& vm, const MaterialNode& node) const;
+
     private:
-        std::unordered_map<std::string, bool> _cardStates;
+        bool _openCreateModal = false;
+        std::string _newMaterialName;
     };
 }

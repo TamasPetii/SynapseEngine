@@ -26,10 +26,13 @@
 #define PIPELINE_COUNT 2u
 
 #define MATERIAL_RENDER_COUNT 8u
+#define MESH_CULL_BATCH_SIZE  32u
 
 struct VisibleModelData { 
     uint entityId; 
     uint modelIndex;
+    uint meshStartOffset;
+    uint padding;
 };
 
 struct ModelAllocationInfo { 
@@ -41,7 +44,9 @@ struct ModelAllocationInfo {
 
 struct MeshAllocationInfo { 
     uint descriptorIndex; 
-    uint padding[3]; 
+    uint nodeIndex;
+    uint colliderIndex;
+    uint padding;
     uint indirectIndices[PIPELINE_COUNT][MATERIAL_RENDER_COUNT];
     uint instanceOffsets[PIPELINE_COUNT][MATERIAL_RENDER_COUNT];
     uint activeTypes[PIPELINE_COUNT][MATERIAL_RENDER_COUNT];

@@ -16,9 +16,13 @@
 
 #version 460
 #extension GL_GOOGLE_include_directive : require
+#extension GL_KHR_shader_subgroup_basic : require
+#extension GL_KHR_shader_subgroup_arithmetic : require
+#extension GL_KHR_shader_subgroup_ballot : require
 
 #include "../../../Includes/Core.glsl"
 #include "../../../Includes/Common/FrameGlobalContext.glsl"
+#include "../../../Includes/Common/GpuFrameStats.glsl"
 #include "../../../Includes/Common/Camera.glsl"
 #include "../../../Includes/Common/Transform.glsl"
 #include "../../../Includes/Common/Model.glsl"
@@ -47,10 +51,12 @@ void main() {
     uint jobIndex = gl_WorkGroupID.x;
     uint localThreadId = gl_LocalInvocationID.x;
 
-    // 1. Boundary check against the deferred model count
-    if (jobIndex >= GET_DISPATCH_CMD(ctx.pointLightShadowModelCountBufferAddr).groupCountX) return;
+    // 1. Boundary check against the deferred batch count
+    uint maxVisibleBatches = ctx.maxMeshCullingBatches * ctx.pointLightShadowMultiplier;
+    uint jobCount = min(GET_DISPATCH_CMD(ctx.pointLightShadowModelCountBufferAddr).groupCountX, maxVisibleBatches);
+    if (jobIndex >= jobCount) return;
 
-    // 2. Fetch the deferred model data and unpack the payload
+    // 2. Fetch the deferred model batch data and unpack the payload
     VisibleModelData modelData = GET_VISIBLE_MODEL(ctx.pointLightShadowModelVisibleIndexBufferAddr, jobIndex);
 
     uint pureEntityId = modelData.entityId & 0x7FFFFFFF;
@@ -59,7 +65,11 @@ void main() {
     uint pureModelIndex = modelData.modelIndex & 0xFFFFFu;
     uint lightIdx = (modelData.modelIndex >> 20) & 0xFFFu;
 
-    // 3. Resolve Transform, Camera & Model Addresses
+    GpuModelAddresses addrs = GET_MODEL_ADDRESSES(ctx.modelAddressBufferAddr, pureModelIndex);
+    uint m = modelData.meshStartOffset + localThreadId;
+    if (m >= addrs.meshCount) return;
+
+    // 3. Resolve Transform, Camera & Model Allocations
     uint transformIdx = GET_SPARSE_INDEX(ctx.transformSparseMapBufferAddr, pureEntityId);
     TransformComponent transform = GET_TRANSFORM(ctx.transformBufferAddr, transformIdx);
 
@@ -67,7 +77,6 @@ void main() {
     CameraComponent camera = GET_CAMERA(ctx.cameraBufferAddr, cameraIdx);
 
     ModelAllocationInfo mAlloc = GET_MODEL_ALLOC(ctx.globalModelAllocationBufferAddr, pureModelIndex);
-    GpuModelAddresses addrs = GET_MODEL_ADDRESSES(ctx.modelAddressBufferAddr, pureModelIndex);
 
     uint sparseIdx = GET_SPARSE_INDEX(ctx.modelSparseMapBufferAddr, pureEntityId);
     ModelComponent modelComp = GET_MODEL_COMP(ctx.modelBufferAddr, sparseIdx);
@@ -99,61 +108,72 @@ void main() {
 
     vec2 screenRes = vec2(ctx.screenWidth, ctx.screenHeight);
     float cameraNear = GET_CAMERA_NEAR(camera);
+    uint maxSortInstances = ctx.totalAllocatedInstances * ctx.pointLightShadowMultiplier;
 
-    // 6. Collaborative Loop: Process all meshes
-    for (uint m = localThreadId; m < addrs.meshCount; m += gl_WorkGroupSize.x) {    
-        
-        uint matIdx = GET_MATERIAL_INDEX(ctx.materialLookupBufferAddr, modelComp.materialOffset + m);
-        Material mat = GET_MATERIAL(ctx.materialBufferAddr, matIdx);
+    // 6. Native 1:1 Mesh Processing (no loop)
+    uint matIdx = GET_MATERIAL_INDEX(ctx.materialLookupBufferAddr, modelComp.materialOffset + m);
+    Material mat = GET_MATERIAL(ctx.materialBufferAddr, matIdx);
+    uint matType = GetMaterialRenderType(mat);
 
-        uint matType = GetMaterialRenderType(mat);
+    MeshAllocationInfo baseAlloc = GET_MESH_ALLOC(ctx.globalMeshAllocationBufferAddr, mAlloc.meshAllocationOffset + (m * 4));
 
-        GpuMeshCollider localMeshCollider = GET_MESH_COLLIDER(addrs.meshColliders, m);
+    GpuMeshCollider localMeshCollider;
+    mat4 meshToWorld = transform.transform;
 
-        if (hasAnimation) {
-            uint frameOffset = animFrameIndex * animAddrs.descriptor.globalMeshCount;
-            localMeshCollider = GET_MESH_COLLIDER(animAddrs.frameMeshColliders, frameOffset + m);
+    // Skinned colliders are already in model space, the node transform is part of the bone matrices.
+    if (hasAnimation) {
+        uint frameOffset = animFrameIndex * animAddrs.descriptor.globalMeshCount;
+        localMeshCollider = GET_MESH_COLLIDER(animAddrs.frameMeshColliders, frameOffset + m);
+    } else {
+        localMeshCollider = GET_MESH_COLLIDER(addrs.meshColliders, baseAlloc.colliderIndex);
+        meshToWorld = transform.transform * GET_NODE_TRANSFORM(addrs.nodeTransforms, baseAlloc.nodeIndex).globalTransform;
+    }
+
+    GpuMeshCollider worldCollider = TransformCollider(localMeshCollider, meshToWorld);
+
+    // 7. Composite Frustum Culling (Skip if parent model was fully inside)
+    uint visibility = parentFullyInside ? INTERSECTION_INSIDE : INTERSECTION_INTERSECT;
+    if (!parentFullyInside && ctx.enableMeshFrustumCulling == 1) {
+        visibility = TestSphere(worldCollider, lightCollider.center, lightCollider.radius);
+        if (visibility == INTERSECTION_OUTSIDE) {
+            SYN_STAT_ADD_SUBGROUP(ctx, pointShadow, meshesCulledFrustum, 1u);
+            return;
         }
+    }
 
-        GpuMeshCollider worldCollider = TransformCollider(localMeshCollider, transform.transform);
+    // 8. Face Visibility (6-way Bitmask)
+    uint faceMask = GetPointLightFaceVisibilityMask(worldCollider.center, worldCollider.radius, lightCollider.center);
+    if (faceMask == 0u) return;
 
-        // 7. Composite Frustum Culling (Skip if parent model was fully inside)
-        uint visibility = parentFullyInside ? INTERSECTION_INSIDE : INTERSECTION_INTERSECT;
-        if (!parentFullyInside && ctx.enableMeshFrustumCulling == 1) {
-            visibility = TestSphere(worldCollider, lightCollider.center, lightCollider.radius);
-            if (visibility == INTERSECTION_OUTSIDE) continue;
-        }
+    // 9. Zero Triangle Culling (LOD check via Main Camera)
+    float mainCamScreenSize = CalculateSphereScreenSizePerspective(worldCollider.center, worldCollider.radius, camera.view, camera.proj, cameraNear, screenRes);
+    if (mainCamScreenSize < 1.0) {
+        SYN_STAT_ADD_SUBGROUP(ctx, pointShadow, meshesCulledSmall, 1u);
+        return;
+    }
 
-        // 8. Face Visibility (6-way Bitmask)
-        uint faceMask = GetPointLightFaceVisibilityMask(worldCollider.center, worldCollider.radius, lightCollider.center);
-        if (faceMask == 0u) continue;
+    uint lod = CalculateLodFromScreenSize(mainCamScreenSize, ctx.enablePointLightShadowDynamicLod, ctx.pointLightShadowLodBias);
 
-        // 9. Zero Triangle Culling (LOD check via Main Camera)
-        float mainCamScreenSize = CalculateSphereScreenSizePerspective(worldCollider.center, worldCollider.radius, camera.view, camera.proj, cameraNear, screenRes);
-        if (mainCamScreenSize < 1.0) continue;
+    // 10. Emit to Radix Sort Buffers
+    MeshAllocationInfo meshAlloc = GET_MESH_ALLOC(ctx.globalMeshAllocationBufferAddr, mAlloc.meshAllocationOffset + (m * 4) + lod);
+    uint pipeIdx = GET_PIPELINE_INDEX(ctx.pipelineLookupBufferAddr, modelComp.pipelineOffset + m);
 
-        uint rawLod = CalculateLodFromScreenSize(mainCamScreenSize);
-        uint lod = min(rawLod + ctx.pointLightShadowLodBias, 3u);
+    if (meshAlloc.activeTypes[pipeIdx][matType] == 1) 
+    {    
+        uint indirectIdx = meshAlloc.indirectIndices[pipeIdx][matType];
+        uint isMeshlet = (pipeIdx == PIPELINE_MESHLET) ? 1u : 0u;
 
-        // 10. Emit to Radix Sort Buffers
-        MeshAllocationInfo meshAlloc = GET_MESH_ALLOC(ctx.globalMeshAllocationBufferAddr, mAlloc.meshAllocationOffset + (m * 4) + lod);
-        uint pipeIdx = GET_PIPELINE_INDEX(ctx.pipelineLookupBufferAddr, modelComp.pipelineOffset + m);
+        uint drawCallKey = (isMeshlet << 31) | (indirectIdx & 0x7FFFFFFF);
+        uint entityData = pureEntityId;
+        entityData = SET_BIT_TO(entityData, 31, visibility == INTERSECTION_INSIDE);
 
-        if (meshAlloc.activeTypes[pipeIdx][matType] == 1) 
-        {    
-            uint indirectIdx = meshAlloc.indirectIndices[pipeIdx][matType];
-            uint isMeshlet = (pipeIdx == PIPELINE_MESHLET) ? 1u : 0u;
+        for (uint f = 0; f < 6; ++f) {
+            if ((faceMask & (1u << f)) != 0u) {
+                uint lightDataPacked = (f << 29) | (lightIdx & 0x1FFFFFFF);
+                uvec2 gpuPayload = uvec2(entityData, lightDataPacked);
 
-            uint drawCallKey = (isMeshlet << 31) | (indirectIdx & 0x7FFFFFFF);
-            uint entityData = pureEntityId;
-            entityData = SET_BIT_TO(entityData, 31, visibility == INTERSECTION_INSIDE);
-
-            for (uint f = 0; f < 6; ++f) {
-                if ((faceMask & (1u << f)) != 0u) {
-                    uint lightDataPacked = (f << 29) | (lightIdx & 0x1FFFFFFF);
-                    uvec2 gpuPayload = uvec2(entityData, lightDataPacked);
-
-                    uint sortSlot = atomicAdd(GET_POINT_VISIBLE_COUNT_DATA(ctx.pointLightShadowVisibleMeshCountBufferAddr), 1);
+                uint sortSlot = atomicAdd(GET_POINT_VISIBLE_COUNT_DATA(ctx.pointLightShadowVisibleMeshCountBufferAddr), 1);
+                if (sortSlot < maxSortInstances) {
                     GET_POINT_DRAW_CALL_KEY_DATA(ctx.pointLightShadowDrawCallKeyBufferAddr, sortSlot) = drawCallKey;
                     GET_POINT_SORTED_VALUE(ctx.pointLightShadowSortValuesBufferAddr, sortSlot) = sortSlot;
                     GET_POINT_SHADOW_INSTANCE_UNSORTED(ctx.pointLightShadowUnsortedInstanceBufferAddr, sortSlot) = gpuPayload;

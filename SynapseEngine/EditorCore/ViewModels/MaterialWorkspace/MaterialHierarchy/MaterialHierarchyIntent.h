@@ -15,9 +15,10 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
+#include "MaterialHierarchyState.h"
+#include <cstdint>
 #include <string>
 #include <variant>
-#include <cstdint>
 
 namespace Syn {
     struct MaterialSelectIntent {
@@ -28,11 +29,36 @@ namespace Syn {
         std::string query;
     };
 
+    struct MaterialSetThumbnailSizeIntent {
+        float thumbnailSize;
+    };
+
+    struct MaterialSetViewModeIntent {
+        MaterialViewMode mode;
+    };
+
+    struct MaterialSetSortModeIntent {
+        MaterialSortMode mode;
+    };
+
+    struct MaterialCreateIntent {
+        std::string name;
+    };
+
+    struct MaterialDuplicateIntent {
+        uint32_t sourceMaterialId;
+    };
+
     struct MaterialRefreshIntent {};
 
     using MaterialHierarchyIntent = std::variant<
         MaterialSelectIntent,
         MaterialSetSearchQueryIntent,
+        MaterialSetThumbnailSizeIntent,
+        MaterialSetViewModeIntent,
+        MaterialSetSortModeIntent,
+        MaterialCreateIntent,
+        MaterialDuplicateIntent,
         MaterialRefreshIntent
     >;
 }

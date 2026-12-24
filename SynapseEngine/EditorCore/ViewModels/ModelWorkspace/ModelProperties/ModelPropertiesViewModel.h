@@ -19,11 +19,12 @@
 #include "ModelPropertiesState.h"
 #include "ModelPropertiesIntent.h"
 #include "EditorCore/Api/IModelApi.h"
+#include "EditorCore/Api/IMaterialApi.h"
 
 namespace Syn {
     class ModelPropertiesViewModel : public IViewModel<ModelPropertiesState, ModelPropertiesIntent> {
     public:
-        ModelPropertiesViewModel(IModelApi* modelApi);
+        explicit ModelPropertiesViewModel(IModelApi* modelApi, IMaterialApi* materialApi = nullptr);
         ~ModelPropertiesViewModel() override = default;
 
         const ModelPropertiesState& GetState() const override { return _state; }
@@ -35,9 +36,12 @@ namespace Syn {
 
     private:
         IModelApi* _modelApi = nullptr;
+        IMaterialApi* _materialApi = nullptr;
         ModelPropertiesState _state;
 
-        uint32_t _lastModelId = 0xFFFFFFFF;
-        int32_t _lastDescriptorIndex = -1;
+        uint32_t _lastModelId = INVALID_MODEL_ID;
+        int32_t _lastDescriptorIndex = INVALID_NODE_INDEX;
+        uint64_t _lastModelVersion = UINT64_MAX;
+        uint64_t _lastTransformRevision = UINT64_MAX;
     };
 }

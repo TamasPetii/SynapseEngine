@@ -15,11 +15,19 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #include "ModelHierarchyViewModel.h"
-#include "Editor/Manager/EditorIcons.h"
 #include <algorithm>
 #include <cctype>
 
 namespace Syn {
+    namespace {
+        std::string ToLowerStr(std::string_view input) {
+            std::string out(input);
+            std::transform(out.begin(), out.end(), out.begin(),
+                [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+            return out;
+        }
+    }
+
     ModelHierarchyViewModel::ModelHierarchyViewModel(IModelApi* modelApi, IPreviewApi* previewApi)
         : _modelApi(modelApi), _previewApi(previewApi)
     {}
@@ -31,20 +39,47 @@ namespace Syn {
     void ModelHierarchyViewModel::SyncWithEngine() {
         if (!_modelApi) return;
 
-        uint64_t currentVersion = _modelApi->GetVersion();
-        auto selection = _modelApi->GetSelected();
+        const uint64_t currentVersion = _modelApi->GetVersion();
+        const auto [selModelId, selDescriptorIdx] = _modelApi->GetSelected();
 
-        if (currentVersion != _lastEngineVersion || _isDirty) {
-            RebuildModelList();
-            RebuildFlatList();
+        if (currentVersion != _lastEngineVersion) {
             _lastEngineVersion = currentVersion;
-            _isDirty = false;
+            _isModelsDirty = true;
+            _isTreeDirty = true;
         }
 
-        if (_state.selectedModelId != selection.first || _state.selectedDescriptorIndex != selection.second) {
-            _state.selectedModelId = selection.first;
-            _state.selectedDescriptorIndex = selection.second;
+        const bool modelChanged = (_state.selectedModelId != selModelId);
+        const bool nodeChanged = (_state.selectedDescriptorIndex != selDescriptorIdx);
+
+        if (modelChanged || nodeChanged) {
+            _state.selectedModelId = selModelId;
+            _state.selectedDescriptorIndex = selDescriptorIdx;
+
+            if (modelChanged && selModelId != INVALID_MODEL_ID) {
+                if (_initializedModels.insert(selModelId).second) {
+                    ExpandAllForSelectedModel();
+                }
+                _isTreeDirty = true;
+            } else if (nodeChanged && selModelId != INVALID_MODEL_ID && selDescriptorIdx >= 0) {
+                ExpandAncestorsOfDescriptor(selModelId, selDescriptorIdx);
+                _isTreeDirty = true;
+            } else if (modelChanged) {
+                _isTreeDirty = true;
+            }
         }
+
+        if (_isModelsDirty) {
+            RebuildModelList();
+            _isModelsDirty = false;
+        }
+
+        if (_isTreeDirty) {
+            RebuildFlatList();
+            _isTreeDirty = false;
+        }
+
+        _state.hasModifiedTransforms = (_state.selectedModelId != INVALID_MODEL_ID)
+            && _modelApi->HasModifiedNodeTransforms(_state.selectedModelId);
 
         if (_previewApi) {
             _state.atlasHandle = _previewApi->GetAtlasHandle();
@@ -64,86 +99,213 @@ namespace Syn {
             using T = std::decay_t<decltype(arg)>;
 
             if constexpr (std::is_same_v<T, ModelHierarchySelectIntent>) {
+                const bool modelChanged = (_state.selectedModelId != arg.modelId);
                 if (_modelApi) {
                     _modelApi->SetSelected(arg.modelId, arg.descriptorIndex);
-                    _modelApi->ApplyModelToPreviewObject(arg.modelId);
+                    if (modelChanged && arg.modelId != INVALID_MODEL_ID) {
+                        _modelApi->ApplyModelToPreviewObject(arg.modelId);
+                    }
                 }
 
-                if (_state.selectedModelId != arg.modelId) {
-                    _state.selectedModelId = arg.modelId;
-                    _state.selectedDescriptorIndex = arg.descriptorIndex;
-                    _isDirty = true;
-                }
-                else {
-                    _state.selectedDescriptorIndex = arg.descriptorIndex;
+                _state.selectedModelId = arg.modelId;
+                _state.selectedDescriptorIndex = arg.descriptorIndex;
+
+                if (modelChanged) {
+                    if (arg.modelId != INVALID_MODEL_ID && _initializedModels.insert(arg.modelId).second) {
+                        ExpandAllForSelectedModel();
+                    }
+                    _isTreeDirty = true;
                 }
             }
             else if constexpr (std::is_same_v<T, ModelHierarchyToggleExpandIntent>) {
-                uint64_t key = GetNodeKey(arg.modelId, arg.descriptorIndex);
+                const uint64_t key = GetNodeKey(arg.modelId, arg.descriptorIndex);
                 if (arg.expand) _expandedNodes.insert(key);
                 else _expandedNodes.erase(key);
-                _isDirty = true;
+                _isTreeDirty = true;
+            }
+            else if constexpr (std::is_same_v<T, ModelHierarchyExpandAllNodesIntent>) {
+                ExpandAllForSelectedModel();
+                _isTreeDirty = true;
+            }
+            else if constexpr (std::is_same_v<T, ModelHierarchyCollapseAllNodesIntent>) {
+                if (_state.selectedModelId != INVALID_MODEL_ID) {
+                    const uint32_t mId = _state.selectedModelId;
+                    std::erase_if(_expandedNodes, [mId](uint64_t k) {
+                        return static_cast<uint32_t>(k >> 32) == mId;
+                    });
+                    // Keep root model node expanded so top-level children remain visible
+                    _expandedNodes.insert(GetNodeKey(mId, -1));
+                    _isTreeDirty = true;
+                }
             }
             else if constexpr (std::is_same_v<T, ModelHierarchySetSearchIntent>) {
                 if (_state.searchQuery != arg.query) {
                     _state.searchQuery = arg.query;
-                    _isDirty = true;
+                    _isModelsDirty = true;
+                }
+            }
+            else if constexpr (std::is_same_v<T, ModelHierarchySetNodeSearchIntent>) {
+                if (_state.nodeSearchQuery != arg.query) {
+                    _state.nodeSearchQuery = arg.query;
+                    _isTreeDirty = true;
+                }
+            }
+            else if constexpr (std::is_same_v<T, ModelHierarchySetViewModeIntent>) {
+                _state.viewMode = arg.mode;
+            }
+            else if constexpr (std::is_same_v<T, ModelHierarchySetThumbnailSizeIntent>) {
+                _state.thumbnailSize = std::clamp(arg.size, 56.0f, 160.0f);
+            }
+            else if constexpr (std::is_same_v<T, ModelHierarchySetSortModeIntent>) {
+                if (_state.sortMode != arg.mode) {
+                    _state.sortMode = arg.mode;
+                    _isModelsDirty = true;
+                }
+            }
+            else if constexpr (std::is_same_v<T, ModelHierarchyResetNodeTransformIntent>) {
+                if (_modelApi) {
+                    if (arg.descriptorIndex < 0) {
+                        _modelApi->ResetAllNodeTransforms(arg.modelId);
+                    } else {
+                        _modelApi->ResetNodeTransform(arg.modelId, arg.descriptorIndex);
+                    }
                 }
             }
             else if constexpr (std::is_same_v<T, ModelHierarchyRefreshIntent>) {
-                _isDirty = true;
+                _isModelsDirty = true;
+                _isTreeDirty = true;
             }
-            }, intent);
+        }, intent);
+    }
+
+    void ModelHierarchyViewModel::ExpandAllForSelectedModel() {
+        if (!_modelApi || _state.selectedModelId == INVALID_MODEL_ID) return;
+        const CpuModelData* cpuData = _modelApi->GetModelCpuData(_state.selectedModelId);
+        if (!cpuData) return;
+
+        _expandedNodes.insert(GetNodeKey(_state.selectedModelId, -1));
+        for (size_t i = 0; i < cpuData->meshNodeDescriptors.size(); ++i) {
+            _expandedNodes.insert(GetNodeKey(_state.selectedModelId, static_cast<int32_t>(i)));
+        }
+    }
+
+    void ModelHierarchyViewModel::ExpandAncestorsOfDescriptor(uint32_t modelId, int32_t descriptorIndex) {
+        if (!_modelApi || modelId == INVALID_MODEL_ID || descriptorIndex < 0) return;
+        const CpuModelData* cpuData = _modelApi->GetModelCpuData(modelId);
+        if (!cpuData || static_cast<size_t>(descriptorIndex) >= cpuData->meshNodeDescriptors.size()) return;
+
+        // Always expand root
+        _expandedNodes.insert(GetNodeKey(modelId, -1));
+
+        // Map nodeIndex -> first descriptor index representing that transform node
+        std::unordered_map<uint32_t, int32_t> nodeIdxToDesc;
+        for (size_t i = 0; i < cpuData->meshNodeDescriptors.size(); ++i) {
+            nodeIdxToDesc.try_emplace(cpuData->meshNodeDescriptors[i].nodeIndex, static_cast<int32_t>(i));
+        }
+
+        uint32_t currParent = cpuData->meshNodeDescriptors[descriptorIndex].parentNodeIndex;
+        int guard = 0;
+        while (currParent != UINT32_MAX && guard++ < 256) {
+            auto it = nodeIdxToDesc.find(currParent);
+            if (it == nodeIdxToDesc.end()) break;
+            _expandedNodes.insert(GetNodeKey(modelId, it->second));
+            const uint32_t nextParent = cpuData->meshNodeDescriptors[it->second].parentNodeIndex;
+            if (nextParent == currParent) break;
+            currParent = nextParent;
+        }
     }
 
     void ModelHierarchyViewModel::RebuildModelList() {
         if (!_modelApi) return;
 
         _state.filteredModels.clear();
-        auto allModels = _modelApi->GetAllModels();
+        const auto allModels = _modelApi->GetAllModels();
+        _state.totalModels = static_cast<uint32_t>(allModels.size());
 
-        std::string searchLower = _state.searchQuery;
-        std::transform(searchLower.begin(), searchLower.end(), searchLower.begin(), ::tolower);
+        const std::string searchLower = ToLowerStr(_state.searchQuery);
 
         for (const auto& mod : allModels) {
-            std::string nameLower = mod.name;
-            std::transform(nameLower.begin(), nameLower.end(), nameLower.begin(), ::tolower);
-
-            if (searchLower.empty() || nameLower.find(searchLower) != std::string::npos) {
-                ModelNode node;
-                node.id = mod.id;
-                node.name = mod.name;
-                node.path = mod.path;
-                node.icon = SYN_ICON_CUBE;
-
-                if (_previewApi) {
-                    if (_previewApi->GetPreviewUVs(PreviewResourceType::Model, mod.id, node.uv0, node.uv1)) {
-                        node.hasPreview = true;
-                    }
-                    else {
-                        node.hasPreview = false;
-                        _previewApi->RequestPreview(PreviewResourceType::Model, mod.id);
-                    }
+            if (!searchLower.empty()) {
+                const std::string nameLower = ToLowerStr(mod.name);
+                const std::string pathLower = ToLowerStr(mod.path);
+                if (nameLower.find(searchLower) == std::string::npos &&
+                    pathLower.find(searchLower) == std::string::npos) {
+                    continue;
                 }
-
-                _state.filteredModels.push_back(node);
             }
+
+            ModelNode node;
+            node.id = mod.id;
+            node.name = mod.name;
+            node.path = mod.path;
+            node.meshCount = mod.meshCount;
+            node.vertexCount = mod.vertexCount;
+            node.triangleCount = mod.triangleCount;
+            node.nodeCount = mod.nodeCount;
+            node.gpuMemoryBytes = mod.gpuMemoryBytes;
+
+            if (_previewApi) {
+                if (_previewApi->GetPreviewUVs(PreviewResourceType::Model, mod.id, node.uv0, node.uv1)) {
+                    node.hasPreview = true;
+                } else {
+                    node.hasPreview = false;
+                    _previewApi->RequestPreview(PreviewResourceType::Model, mod.id);
+                }
+            }
+
+            _state.filteredModels.push_back(std::move(node));
         }
+
+        std::sort(_state.filteredModels.begin(), _state.filteredModels.end(),
+            [mode = _state.sortMode](const ModelNode& a, const ModelNode& b) {
+                switch (mode) {
+                    case ModelSortMode::NameAsc:
+                        return ToLowerStr(a.name) < ToLowerStr(b.name);
+                    case ModelSortMode::NameDesc:
+                        return ToLowerStr(a.name) > ToLowerStr(b.name);
+                    case ModelSortMode::TrianglesDesc:
+                        return (a.triangleCount != b.triangleCount)
+                            ? (a.triangleCount > b.triangleCount)
+                            : (ToLowerStr(a.name) < ToLowerStr(b.name));
+                    case ModelSortMode::MeshesDesc:
+                        return (a.meshCount != b.meshCount)
+                            ? (a.meshCount > b.meshCount)
+                            : (ToLowerStr(a.name) < ToLowerStr(b.name));
+                    case ModelSortMode::MemoryDesc:
+                        return (a.gpuMemoryBytes != b.gpuMemoryBytes)
+                            ? (a.gpuMemoryBytes > b.gpuMemoryBytes)
+                            : (ToLowerStr(a.name) < ToLowerStr(b.name));
+                    case ModelSortMode::IdAsc:
+                        return a.id < b.id;
+                    case ModelSortMode::IdDesc:
+                        return a.id > b.id;
+                    default:
+                        return a.id < b.id;
+                }
+            });
     }
 
     void ModelHierarchyViewModel::RebuildFlatList() {
         _state.flatNodes.clear();
-        if (!_modelApi || _state.selectedModelId == 0xFFFFFFFF) return;
+        _state.totalModelNodes = 0;
+        _state.totalMeshNodes = 0;
+
+        if (!_modelApi || _state.selectedModelId == INVALID_MODEL_ID) return;
 
         if (const CpuModelData* cpuData = _modelApi->GetModelCpuData(_state.selectedModelId)) {
+            _state.totalModelNodes = static_cast<uint32_t>(cpuData->meshNodeDescriptors.size());
 
-            std::unordered_map<uint16_t, std::vector<uint32_t>> childMap;
+            std::unordered_map<uint32_t, std::vector<uint32_t>> childMap;
             for (uint32_t i = 0; i < cpuData->meshNodeDescriptors.size(); ++i) {
-                childMap[cpuData->meshNodeDescriptors[i].parentNodeIndex].push_back(i);
+                const auto& desc = cpuData->meshNodeDescriptors[i];
+                childMap[desc.parentNodeIndex].push_back(i);
+                if (desc.meshIndex != UINT32_MAX) {
+                    ++_state.totalMeshNodes;
+                }
             }
 
             std::string modelName = "Selected Model";
-            auto allModels = _modelApi->GetAllModels();
+            const auto allModels = _modelApi->GetAllModels();
             for (const auto& mod : allModels) {
                 if (mod.id == _state.selectedModelId) {
                     modelName = mod.name;
@@ -151,22 +313,28 @@ namespace Syn {
                 }
             }
 
-            TraverseAndFlatten(_state.selectedModelId, -1, 0xFFFF, 0, *cpuData, childMap, modelName);
+            TraverseAndFlatten(_state.selectedModelId, -1, UINT32_MAX, 0, *cpuData, childMap, modelName);
         }
     }
 
-    bool ModelHierarchyViewModel::TraverseAndFlatten(uint32_t modelId, int32_t descriptorIndex, uint16_t currentTransformIndex, int depth, const CpuModelData& cpuData, const std::unordered_map<uint16_t, std::vector<uint32_t>>& childMap, const std::string& nodeName) {
+    bool ModelHierarchyViewModel::TraverseAndFlatten(
+        uint32_t modelId,
+        int32_t descriptorIndex,
+        uint32_t currentTransformIndex,
+        int depth,
+        const CpuModelData& cpuData,
+        const std::unordered_map<uint32_t, std::vector<uint32_t>>& childMap,
+        const std::string& nodeName)
+    {
+        const std::string filterLow = ToLowerStr(_state.nodeSearchQuery);
+        const bool matchesSearch = filterLow.empty() ||
+            (ToLowerStr(nodeName).find(filterLow) != std::string::npos);
 
-        bool matchesSearch = _state.searchQuery.empty() ||
-            std::search(nodeName.begin(), nodeName.end(), _state.searchQuery.begin(), _state.searchQuery.end(),
-                [](char c1, char c2) { return std::tolower(static_cast<unsigned char>(c1)) == std::tolower(static_cast<unsigned char>(c2)); }) != nodeName.end();
+        const bool hasChildren = childMap.contains(currentTransformIndex);
+        const uint64_t key = GetNodeKey(modelId, descriptorIndex);
+        const bool isExpanded = _expandedNodes.contains(key) || !filterLow.empty();
 
-        bool hasChildren = childMap.contains(currentTransformIndex);
-
-        uint64_t key = GetNodeKey(modelId, descriptorIndex);
-        bool isExpanded = _expandedNodes.contains(key) || !_state.searchQuery.empty();
-
-        size_t flattenIndex = _state.flatNodes.size();
+        const size_t flattenIndex = _state.flatNodes.size();
 
         ModelHierarchyNode node;
         node.modelId = modelId;
@@ -177,36 +345,36 @@ namespace Syn {
         node.isExpanded = isExpanded;
 
         if (descriptorIndex == -1) {
-            node.icon = SYN_ICON_CUBE;
+            node.isRootModel = true;
             node.isMeshNode = false;
-            node.triangleCount = cpuData.globalIndexCount / 3;
-        }
-        else {
+            node.vertexCount = cpuData.globalVertexCount;
+            node.triangleCount = (cpuData.globalLod0IndexCount > 0 ? cpuData.globalLod0IndexCount : cpuData.globalIndexCount) / 3u;
+        } else {
             const auto& desc = cpuData.meshNodeDescriptors[descriptorIndex];
-            node.icon = (desc.meshIndex != 0xFFFF) ? SYN_ICON_DRAW_POLYGON : SYN_ICON_PROJECT_DIAGRAM;
-            node.isMeshNode = (desc.meshIndex != 0xFFFF);
-            node.triangleCount = desc.indexCount / 3;
+            node.nodeIndex = desc.nodeIndex;
+            node.meshIndex = desc.meshIndex;
+            node.isMeshNode = (desc.meshIndex != UINT32_MAX);
+            node.vertexCount = desc.vertexCount;
+            node.triangleCount = desc.indexCount / 3u;
         }
 
-        _state.flatNodes.push_back(node);
+        _state.flatNodes.push_back(std::move(node));
 
         bool anyChildMatches = false;
-
         if (isExpanded && hasChildren) {
             for (uint32_t childDescIdx : childMap.at(currentTransformIndex)) {
                 const auto& childDesc = cpuData.meshNodeDescriptors[childDescIdx];
-                std::string childName = childDesc.name;
+                std::string childName = childDesc.name.empty()
+                    ? ("Node_" + std::to_string(childDescIdx))
+                    : childDesc.name;
 
-                if (childName.empty())
-                    childName = "Node_" + std::to_string(childDescIdx);
-
-                if (TraverseAndFlatten(modelId, childDescIdx, childDesc.nodeIndex, depth + 1, cpuData, childMap, childName)) {
+                if (TraverseAndFlatten(modelId, static_cast<int32_t>(childDescIdx), childDesc.nodeIndex, depth + 1, cpuData, childMap, childName)) {
                     anyChildMatches = true;
                 }
             }
         }
 
-        if (!_state.searchQuery.empty() && !matchesSearch && !anyChildMatches) {
+        if (!filterLow.empty() && !matchesSearch && !anyChildMatches) {
             _state.flatNodes.resize(flattenIndex);
             return false;
         }

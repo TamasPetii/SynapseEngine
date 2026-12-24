@@ -17,19 +17,20 @@
 #pragma once
 #include "Editor/Workspace/IView.h"
 #include "EditorCore/ViewModels/SceneWorkspace/Hierarchy/HierarchyViewModel.h"
-#include <unordered_map>
-#include <string>
+#include <unordered_set>
+#include <vector>
 
-namespace Syn {
+namespace Syn
+{
     class HierarchyView : public IView<HierarchyViewModel> {
     public:
         void Draw(HierarchyViewModel& vm) override;
+
     private:
-        void RenderTopBar(HierarchyViewModel& vm);
-        void RenderEntityRow(HierarchyViewModel& vm, const HierarchyNode& node);
-        void HandleDragAndDrop(HierarchyViewModel& vm, EntityID entity);
-        void RenderContextMenu(HierarchyViewModel& vm, EntityID contextEntity);
-    private:
-        std::unordered_map<std::string, bool> _cardStates;
+        void DrawTopBar(HierarchyViewModel& vm);
+        void DrawEntityRow(HierarchyViewModel& vm, const std::vector<HierarchyNode>& nodes, int rowIndex);
+        void DrawContextMenu(HierarchyViewModel& vm, EntityID contextEntity);
+
+        std::unordered_set<EntityID> _lockedEntities;
     };
 }

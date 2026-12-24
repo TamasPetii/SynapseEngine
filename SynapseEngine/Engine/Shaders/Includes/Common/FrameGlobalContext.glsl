@@ -142,6 +142,12 @@ struct FrameGlobalContext {
     uint64_t forwardPlusPointLightIndexListBufferAddr;
     uint64_t forwardPlusSpotLightIndexListBufferAddr;
 
+    uint64_t forwardPlusTransparentTileGridListBufferAddr;
+    uint64_t forwardPlusTransparentClusterCountBufferAddr;
+    uint64_t forwardPlusTransparentClusterListBufferAddr;
+    uint64_t forwardPlusTransparentPointLightIndexListBufferAddr;
+    uint64_t forwardPlusTransparentSpotLightIndexListBufferAddr;
+
     uint64_t wireframeMeshAabbIndirectCommandBufferAddr;
     uint64_t wireframeMeshSphereIndirectCommandBufferAddr;
 
@@ -166,6 +172,7 @@ struct FrameGlobalContext {
 
     uint64_t hierarchySparseMapBufferAddr;
     uint64_t selectionOutlineBufferAddr;
+    uint64_t gpuStatsBufferAddr;
 
     float screenWidth;
     float screenHeight;
@@ -174,6 +181,11 @@ struct FrameGlobalContext {
     float alphaLimitDiscard;
 
     uint enableMeshletConeCulling;
+
+    uint enableGeometryDynamicLod;
+    uint enableDirectionLightShadowDynamicLod;
+    uint enablePointLightShadowDynamicLod;
+    uint enableSpotLightShadowDynamicLod;
 
     uint enableChunkFrustumCulling;
     uint enableModelFrustumCulling;
@@ -189,10 +201,10 @@ struct FrameGlobalContext {
     uint enablePointLightOcclusionCulling;
     uint enableSpotLightOcclusionCulling;
 
-    uint enableForwardPlusEmissiveAo;
-    uint enableForwardPlusPointLights;
-    uint enableForwardPlusSpotLights;
-    uint enableForwardPlusDirectionalLights;
+    uint enableEmissiveAo;
+    uint enablePointLights;
+    uint enableSpotLights;
+    uint enableDirectionalLights;
 
     uint globalIndirectCommandCount;
     uint globalTraditionalCommandsCount;
@@ -203,6 +215,8 @@ struct FrameGlobalContext {
 
     uint staticChunkCount;
     uint modelCount;
+    uint maxMeshCullingBatches;
+    uint totalAllocatedInstances;
     uint directionLightCount;
     uint activeDirectionLightCount;
     uint pointLightCount;
@@ -222,8 +236,14 @@ struct FrameGlobalContext {
     uint tileSize;
     uint tileCountX;
     uint tileCountY;
+    uint maxSlicesPerTile;
+    uint dhbacHizSampleMip;
     float hizMipLevel;
     float sliceScaleFactor;
+    uint forwardPlusMaxPointLightIndices;
+    uint forwardPlusMaxSpotLightIndices;
+    uint forwardPlusMaxTransparentPointLightIndices;
+    uint forwardPlusMaxTransparentSpotLightIndices;
 
     uint enableSsao;
     uint enableSsaoLight;

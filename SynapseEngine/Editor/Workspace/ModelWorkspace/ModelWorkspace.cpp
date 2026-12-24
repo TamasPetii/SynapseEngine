@@ -17,17 +17,18 @@
 #include "ModelWorkspace.h"
 #include "Editor/Manager/EditorIcons.h"
 
+#include "Editor/Localization/Generated/Keys.h"
 #include "Editor/Workspace/Common/ContentBrowser/ContentBrowserView.h"
 #include "EditorCore/ViewModels/Common/ContentBrowser/ContentBrowserViewModel.h"
+
+#include "Editor/Workspace/Common/Viewport/ViewportView.h"
+#include "EditorCore/ViewModels/Common/Viewport/ViewportViewModel.h"
 
 #include "View/ModelHierarchy/ModelHierarchyView.h"
 #include "EditorCore/ViewModels/ModelWorkspace/ModelHierarchy/ModelHierarchyViewModel.h"
 
 #include "View/ModelProperties/ModelPropertiesView.h"
 #include "EditorCore/ViewModels/ModelWorkspace/ModelProperties/ModelPropertiesViewModel.h"
-
-#include "View/ModelViewport/ModelViewportView.h"
-#include "EditorCore/ViewModels/ModelWorkspace/ModelViewport/ModelViewportViewModel.h"
 
 #include "Engine/Scene/SceneNames.h"
 
@@ -46,7 +47,7 @@ namespace Syn {
 
         using ContentBrowserWin = EditorWindow<ContentBrowserView, ContentBrowserViewModel>;
         AddWindow<ContentBrowserWin>(
-            ContentBrowserView{ _iconManager, SYN_ICON_FOLDER_OPEN " Content Browser###Content_Model" },
+            ContentBrowserView{ _iconManager, "Content_Model" },
             ContentBrowserViewModel{ _context->GetApi<IFileSystemApi>(), _assetPath }
         );
 
@@ -59,19 +60,28 @@ namespace Syn {
         using ModelPropertiesWin = EditorWindow<ModelPropertiesView, ModelPropertiesViewModel>;
         AddWindow<ModelPropertiesWin>(
             ModelPropertiesView{},
-            ModelPropertiesViewModel{ _context->GetApi<IModelApi>() }
+            ModelPropertiesViewModel{ _context->GetApi<IModelApi>(), _context->GetApi<IMaterialApi>() }
         );
 
-        using ModelViewportWin = EditorWindow<ModelViewportView, ModelViewportViewModel>;
-        AddWindow<ModelViewportWin>(
-            ModelViewportView{},
-            ModelViewportViewModel{
-                _context->GetApi<IRenderApi>(),
-                _context->GetApi<ISelectionApi>(),
-                _context->GetApi<ITransformApi>(),
-                _context->GetApi<ISettingsApi>(),
-                _context->GetApi<IModelApi>()
-            }
+        using ViewportWin = EditorWindow<ViewportView, ViewportViewModel>;
+        AddWindow<ViewportWin>(
+            ViewportView({
+                .title                   = keys.viewport.title_model,
+                .id                      = "Viewport_Model",
+                .icon                    = UI::Icon::Gamepad,
+                .enablePicking           = true,
+                .enableGizmo             = true,
+                .enableMeshSelectionMode = true,
+                .showSimulationToolbar   = false,
+                .showSettingsToolbar     = true,
+            }),
+            ViewportViewModel({
+                .renderApi    = _context->GetApi<IRenderApi>(),
+                .selectionApi = _context->GetApi<ISelectionApi>(),
+                .transformApi = _context->GetApi<ITransformApi>(),
+                .settingsApi  = _context->GetApi<ISettingsApi>(),
+                .modelApi     = _context->GetApi<IModelApi>(),
+            }, ImGuizmo::LOCAL)
         );
     }
 }

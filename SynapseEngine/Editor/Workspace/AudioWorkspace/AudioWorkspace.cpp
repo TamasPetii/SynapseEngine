@@ -24,6 +24,9 @@
 #include "View/AudioHierarchy/AudioHierarchyView.h"
 #include "EditorCore/ViewModels/AudioWorkspace/AudioHierarchy/AudioHierarchyViewModel.h"
 
+#include "View/AudioProperties/AudioPropertiesView.h"
+#include "EditorCore/ViewModels/AudioWorkspace/AudioProperties/AudioPropertiesViewModel.h"
+
 #include "View/AudioViewport/AudioViewportView.h"
 #include "EditorCore/ViewModels/AudioWorkspace/AudioViewport/AudioViewportViewModel.h"
 
@@ -42,7 +45,7 @@ namespace Syn {
         using ContentBrowserWin = EditorWindow<ContentBrowserView, ContentBrowserViewModel>;
 
         AddWindow<ContentBrowserWin>(
-            ContentBrowserView{ _iconManager, SYN_ICON_FOLDER_OPEN " Content Browser###Content_Audio" },
+            ContentBrowserView{ _iconManager, "Content_Audio" },
             ContentBrowserViewModel{ _context->GetApi<IFileSystemApi>(), _assetPath }
         );
 
@@ -52,6 +55,14 @@ namespace Syn {
             AudioHierarchyViewModel{
                 _context->GetApi<IAudioApi>(),
                 _context->GetApi<IPreviewApi>()
+            }
+        );
+
+        using AudioPropertiesWin = EditorWindow<AudioPropertiesView, AudioPropertiesViewModel>;
+        AddWindow<AudioPropertiesWin>(
+            AudioPropertiesView{},
+            AudioPropertiesViewModel{
+                _context->GetApi<IAudioApi>()
             }
         );
 

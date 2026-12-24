@@ -2,11 +2,11 @@ name: Synapse Engine CI
 
 on:
   push:
-    branches: 
+    branches:
       - "main"
       - "dev"
   pull_request:
-    branches: 
+    branches:
       - "main"
       - "dev"
 
@@ -17,29 +17,58 @@ jobs:
       matrix:
         os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 120 
-    
+    timeout-minutes: 120
+
     env:
       VCPKG_ROOT: ${{ github.workspace }}/External/vcpkg
       VCPKG_BINARY_SOURCES: "clear;files,${{ github.workspace }}/vcpkg_archives,readwrite"
-    
+
     steps:
     - name: Checkout Code
       uses: actions/checkout@v4
       with:
         submodules: recursive
 
-    - name: Cache vcpkg binaries
-      uses: actions/cache@v4
+    - name: Restore vcpkg binary cache
+      uses: actions/cache/restore@v4
       with:
         path: ${{ github.workspace }}/vcpkg_archives
-        key: ${{ matrix.os }}-vcpkg-archives-${{ hashFiles('**/xmake.lua') }}
+        key: ${{ matrix.os }}-vcpkg-v2-${{ github.run_id }}-${{ github.run_attempt }}
         restore-keys: |
-          ${{ matrix.os }}-vcpkg-archives-
+          ${{ matrix.os }}-vcpkg-v2-
 
-    - name: Create vcpkg archives directory
+    - name: Snapshot vcpkg archives before build
       shell: bash
-      run: mkdir -p ${{ github.workspace }}/vcpkg_archives
+      run: |
+        mkdir -p "$GITHUB_WORKSPACE/vcpkg_archives"
+        (cd "$GITHUB_WORKSPACE/vcpkg_archives" && find . -type f | sort) > "$RUNNER_TEMP/vcpkg_before.txt"
+
+    - name: Create Release-only vcpkg triplets
+      shell: bash
+      run: |
+        mkdir -p "$RUNNER_TEMP/vcpkg-triplets"
+
+        cat << 'EOF' > "$RUNNER_TEMP/vcpkg-triplets/x64-windows-static-md.cmake"
+        set(VCPKG_TARGET_ARCHITECTURE x64)
+        set(VCPKG_CRT_LINKAGE dynamic)
+        set(VCPKG_LIBRARY_LINKAGE static)
+        set(VCPKG_BUILD_TYPE release)
+        EOF
+
+        cat << 'EOF' > "$RUNNER_TEMP/vcpkg-triplets/x64-linux.cmake"
+        set(VCPKG_TARGET_ARCHITECTURE x64)
+        set(VCPKG_CRT_LINKAGE dynamic)
+        set(VCPKG_LIBRARY_LINKAGE static)
+        set(VCPKG_CMAKE_SYSTEM_NAME Linux)
+        set(VCPKG_BUILD_TYPE release)
+
+        if(PORT STREQUAL "ktx")
+            set(VCPKG_C_FLAGS "-march=x86-64")
+            set(VCPKG_CXX_FLAGS "-march=x86-64")
+        endif()
+        EOF
+
+        echo "VCPKG_OVERLAY_TRIPLETS=$RUNNER_TEMP/vcpkg-triplets" >> "$GITHUB_ENV"
 
     - name: Install Linux Dependencies
       if: runner.os == 'Linux'
@@ -81,6 +110,7 @@ jobs:
     - name: Configure and Build
       shell: bash
       run: |
+        export VCPKG_ROOT="$GITHUB_WORKSPACE/External/vcpkg"
         cd SynapseEngine
 
         if [ "$RUNNER_OS" == "Linux" ]; then
@@ -90,8 +120,27 @@ jobs:
         else
           xmake f -p windows -a x64 --toolchain=msvc -m release -v -y
         fi
-        
+
         xmake -v
+
+    - name: Check if vcpkg archives changed
+      if: always()
+      id: vcpkg_cache_check
+      shell: bash
+      run: |
+        if [ -f "$RUNNER_TEMP/vcpkg_before.txt" ] && [ -d "$GITHUB_WORKSPACE/vcpkg_archives" ]; then
+          (cd "$GITHUB_WORKSPACE/vcpkg_archives" && find . -type f | sort) > "$RUNNER_TEMP/vcpkg_after.txt"
+          if [ -s "$RUNNER_TEMP/vcpkg_after.txt" ] && ! diff -q "$RUNNER_TEMP/vcpkg_before.txt" "$RUNNER_TEMP/vcpkg_after.txt" > /dev/null 2>&1; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+        fi
+
+    - name: Save vcpkg binary cache
+      if: always() && steps.vcpkg_cache_check.outputs.changed == 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: ${{ github.workspace }}/vcpkg_archives
+        key: ${{ matrix.os }}-vcpkg-v2-${{ github.run_id }}-${{ github.run_attempt }}
 
     #- name: Run Unit Tests
     #  shell: bash

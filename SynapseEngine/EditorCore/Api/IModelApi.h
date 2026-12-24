@@ -18,6 +18,8 @@
 #include <cstdint>
 #include <vector>
 #include <string>
+#include <utility>
+#include <glm/glm.hpp>
 #include "IApi.h"
 #include "Engine/Mesh/Data/Cpu/CpuModelData.h"
 
@@ -27,9 +29,25 @@ namespace Syn
     constexpr int32_t INVALID_NODE_INDEX = -1;
 
     struct ModelItemData {
-        uint32_t id;
+        uint32_t id = INVALID_MODEL_ID;
         std::string name;
         std::string path;
+        uint32_t meshCount = 0;
+        uint32_t vertexCount = 0;
+        uint32_t triangleCount = 0;
+        uint32_t nodeCount = 0;
+        uint64_t gpuMemoryBytes = 0;
+    };
+
+    struct ModelNodeTransformData {
+        glm::vec3 position{ 0.0f, 0.0f, 0.0f };
+        glm::vec3 rotation{ 0.0f, 0.0f, 0.0f }; // Euler angles in degrees
+        glm::vec3 scale{ 1.0f, 1.0f, 1.0f };
+        glm::vec3 localPivot{ 0.0f, 0.0f, 0.0f };
+        glm::mat4 localMatrix{ 1.0f };
+        glm::mat4 globalMatrix{ 1.0f };
+        glm::mat4 pivotedGlobalMatrix{ 1.0f };
+        glm::mat4 parentGlobalMatrix{ 1.0f };
     };
 
     class IModelApi : public IApi {
@@ -38,13 +56,28 @@ namespace Syn
 
         virtual std::vector<ModelItemData> GetAllModels() const = 0;
         virtual uint64_t GetVersion() const = 0;
+        virtual uint64_t GetTransformRevision() const = 0;
 
         virtual void SetSelected(uint32_t modelId, int32_t nodeIndex) = 0;
         virtual std::pair<uint32_t, int32_t> GetSelected() const = 0;
 
         virtual const CpuModelData* GetModelCpuData(uint32_t modelId) const = 0;
-        virtual std::string GetNodeName(uint32_t modelId, uint16_t nodeIndex) const = 0;
+        virtual std::string GetNodeName(uint32_t modelId, uint32_t nodeIndex) const = 0;
+        virtual uint64_t GetModelGpuMemoryBytes(uint32_t modelId) const = 0;
+
+        // Maps a GPU G32 mesh index (0..globalMeshCount-1) to its CpuModelData::meshNodeDescriptors index.
+        virtual int32_t ResolveDescriptorIndexFromGpuMesh(uint32_t modelId, uint32_t gpuMeshIndex) const = 0;
+
+        // Node hierarchy transform inspection & live GPU editing (propagates to subtree + all model instances).
+        virtual bool GetNodeTransform(uint32_t modelId, int32_t descriptorIndex, ModelNodeTransformData& outTransform) const = 0;
+        virtual void SetNodeLocalTransform(uint32_t modelId, int32_t descriptorIndex,
+            const glm::vec3& position, const glm::vec3& rotationDeg, const glm::vec3& scale) = 0;
+        virtual void SetNodeGlobalTransform(uint32_t modelId, int32_t descriptorIndex, const glm::mat4& newGlobalMatrix) = 0;
+        virtual void ResetNodeTransform(uint32_t modelId, int32_t descriptorIndex) = 0;
+        virtual void ResetAllNodeTransforms(uint32_t modelId) = 0;
+        virtual bool HasModifiedNodeTransforms(uint32_t modelId) const = 0;
 
         virtual void ApplyModelToPreviewObject(uint32_t modelId) = 0;
+        virtual glm::mat4 GetPreviewEntityWorldMatrix() const = 0;
     };
 }

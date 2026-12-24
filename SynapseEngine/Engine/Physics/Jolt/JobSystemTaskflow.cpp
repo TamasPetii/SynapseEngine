@@ -63,7 +63,52 @@ namespace Syn
         }
 
         ::new (job) Job(inName, inColor, this, inJobFunction, inNumDependencies);
-        return JPH::JobHandle(job);
+        JPH::JobHandle handle(job);
+
+        if (inNumDependencies == 0)
+        {
+            QueueJob(job);
+        }
+
+        return handle;
+    }
+
+    void JobSystemTaskflow::CreateJobs(const char* inName, JPH::ColorArg inColor, const JobFunction& inJobFunction, JPH::JobHandle* outJobs, JPH::uint32 inNumJobs, JPH::uint32 inNumDependencies)
+    {
+        if (inNumJobs == 0)
+        {
+            return;
+        }
+
+        Job** jobs = static_cast<Job**>(JPH_STACK_ALLOC(inNumJobs * sizeof(Job*)));
+
+        {
+            std::lock_guard<std::mutex> lock(mJobsMutex);
+
+            JPH_ASSERT(mFreeJobs.size() >= inNumJobs);
+
+            if (mFreeJobs.size() < inNumJobs)
+            {
+                std::terminate();
+            }
+
+            for (JPH::uint32 i = 0; i < inNumJobs; ++i)
+            {
+                jobs[i] = mFreeJobs.back();
+                mFreeJobs.pop_back();
+            }
+        }
+
+        for (JPH::uint32 i = 0; i < inNumJobs; ++i)
+        {
+            ::new (jobs[i]) Job(inName, inColor, this, inJobFunction, inNumDependencies);
+            outJobs[i] = JPH::JobHandle(jobs[i]);
+        }
+
+        if (inNumDependencies == 0)
+        {
+            QueueJobs(jobs, inNumJobs);
+        }
     }
 
     void  JobSystemTaskflow::FreeJob(Job* inJob)

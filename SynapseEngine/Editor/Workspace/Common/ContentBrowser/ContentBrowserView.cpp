@@ -15,303 +15,981 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #include "ContentBrowserView.h"
-#include "Editor/Manager/EditorIcons.h"
-#include "Editor/Widgets/CardWidget.h"
-#include "Editor/Widgets/ItemCardWidget.h"
-#include "Editor/Widgets/ItemCardContainerWidget.h"
-#include <imgui.h>
-#include <imgui_internal.h>
-#include <sstream>
+#include "Editor/Widgets/UiWidgets.h"
 #include <algorithm>
+#include <array>
+#include <cctype>
+#include <format>
+#include <sstream>
+#include <utility>
 
-namespace Syn {
+namespace Syn
+{
+    namespace
+    {
+        std::string ToUpperStr(const std::string& s) {
+            std::string out = s;
+            std::transform(out.begin(), out.end(), out.begin(), [](unsigned char c) {
+                return static_cast<char>(std::toupper(c));
+            });
+            return out;
+        }
 
-    ContentBrowserView::ContentBrowserView(IIconManager* iconManager, const std::string& windowTitle)
-        : _iconManager(iconManager), _windowTitle(windowTitle) {}
+        std::string ToLowerStr(const std::string& s) {
+            std::string out = s;
+            std::transform(out.begin(), out.end(), out.begin(), [](unsigned char c) {
+                return static_cast<char>(std::tolower(c));
+            });
+            return out;
+        }
+    }
+
+    ContentBrowserView::ContentBrowserView(IIconManager* iconManager, std::string windowId)
+        : _iconManager(iconManager), _windowId(std::move(windowId)) {}
 
     void ContentBrowserView::Draw(ContentBrowserViewModel& vm) {
         const ContentBrowserState& state = vm.GetState();
 
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8, 8));
+        UI::Window({
+            .title   = keys.content_browser.window,
+            .id      = _windowId,
+            .icon    = UI::Icon::FolderOpen,
+            .padding = ImVec2(8.0f, 8.0f),
+            .flags   = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse,
+        }, [&] {
+            DrawTopBar(vm, state);
 
-        ImGuiWindowFlags windowFlags = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse;
+            UI::Space();
 
-        if (ImGui::Begin(_windowTitle.c_str(), nullptr, windowFlags)) {
-
-            auto getCardState = [this](const char* name) -> bool& {
-                std::string key(name);
-                if (_cardStates.find(key) == _cardStates.end()) _cardStates[key] = true;
-                return _cardStates[key];
-                };
-
-            RenderTopBar(vm, state);
-
-            ImGui::Spacing();
-
-            float mainContentBottomY = ImGui::GetWindowPos().y + ImGui::GetWindowContentRegionMax().y;
-            float currentY = ImGui::GetCursorScreenPos().y;
-            float panelHeight = mainContentBottomY - currentY - 8.0f;
-            if (panelHeight < 150.0f) panelHeight = 150.0f;
-
-            ImGui::BeginChild("LeftPanelContainer", ImVec2(_leftPanelWidth, panelHeight), false, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
-
-            constexpr const char* CardFoldersTitle = "Folders";
-            if (Syn::UI::BeginCard(CardFoldersTitle, SYN_ICON_FOLDER, getCardState(CardFoldersTitle))) {
-
-                ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.08f, 0.08f, 0.08f, 0.6f));
-                ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 8.0f);
-                ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8, 8));
-
-                float treeHeight = mainContentBottomY - ImGui::GetCursorScreenPos().y - 12.0f;
-                if (treeHeight < 50.0f) treeHeight = 50.0f;
-
-                ImGui::BeginChild("FolderTreeScroll", ImVec2(0, treeHeight), ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding, 0);
-                RenderFolderTree(vm, state);
-                ImGui::EndChild();
-
-                ImGui::PopStyleVar(2);
-                ImGui::PopStyleColor();
-            }
-            Syn::UI::EndCard();
-            ImGui::EndChild();
-
-            ImGui::SameLine(0, 0);
-
-            ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0, 0, 0, 0));
-            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.3f, 0.3f, 0.3f, 0.5f));
-            ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.4f, 0.4f, 0.4f, 0.8f));
-
-            ImGui::Button("##Splitter", ImVec2(6.0f, panelHeight));
-            if (ImGui::IsItemHovered()) ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeEW);
-            if (ImGui::IsItemActive()) {
-                _leftPanelWidth += ImGui::GetIO().MouseDelta.x;
-                _leftPanelWidth = std::clamp(_leftPanelWidth, 150.0f, 600.0f);
+            if (state.showFolderTree) {
+                UI::SplitPane({
+                    .id                = _windowId,
+                    .axis              = UI::SplitAxis::Horizontal,
+                    .defaultRatio      = 0.22f,
+                    .minFirstSize      = 160.0f,
+                    .minSecondSize     = 200.0f,
+                    .splitterThickness = 6.0f,
+                    .noScrollbar       = true,
+                }, [&] {
+                    DrawFolderTreeCard(vm, state);
+                }, [&] {
+                    DrawContentCard(vm, state);
+                });
+            } else {
+                DrawContentCard(vm, state);
             }
 
-            ImGui::PopStyleColor(3);
-
-            ImGui::SameLine(0, 0);
-
-            ImGui::BeginChild("RightPanelContainer", ImVec2(0, panelHeight), false, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
-
-            constexpr const char* CardFilesTitle = "Content";
-            if (Syn::UI::BeginCard(CardFilesTitle, SYN_ICON_FILE, getCardState(CardFilesTitle))) {
-
-                ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.08f, 0.08f, 0.08f, 0.6f));
-                ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 8.0f);
-                ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8, 8));
-
-                float gridHeight = mainContentBottomY - ImGui::GetCursorScreenPos().y - 12.0f;
-                if (gridHeight < 50.0f) gridHeight = 50.0f;
-
-                ImGui::BeginChild("ContentGridScroll", ImVec2(0, gridHeight), ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding, 0);
-                RenderContentArea(vm, state);
-                ImGui::EndChild();
-
-                ImGui::PopStyleVar(2);
-                ImGui::PopStyleColor();
-            }
-            Syn::UI::EndCard();
-            ImGui::EndChild();
-        }
-
-        ImGui::End();
-        ImGui::PopStyleVar();
+            DrawNewFolderModal(vm);
+        });
     }
 
-    void ContentBrowserView::RenderTopBar(ContentBrowserViewModel& vm, const ContentBrowserState& state) {
-        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(6, 6));
+    void ContentBrowserView::DrawTopBar(ContentBrowserViewModel& vm, const ContentBrowserState& state) {
+        const float barH = UI::FrameHeight();
+        const float btnW = barH + 2.0f;
 
-        float barHeight = ImGui::GetFrameHeight();
-        ImGui::BeginChild("TopBar", ImVec2(0, barHeight), false, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+        UI::Toolbar({
+            .id          = _windowId,
+            .itemSpacing = 3.0f,
+        }, [&](UI::ToolbarScope& t) {
+            t.Left([&] {
+                UI::IconButton({
+                    .id       = keys.content_browser.back_tip.id,
+                    .icon     = UI::Icon::ArrowLeft,
+                    .tooltip  = keys.content_browser.back_tip,
+                    .disabled = !state.canGoBack,
+                    .width    = btnW,
+                    .height   = barH,
+                    .onClick  = [&] { vm.Dispatch(NavigateBackIntent{}); },
+                });
 
-        if (ImGui::Button(SYN_ICON_ARROW_UP)) {
-            std::string parentPath = GetParentDirectory(state.currentPath);
-            if (!parentPath.empty()) {
-                vm.Dispatch(ChangeDirectoryIntent{ parentPath });
-            }
-        }
-        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Up to parent directory");
+                t.NextItem();
 
-        ImGui::SameLine();
-        ImGui::Dummy(ImVec2(8.0f, 0.0f));
-        ImGui::SameLine();
+                UI::IconButton({
+                    .id       = keys.content_browser.forward_tip.id,
+                    .icon     = UI::Icon::ArrowRight,
+                    .tooltip  = keys.content_browser.forward_tip,
+                    .disabled = !state.canGoForward,
+                    .width    = btnW,
+                    .height   = barH,
+                    .onClick  = [&] { vm.Dispatch(NavigateForwardIntent{}); },
+                });
 
-        RenderBreadCrumbs(vm, state.currentPath);
+                t.NextItem();
 
-        float sliderWidth = 120.0f;
-        float avail = ImGui::GetContentRegionAvail().x;
-        if (avail > sliderWidth + 20) {
-            ImGui::SameLine(ImGui::GetWindowWidth() - sliderWidth - 8.0f);
-            ImGui::SetNextItemWidth(sliderWidth);
+                UI::IconButton({
+                    .id       = keys.content_browser.up_tip.id,
+                    .icon     = UI::Icon::ArrowUp,
+                    .tooltip  = keys.content_browser.up_tip,
+                    .disabled = !state.canGoUp,
+                    .width    = btnW,
+                    .height   = barH,
+                    .onClick  = [&] { vm.Dispatch(NavigateUpIntent{}); },
+                });
 
-            float currentScale = state.thumbnailSize;
-            if (ImGui::SliderFloat("##Scale", &currentScale, 48.0f, 196.0f, " %.0f")) {
-                vm.Dispatch(SetThumbnailSizeIntent{ currentScale });
-            }
-        }
+                t.NextItem();
 
-        ImGui::EndChild();
-        ImGui::PopStyleVar();
-    }
+                UI::IconButton({
+                    .id      = keys.content_browser.home_tip.id,
+                    .icon    = UI::Icon::Home,
+                    .tooltip = keys.content_browser.home_tip,
+                    .width   = btnW,
+                    .height  = barH,
+                    .onClick = [&] { vm.Dispatch(NavigateHomeIntent{}); },
+                });
 
-    void ContentBrowserView::RenderBreadCrumbs(ContentBrowserViewModel& vm, const std::string& currentPath) {
-        std::string pathStr = currentPath;
-        std::replace(pathStr.begin(), pathStr.end(), '\\', '/');
-        auto parts = SplitPath(pathStr, '/');
+                t.NextItem();
 
-        std::string currentBuildPath = "";
+                UI::IconButton({
+                    .id      = keys.content_browser.refresh_tip.id,
+                    .icon    = UI::Icon::Sync,
+                    .tooltip = keys.content_browser.refresh_tip,
+                    .width   = btnW,
+                    .height  = barH,
+                    .onClick = [&] { vm.Dispatch(RefreshDirectoryIntent{}); },
+                });
 
-        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0, 0, 0, 0));
+                t.NextItem();
 
-        for (size_t i = 0; i < parts.size(); ++i) {
-            currentBuildPath += parts[i];
+                UI::IconButton({
+                    .id      = keys.content_browser.folders_card.id,
+                    .icon    = UI::Icon::Columns,
+                    .tooltip = state.showFolderTree ? keys.content_browser.hide_folders_tip : keys.content_browser.show_folders_tip,
+                    .active  = state.showFolderTree,
+                    .width   = btnW,
+                    .height  = barH,
+                    .onClick = [&] { vm.Dispatch(ToggleFolderTreeIntent{ !state.showFolderTree }); },
+                });
 
-            ImGui::PushID(static_cast<int>(i));
+                UI::SameLine(8.0f);
 
-            if (ImGui::Button(parts[i].c_str())) {
-                vm.Dispatch(ChangeDirectoryIntent{ currentBuildPath });
-            }
+                const float fallbackRightW = (btnW * 3.0f) + 6.0f + 8.0f;
+                const float availMiddle = t.AvailableLeftWidth(64.0f, fallbackRightW);
+                const bool showSearch = (availMiddle > 170.0f);
+                const float searchW = showSearch ? std::clamp(availMiddle * 0.28f, 130.0f, 220.0f) : 0.0f;
+                const float breadcrumbW = std::max(64.0f, availMiddle - (showSearch ? (searchW + 8.0f) : 0.0f));
 
-            ImGui::PopID();
-
-            if (i < parts.size() - 1) {
-                ImGui::SameLine(0, 4.0f);
-                ImGui::TextDisabled(SYN_ICON_CHEVRON_RIGHT);
-                ImGui::SameLine(0, 4.0f);
-                currentBuildPath += "/";
-            }
-        }
-        ImGui::PopStyleColor();
-    }
-
-    void ContentBrowserView::RenderFolderTree(ContentBrowserViewModel& vm, const ContentBrowserState& state) {
-        std::string pathStr = state.currentPath;
-        std::replace(pathStr.begin(), pathStr.end(), '\\', '/');
-        auto parts = SplitPath(pathStr, '/');
-
-        if (parts.empty()) return;
-
-        std::string buildPath = "";
-        int depth = 0;
-
-        for (size_t i = 0; i < parts.size(); ++i) {
-            buildPath += parts[i];
-
-            ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanFullWidth | ImGuiTreeNodeFlags_DefaultOpen;
-
-            if (i == parts.size() - 1) {
-                flags |= ImGuiTreeNodeFlags_Selected;
-            }
-
-            std::string label = std::string(SYN_ICON_FOLDER_OPEN) + " " + parts[i];
-            bool isOpen = ImGui::TreeNodeEx(buildPath.c_str(), flags, "%s", label.c_str());
-
-            if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen()) {
-                vm.Dispatch(ChangeDirectoryIntent{ buildPath });
-            }
-
-            buildPath += "/";
-
-            if (!isOpen) {
-                break;
-            }
-            depth++;
-        }
-
-        if (depth == parts.size()) {
-            for (const auto& entry : state.currentEntries) {
-                if (entry.isDirectory) {
-                    ImGuiTreeNodeFlags leafFlags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanFullWidth | ImGuiTreeNodeFlags_Leaf;
-                    std::string label = std::string(SYN_ICON_FOLDER) + " " + entry.name;
-
-                    ImGui::TreeNodeEx(entry.path.c_str(), leafFlags, "%s", label.c_str());
-
-                    if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen()) {
-                        vm.Dispatch(ChangeDirectoryIntent{ entry.path });
-                    }
-                    ImGui::TreePop();
+                const auto segments = BuildBreadcrumbSegments(state);
+                std::vector<UI::BreadcrumbItem> crumbItems;
+                crumbItems.reserve(segments.size());
+                for (size_t i = 0; i < segments.size(); ++i) {
+                    crumbItems.push_back({
+                        .label = UI::Raw(segments[i].label),
+                        .icon  = (i == 0) ? UI::Icon::Folder : UI::Icon::None,
+                    });
                 }
-            }
-        }
 
-        for (int i = 0; i < depth; ++i) {
-            ImGui::TreePop();
-        }
-    }
+                UI::BreadcrumbBar({
+                    .id              = _windowId,
+                    .items           = crumbItems,
+                    .width           = breadcrumbW,
+                    .overflowTooltip = keys.content_browser.overflow_tip,
+                    .onSelect        = [&](size_t idx) {
+                        if (idx < segments.size()) vm.Dispatch(ChangeDirectoryIntent{ segments[idx].fullPath });
+                    },
+                });
 
-    void ContentBrowserView::RenderContentArea(ContentBrowserViewModel& vm, const ContentBrowserState& state) {
-        const auto entries = state.currentEntries;
-        Syn::UI::ItemCardContainer("ContentGrid", (int)entries.size(), state.thumbnailSize,
-            [&](int index) {
-                const FileEntry& entry = entries[index];
-
-                Syn::UI::ItemCardDesc desc;
-                desc.id = entry.path.c_str();
-                desc.title = entry.name.c_str();
-                desc.texture = GetIconForEntry(entry);
-                desc.selected = (state.selectedPath == entry.path);
-
-                desc.events.onClick = [&vm, &entry] {
-                    vm.Dispatch(SelectEntryIntent{ entry.path });
-                    };
-
-                desc.events.onDoubleClick = [&vm, &entry] {
-                    if (entry.isDirectory) vm.Dispatch(ChangeDirectoryIntent{ entry.path });
-                    };
-
-                desc.events.onDragDropSource = [this, &entry] {
-                    std::string payloadType = GetPayloadType(entry.extension);
-                    ImGui::SetDragDropPayload(payloadType.c_str(), entry.path.c_str(), entry.path.size() + 1);
-                    ImGui::TextUnformatted(entry.name.c_str());
-                    };
-
-                Syn::UI::ItemCard(desc, state.thumbnailSize);
+                if (showSearch) {
+                    UI::SameLine(8.0f);
+                    UI::SearchBar({
+                        .id          = keys.content_browser.search_assets.id,
+                        .value       = state.searchQuery,
+                        .placeholder = state.recursiveSearch ? keys.content_browser.search_recursive : keys.content_browser.search_assets,
+                        .width       = searchW,
+                        .onChange    = [&](std::string query) { vm.Dispatch(SetSearchQueryIntent{ std::move(query) }); },
+                    });
+                }
             });
+
+            t.Right([&] {
+                const bool filterActive = (state.assetFilter != ContentAssetFilter::All);
+                UI::IconButton({
+                    .id      = keys.content_browser.filter_tip.id,
+                    .icon    = UI::Icon::Filter,
+                    .tooltip = filterActive
+                        ? UI::Fmt(keys.content_browser.filter_active_fmt, ContentBrowserViewModel::GetFilterLabel(state.assetFilter))
+                        : UI::UiText(keys.content_browser.filter_tip),
+                    .active  = filterActive,
+                    .width   = btnW,
+                    .height  = barH,
+                    .onClick = [&] { UI::OpenPopup(keys.content_browser.filter_tip.id); },
+                });
+
+                t.NextItem();
+
+                const bool isList = (state.viewMode == ContentViewMode::List);
+                UI::IconButton({
+                    .id      = keys.content_browser.settings.view_mode.id,
+                    .icon    = isList ? UI::Icon::Grid : UI::Icon::List,
+                    .tooltip = isList ? keys.content_browser.switch_grid_tip : keys.content_browser.switch_list_tip,
+                    .width   = btnW,
+                    .height  = barH,
+                    .onClick = [&] { vm.Dispatch(SetViewModeIntent{ isList ? ContentViewMode::Grid : ContentViewMode::List }); },
+                });
+
+                t.NextItem();
+
+                UI::IconButton({
+                    .id      = keys.content_browser.settings_tip.id,
+                    .icon    = UI::Icon::Cog,
+                    .tooltip = keys.content_browser.settings_tip,
+                    .width   = btnW,
+                    .height  = barH,
+                    .onClick = [&] { UI::OpenPopup(keys.content_browser.settings_tip.id); },
+                });
+            });
+        });
+
+        DrawFilterPopup(vm, state);
+        DrawSettingsPopup(vm, state);
     }
 
-    ImTextureID ContentBrowserView::GetIconForEntry(const FileEntry& entry) const {
-        if (!_iconManager) return 0;
+    void ContentBrowserView::DrawFilterPopup(ContentBrowserViewModel& vm, const ContentBrowserState& state) {
+        static constexpr std::array<ContentAssetFilter, 8> filters{{
+            ContentAssetFilter::All,
+            ContentAssetFilter::Folders,
+            ContentAssetFilter::Models,
+            ContentAssetFilter::Textures,
+            ContentAssetFilter::Shaders,
+            ContentAssetFilter::Audio,
+            ContentAssetFilter::Video,
+            ContentAssetFilter::Data,
+        }};
 
-        if (entry.isDirectory)
-            return _iconManager->GetIconDescriptor(EditorIconType::Folder);
+        UI::Popup({
+            .id      = keys.content_browser.filter_tip.id,
+            .padding = ImVec2(10.0f, 9.0f),
+        }, [&] {
+            UI::Text({
+                .text     = keys.content_browser.filter.title,
+                .tone     = UI::TextTone::Primary,
+                .semiBold = true,
+            });
+            UI::Divider();
 
-        if (entry.extension == ".png" || entry.extension == ".jpg" || entry.extension == ".tga")
-            return _iconManager->GetIconDescriptor(EditorIconType::Image);
-
-        if (entry.extension == ".cpp" || entry.extension == ".h" || entry.extension == ".shader")
-            return _iconManager->GetIconDescriptor(EditorIconType::Code);
-
-        if (entry.extension == ".obj" || entry.extension == ".fbx" || entry.extension == ".gltf")
-            return _iconManager->GetIconDescriptor(EditorIconType::Model);
-
-        if (entry.extension == ".mp3" || entry.extension == ".wav")
-            return _iconManager->GetIconDescriptor(EditorIconType::Sound);
-
-        return _iconManager->GetIconDescriptor(EditorIconType::File);
+            for (ContentAssetFilter f : filters) {
+                UI::MenuItem({
+                    .label    = UI::Raw(ContentBrowserViewModel::GetFilterLabel(f)),
+                    .selected = (state.assetFilter == f),
+                    .onClick  = [&] { vm.Dispatch(SetAssetFilterIntent{ f }); },
+                });
+            }
+        });
     }
 
-    std::string ContentBrowserView::GetPayloadType(const std::string& extension) const {
-        if (extension == ".obj" || extension == ".fbx" || extension == ".gltf") return "Model";
-        if (extension == ".png" || extension == ".jpg" || extension == ".tga") return "Texture";
+    void ContentBrowserView::DrawSettingsPopup(ContentBrowserViewModel& vm, const ContentBrowserState& state) {
+        static const std::array<UI::SegmentedTabOption<ContentViewMode>, 2> viewModeOptions{{
+            { ContentViewMode::Grid, keys.content_browser.settings.grid, UI::Icon::Grid },
+            { ContentViewMode::List, keys.content_browser.settings.list, UI::Icon::List },
+        }};
+
+        static const std::array<UI::SelectOption<ContentSortMode>, 6> sortOptions{{
+            { ContentSortMode::NameAsc,  keys.content_browser.sort.name_asc  },
+            { ContentSortMode::NameDesc, keys.content_browser.sort.name_desc },
+            { ContentSortMode::TypeAsc,  keys.content_browser.sort.type_asc  },
+            { ContentSortMode::TypeDesc, keys.content_browser.sort.type_desc },
+            { ContentSortMode::SizeDesc, keys.content_browser.sort.size_desc },
+            { ContentSortMode::SizeAsc,  keys.content_browser.sort.size_asc  },
+        }};
+
+        UI::Popup({
+            .id      = keys.content_browser.settings_tip.id,
+            .width   = 270.0f,
+            .padding = ImVec2(10.0f, 9.0f),
+        }, [&] {
+            UI::Text({
+                .text     = keys.content_browser.settings.title,
+                .tone     = UI::TextTone::Primary,
+                .semiBold = true,
+            });
+            UI::Divider();
+
+            UI::Text({
+                .text = keys.content_browser.settings.thumbnail_size,
+                .tone = UI::TextTone::Secondary,
+            });
+            UI::SliderFloat({
+                .id       = keys.content_browser.settings.thumbnail_size.id,
+                .value    = state.thumbnailSize,
+                .min      = 56.0f,
+                .max      = 160.0f,
+                .format   = "%.0f px",
+                .width    = 270.0f,
+                .onChange = [&](float v) { vm.Dispatch(SetThumbnailSizeIntent{ v }); },
+            });
+
+            UI::Space();
+
+            UI::Text({
+                .text = keys.content_browser.settings.view_mode,
+                .tone = UI::TextTone::Secondary,
+            });
+            UI::SegmentedTabs<ContentViewMode>({
+                .id       = keys.content_browser.settings.view_mode.id,
+                .value    = state.viewMode,
+                .height   = 28.0f,
+                .options  = viewModeOptions,
+                .onChange = [&](ContentViewMode mode) { vm.Dispatch(SetViewModeIntent{ mode }); },
+            });
+
+            UI::Space();
+
+            UI::Text({
+                .text = keys.content_browser.settings.sort_by,
+                .tone = UI::TextTone::Secondary,
+            });
+            UI::Select<ContentSortMode>({
+                .id       = keys.content_browser.settings.sort_by.id,
+                .value    = state.sortMode,
+                .options  = sortOptions,
+                .width    = 270.0f,
+                .onChange = [&](ContentSortMode mode) { vm.Dispatch(SetSortModeIntent{ mode }); },
+            });
+
+            UI::Divider();
+
+            UI::Checkbox({
+                .label    = keys.content_browser.settings.show_folders,
+                .value    = state.showFolderTree,
+                .onChange = [&](bool v) { vm.Dispatch(ToggleFolderTreeIntent{ v }); },
+            });
+
+            UI::Checkbox({
+                .label    = keys.content_browser.settings.show_extensions,
+                .value    = state.showFileExtensions,
+                .onChange = [&](bool v) { vm.Dispatch(SetShowFileExtensionsIntent{ v }); },
+            });
+
+            UI::Checkbox({
+                .label    = keys.content_browser.settings.show_hidden,
+                .value    = state.showHiddenFiles,
+                .onChange = [&](bool v) { vm.Dispatch(SetShowHiddenFilesIntent{ v }); },
+            });
+
+            UI::Checkbox({
+                .label    = keys.content_browser.settings.recursive_search,
+                .value    = state.recursiveSearch,
+                .onChange = [&](bool v) { vm.Dispatch(SetRecursiveSearchIntent{ v }); },
+            });
+
+            UI::Checkbox({
+                .label    = keys.content_browser.settings.restrict_root,
+                .value    = state.restrictToProjectRoot,
+                .onChange = [&](bool v) { vm.Dispatch(SetRestrictToProjectRootIntent{ v }); },
+            });
+        });
+    }
+
+    void ContentBrowserView::DrawNewFolderModal(ContentBrowserViewModel& vm) {
+        if (_openNewFolderModal) {
+            UI::OpenPopup(keys.content_browser.new_folder.title.id);
+            _openNewFolderModal = false;
+        }
+
+        UI::Modal({
+            .title         = keys.content_browser.new_folder.title,
+            .id            = keys.content_browser.new_folder.title.id,
+            .width         = 300.0f,
+            .padding       = ImVec2(10.0f, 9.0f),
+            .closeOnEscape = true,
+            .flags         = ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoTitleBar,
+        }, [&] {
+            UI::Text({
+                .text     = UI::Raw(std::format("{}  {}", UI::Icon::FolderPlus, LanguageManager::Instance().Get(keys.content_browser.new_folder.title))),
+                .tone     = UI::TextTone::Primary,
+                .semiBold = true,
+            });
+            UI::Divider();
+
+            auto submitFolder = [&] {
+                if (_newFolderName.empty()) return;
+                vm.Dispatch(CreateFolderIntent{ _newFolderName });
+                _newFolderName.clear();
+                UI::CloseCurrentPopup();
+            };
+
+            UI::InputText({
+                .id          = keys.content_browser.new_folder.placeholder.id,
+                .bind        = &_newFolderName,
+                .placeholder = keys.content_browser.new_folder.placeholder,
+                .autoFocus   = true,
+                .onSubmit    = [&](std::string) { submitFolder(); },
+            });
+
+            UI::Space();
+
+            const float halfW = (280.0f - 8.0f) * 0.5f;
+            UI::Button({
+                .label    = keys.content_browser.new_folder.create,
+                .primary  = true,
+                .disabled = _newFolderName.empty(),
+                .width    = halfW,
+                .onClick  = submitFolder,
+            });
+
+            UI::SameLine();
+
+            UI::Button({
+                .label   = keys.common.cancel,
+                .width   = halfW,
+                .onClick = [&] {
+                    _newFolderName.clear();
+                    UI::CloseCurrentPopup();
+                },
+            });
+        });
+    }
+
+    void ContentBrowserView::DrawFolderTreeCard(ContentBrowserViewModel& vm, const ContentBrowserState& state) {
+        UI::Card({
+            .title = keys.content_browser.folders_card,
+            .icon  = UI::Icon::Folder,
+        }, [&] {
+            const float treeH = UI::RemainingHeight(12.0f, 60.0f);
+
+            UI::InsetPanel({
+                .id      = keys.content_browser.folders_card.id,
+                .size    = ImVec2(0.0f, treeH),
+                .padding = ImVec2(6.0f, 6.0f),
+                .flags   = ImGuiWindowFlags_None,
+            }, [&] {
+                if (state.flatFolderNodes.empty()) {
+                    UI::Text({
+                        .text = keys.content_browser.empty_folders,
+                        .tone = UI::TextTone::Muted,
+                    });
+                } else {
+                    const auto nodes = state.flatFolderNodes;
+                    UI::ClippedList(static_cast<int>(nodes.size()), 26.0f, 2.0f, [&](int row) {
+                        const FolderTreeNode& node = nodes[static_cast<size_t>(row)];
+
+                        const UI::TreeRowActionResult res = UI::TreeRow({
+                            .id                   = node.id,
+                            .label                = UI::Raw(node.name),
+                            .icon                 = (node.isExpanded || node.isSelected) ? UI::Icon::FolderOpen : UI::Icon::Folder,
+                            .depth                = node.depth,
+                            .isLastSibling        = node.isLastSibling,
+                            .ancestorContinueMask = node.ancestorContinueMask,
+                            .hasChildren          = node.hasChildren,
+                            .expanded             = node.isExpanded,
+                            .selected             = node.isSelected,
+                            .showVisibilityToggle = false,
+                            .showLockToggle       = false,
+                            .rowHeight            = 26.0f,
+                            .onContextMenu        = [&] {
+                                UI::MenuItem({
+                                    .label   = keys.content_browser.menu.open,
+                                    .icon    = UI::Icon::FolderOpen,
+                                    .onClick = [&] { vm.Dispatch(ChangeDirectoryIntent{ node.path }); },
+                                });
+
+                                UI::MenuItem({
+                                    .label   = keys.content_browser.menu.new_folder,
+                                    .icon    = UI::Icon::FolderPlus,
+                                    .onClick = [&] {
+                                        vm.Dispatch(ChangeDirectoryIntent{ node.path });
+                                        _newFolderName.clear();
+                                        _openNewFolderModal = true;
+                                    },
+                                });
+
+                                UI::Divider();
+
+                                UI::MenuItem({
+                                    .label   = keys.common.expand_all,
+                                    .icon    = UI::Icon::ExpandAll,
+                                    .onClick = [&] { vm.Dispatch(ExpandAllFoldersIntent{}); },
+                                });
+
+                                UI::MenuItem({
+                                    .label   = keys.common.collapse_all,
+                                    .icon    = UI::Icon::CollapseAll,
+                                    .onClick = [&] { vm.Dispatch(CollapseAllFoldersIntent{}); },
+                                });
+
+                                UI::Divider();
+
+                                UI::MenuItem({
+                                    .label   = keys.content_browser.menu.copy_relative_path,
+                                    .icon    = UI::Icon::Copy,
+                                    .onClick = [&] { UI::CopyToClipboard(GetRelativeDisplayPath(node.path, state.rootPath)); },
+                                });
+
+                                UI::MenuItem({
+                                    .label   = keys.content_browser.menu.copy_full_path,
+                                    .icon    = UI::Icon::Copy,
+                                    .onClick = [&] { UI::CopyToClipboard(node.path); },
+                                });
+
+                                UI::Divider();
+
+                                UI::MenuItem({
+                                    .label   = keys.common.refresh,
+                                    .icon    = UI::Icon::Sync,
+                                    .onClick = [&] { vm.Dispatch(RefreshDirectoryIntent{}); },
+                                });
+                            },
+                        });
+
+                        if (res.toggleExpand) vm.Dispatch(ToggleFolderExpandIntent{ node.path });
+                        if (res.clicked) vm.Dispatch(ChangeDirectoryIntent{ node.path });
+                    });
+                }
+
+                UI::ContextMenu({
+                    .id       = "cb.folders.empty",
+                    .onWindow = true,
+                }, [&] {
+                    UI::MenuItem({
+                        .label   = keys.content_browser.menu.new_folder,
+                        .icon    = UI::Icon::FolderPlus,
+                        .onClick = [&] {
+                            _newFolderName.clear();
+                            _openNewFolderModal = true;
+                        },
+                    });
+
+                    UI::Divider();
+
+                    UI::MenuItem({
+                        .label   = keys.common.expand_all,
+                        .icon    = UI::Icon::ExpandAll,
+                        .onClick = [&] { vm.Dispatch(ExpandAllFoldersIntent{}); },
+                    });
+
+                    UI::MenuItem({
+                        .label   = keys.common.collapse_all,
+                        .icon    = UI::Icon::CollapseAll,
+                        .onClick = [&] { vm.Dispatch(CollapseAllFoldersIntent{}); },
+                    });
+
+                    UI::Divider();
+
+                    UI::MenuItem({
+                        .label   = keys.common.refresh,
+                        .icon    = UI::Icon::Sync,
+                        .onClick = [&] { vm.Dispatch(RefreshDirectoryIntent{}); },
+                    });
+                });
+            });
+        });
+    }
+
+    void ContentBrowserView::DrawContentCard(ContentBrowserViewModel& vm, const ContentBrowserState& state) {
+        UI::Card({
+            .title = keys.content_browser.content_card,
+            .icon  = UI::Icon::FolderOpen,
+        }, [&] {
+            const float contentH = UI::RemainingHeight(12.0f, 60.0f);
+
+            if (!state.filteredEntries.empty() && state.viewMode == ContentViewMode::List) {
+                DrawContentList(vm, state, contentH);
+                return;
+            }
+
+            UI::InsetPanel({
+                .id      = keys.content_browser.content_card.id,
+                .size    = ImVec2(0.0f, contentH),
+                .padding = ImVec2(8.0f, 8.0f),
+                .flags   = ImGuiWindowFlags_None,
+            }, [&] {
+                if (state.filteredEntries.empty()) {
+                    const bool isFiltered = !state.searchQuery.empty() || state.assetFilter != ContentAssetFilter::All;
+                    UI::EmptyState({
+                        .icon        = isFiltered ? UI::Icon::Filter : UI::Icon::FolderOpen,
+                        .title       = isFiltered ? keys.content_browser.empty_filtered : keys.content_browser.empty_folder,
+                        .actionLabel = isFiltered ? UI::UiText(keys.content_browser.clear_filters) : UI::UiText{},
+                        .onAction    = [&] {
+                            vm.Dispatch(SetSearchQueryIntent{ "" });
+                            vm.Dispatch(SetAssetFilterIntent{ ContentAssetFilter::All });
+                        },
+                    });
+                } else {
+                    DrawContentGrid(vm, state);
+                }
+
+                UI::OnEmptySpaceClick([&] {
+                    vm.Dispatch(SelectEntryIntent{ "" });
+                });
+
+                UI::ContextMenu({
+                    .id       = "cb.content.empty",
+                    .onWindow = true,
+                }, [&] {
+                    DrawEmptyContextMenu(vm, state);
+                });
+            });
+        });
+    }
+
+    void ContentBrowserView::DrawContentGrid(ContentBrowserViewModel& vm, const ContentBrowserState& state) {
+        const auto entries = state.filteredEntries;
+        const bool showExt = state.showFileExtensions;
+        const std::string rootPath = state.rootPath;
+
+        UI::ItemCardGrid({
+            .id            = keys.content_browser.content_card.id,
+            .itemCount     = static_cast<int>(entries.size()),
+            .thumbnailSize = state.thumbnailSize,
+            .spacing       = 10.0f,
+        }, [&](int index) {
+            const FileEntry& entry = entries[static_cast<size_t>(index)];
+            const AssetVisualStyle style = GetVisualStyleForEntry(entry);
+            const std::string title = GetDisplayTitle(entry, showExt);
+
+            UI::ItemCard({
+                .id               = entry.path,
+                .title            = UI::Raw(title),
+                .thumbnailSize    = state.thumbnailSize,
+                .glyph            = style.glyph,
+                .glyphColor       = style.color,
+                .badge            = style.badge,
+                .accentColor      = style.color,
+                .selected         = (state.selectedPath == entry.path),
+                .onClick          = [&] { vm.Dispatch(SelectEntryIntent{ entry.path }); },
+                .onDoubleClick    = [&] { if (entry.isDirectory) vm.Dispatch(ChangeDirectoryIntent{ entry.path }); },
+                .onDragDropSource = [&] {
+                    const std::string payloadType = GetPayloadType(entry.extension);
+                    UI::DragDropSource(payloadType, entry.path.c_str(), entry.path.size() + 1, [&] {
+                        UI::Text({
+                            .text = UI::Raw(entry.name),
+                            .tone = UI::TextTone::Primary,
+                        });
+                    });
+                },
+                .onContextMenu    = [&] { DrawEntryContextMenu(vm, entry, rootPath); },
+                .onHover          = [&] { DrawEntryTooltip(entry, rootPath); },
+            });
+        });
+    }
+
+    void ContentBrowserView::DrawContentList(ContentBrowserViewModel& vm, const ContentBrowserState& state, float tableHeight) {
+        const auto entries = state.filteredEntries;
+
+        const std::array<UI::TableColumnDef, 3> columns{{
+            {
+                .id          = 0,
+                .label       = keys.content_browser.col_name,
+                .width       = 0.56f,
+                .stretch     = true,
+                .defaultSort = true,
+            },
+            {
+                .id      = 1,
+                .label   = keys.content_browser.col_type,
+                .width   = 0.24f,
+                .stretch = true,
+            },
+            {
+                .id         = 2,
+                .label      = keys.content_browser.col_size,
+                .width      = 0.20f,
+                .stretch    = true,
+                .preferDesc = true,
+            },
+        }};
+
+        UI::DataTable({
+            .id          = keys.content_browser.col_name.id,
+            .columns     = columns,
+            .isEmpty     = entries.empty(),
+            .sortable    = true,
+            .resizable   = true,
+            .autoResizeY = false,
+            .size        = ImVec2(0.0f, tableHeight),
+            .onSort      = [&](int colId, bool asc, bool) {
+                if (colId == 0) vm.Dispatch(SetSortModeIntent{ asc ? ContentSortMode::NameAsc : ContentSortMode::NameDesc });
+                else if (colId == 1) vm.Dispatch(SetSortModeIntent{ asc ? ContentSortMode::TypeAsc : ContentSortMode::TypeDesc });
+                else vm.Dispatch(SetSortModeIntent{ asc ? ContentSortMode::SizeAsc : ContentSortMode::SizeDesc });
+            },
+        }, [&](UI::DataTableScope& t) {
+            t.ClippedRows(static_cast<int>(entries.size()), [&](int row) {
+                const FileEntry& entry = entries[static_cast<size_t>(row)];
+                const AssetVisualStyle style = GetVisualStyleForEntry(entry);
+                const bool isSelected = (state.selectedPath == entry.path);
+                const std::string displayTitle = GetDisplayTitle(entry, state.showFileExtensions);
+
+                const std::array<UI::TableCell, 3> cells{{
+                    {
+                        .text      = displayTitle,
+                        .icon      = style.glyph ? style.glyph : UI::Icon::File,
+                        .iconColor = style.color,
+                        .tone      = isSelected ? UI::TextTone::Primary : UI::TextTone::Secondary,
+                    },
+                    {
+                        .text = ContentBrowserViewModel::GetEntryTypeLabel(entry),
+                        .tone = UI::TextTone::Muted,
+                    },
+                    {
+                        .text = entry.isDirectory ? std::string("--") : UI::FormatBytes(entry.sizeBytes),
+                        .mono = true,
+                        .tone = entry.isDirectory ? UI::TextTone::Muted : UI::TextTone::Secondary,
+                    },
+                }};
+
+                t.Row({
+                    .id               = entry.path,
+                    .selected         = isSelected,
+                    .height           = 24.0f,
+                    .cells            = cells,
+                    .onClick          = [&] { vm.Dispatch(SelectEntryIntent{ entry.path }); },
+                    .onDoubleClick    = [&] { if (entry.isDirectory) vm.Dispatch(ChangeDirectoryIntent{ entry.path }); },
+                    .onRightClick     = [&] { vm.Dispatch(SelectEntryIntent{ entry.path }); },
+                    .onHover          = [&] { DrawEntryTooltip(entry, state.rootPath); },
+                    .onContextMenu    = [&] { DrawEntryContextMenu(vm, entry, state.rootPath); },
+                    .onDragDropSource = [&] {
+                        const std::string payloadType = GetPayloadType(entry.extension);
+                        UI::DragDropSource(payloadType, entry.path.c_str(), entry.path.size() + 1, [&] {
+                            UI::Text({
+                                .text = UI::Raw(entry.name),
+                                .tone = UI::TextTone::Primary,
+                            });
+                        });
+                    },
+                });
+            });
+        });
+    }
+
+    void ContentBrowserView::DrawEntryTooltip(const FileEntry& entry, const std::string& rootPath) const {
+        UI::InfoTooltip({
+            .title = UI::Raw(entry.name),
+        }, [&](UI::TooltipScope& tt) {
+            tt.Section([&](UI::TooltipTable& tbl) {
+                tbl.Row({
+                    .label     = keys.content_browser.tooltip.type,
+                    .value     = UI::Raw(ContentBrowserViewModel::GetEntryTypeLabel(entry)),
+                    .highlight = true,
+                });
+
+                if (!entry.isDirectory) {
+                    tbl.Row({
+                        .label = keys.content_browser.tooltip.size,
+                        .value = UI::Raw(UI::FormatBytes(entry.sizeBytes)),
+                    });
+
+                    if (!entry.extension.empty()) {
+                        tbl.Row({
+                            .label = keys.content_browser.tooltip.extension,
+                            .value = UI::Raw(ToUpperStr(entry.extension.substr(1))),
+                        });
+                    }
+                }
+
+                tbl.Row({
+                    .label = keys.content_browser.tooltip.path,
+                    .value = UI::Raw(GetRelativeDisplayPath(entry.path, rootPath)),
+                });
+            });
+        });
+    }
+
+    void ContentBrowserView::DrawEntryContextMenu(ContentBrowserViewModel& vm, const FileEntry& entry, const std::string& rootPath) {
+        if (entry.isDirectory) {
+            UI::MenuItem({
+                .label   = keys.content_browser.menu.open_folder,
+                .icon    = UI::Icon::FolderOpen,
+                .onClick = [&] { vm.Dispatch(ChangeDirectoryIntent{ entry.path }); },
+            });
+            UI::Divider();
+        }
+
+        UI::MenuItem({
+            .label   = keys.content_browser.menu.copy_relative_path,
+            .icon    = UI::Icon::Copy,
+            .onClick = [&] { UI::CopyToClipboard(GetRelativeDisplayPath(entry.path, rootPath)); },
+        });
+
+        UI::MenuItem({
+            .label   = keys.content_browser.menu.copy_full_path,
+            .icon    = UI::Icon::Copy,
+            .onClick = [&] { UI::CopyToClipboard(entry.path); },
+        });
+
+        UI::MenuItem({
+            .label   = keys.content_browser.menu.copy_name,
+            .icon    = UI::Icon::Copy,
+            .onClick = [&] { UI::CopyToClipboard(entry.name); },
+        });
+
+        UI::Divider();
+
+        UI::MenuItem({
+            .label   = keys.common.refresh,
+            .icon    = UI::Icon::Sync,
+            .onClick = [&] { vm.Dispatch(RefreshDirectoryIntent{}); },
+        });
+    }
+
+    void ContentBrowserView::DrawEmptyContextMenu(ContentBrowserViewModel& vm, const ContentBrowserState& state) {
+        UI::MenuItem({
+            .label   = keys.content_browser.menu.new_folder,
+            .icon    = UI::Icon::FolderPlus,
+            .onClick = [&] {
+                _newFolderName.clear();
+                _openNewFolderModal = true;
+            },
+        });
+
+        UI::MenuItem({
+            .label   = keys.common.refresh,
+            .icon    = UI::Icon::Sync,
+            .onClick = [&] { vm.Dispatch(RefreshDirectoryIntent{}); },
+        });
+
+        if (!state.searchQuery.empty() || state.assetFilter != ContentAssetFilter::All) {
+            UI::Divider();
+            UI::MenuItem({
+                .label   = keys.content_browser.clear_filters,
+                .icon    = UI::Icon::Times,
+                .onClick = [&] {
+                    vm.Dispatch(SetSearchQueryIntent{ "" });
+                    vm.Dispatch(SetAssetFilterIntent{ ContentAssetFilter::All });
+                },
+            });
+        }
+    }
+
+    ContentBrowserView::AssetVisualStyle ContentBrowserView::GetVisualStyleForEntry(const FileEntry& entry) {
+        AssetVisualStyle style{};
+
+        if (entry.isDirectory) {
+            style.glyph = UI::Icon::Folder;
+            style.color = ImVec4(0.765f, 0.600f, 0.320f, 1.0f);
+            return style;
+        }
+
+        if (entry.extension.size() > 1) {
+            style.badge = ToUpperStr(entry.extension.substr(1));
+            if (style.badge.size() > 5) style.badge.resize(5);
+        }
+
+        switch (ContentBrowserViewModel::ClassifyEntry(entry)) {
+            case ContentAssetFilter::Models:
+                style.glyph = UI::Icon::Cube;
+                style.color = ImVec4(0.390f, 0.610f, 0.880f, 1.0f);
+                break;
+            case ContentAssetFilter::Textures:
+                style.glyph = UI::Icon::Image;
+                style.color = ImVec4(0.380f, 0.690f, 0.490f, 1.0f);
+                break;
+            case ContentAssetFilter::Shaders:
+                style.glyph = UI::Icon::FileCode;
+                style.color = ImVec4(0.620f, 0.500f, 0.820f, 1.0f);
+                break;
+            case ContentAssetFilter::Audio:
+                style.glyph = UI::Icon::FileAudio;
+                style.color = ImVec4(0.800f, 0.450f, 0.440f, 1.0f);
+                break;
+            case ContentAssetFilter::Video:
+                style.glyph = UI::Icon::FileVideo;
+                style.color = ImVec4(0.750f, 0.480f, 0.660f, 1.0f);
+                break;
+            case ContentAssetFilter::Data:
+            default:
+                if (entry.extension == ".ttf" || entry.extension == ".otf") {
+                    style.glyph = UI::Icon::Font;
+                    style.color = ImVec4(0.700f, 0.640f, 0.540f, 1.0f);
+                } else {
+                    style.glyph = UI::Icon::FileAlt;
+                    style.color = ImVec4(0.560f, 0.540f, 0.510f, 1.0f);
+                }
+                break;
+        }
+
+        return style;
+    }
+
+    std::string ContentBrowserView::GetPayloadType(const std::string& extension) {
+        if (extension == ".obj" || extension == ".fbx" || extension == ".gltf" || extension == ".glb" ||
+            extension == ".usd" || extension == ".usda" || extension == ".usdc") {
+            return "Model";
+        }
+        if (extension == ".png" || extension == ".jpg" || extension == ".jpeg" || extension == ".tga" ||
+            extension == ".hdr" || extension == ".exr" || extension == ".dds" || extension == ".ktx2") {
+            return "Texture";
+        }
         return "FILE_PATH";
     }
 
-    std::string ContentBrowserView::GetParentDirectory(const std::string& path) const {
-        size_t lastSlash = path.find_last_of("/\\");
-        if (lastSlash != std::string::npos) {
-            return path.substr(0, lastSlash);
-        }
-        return "";
+    std::string ContentBrowserView::GetDisplayTitle(const FileEntry& entry, bool showExtension) {
+        if (entry.isDirectory || showExtension || entry.extension.empty()) return entry.name;
+        if (entry.name.size() > entry.extension.size()) return entry.name.substr(0, entry.name.size() - entry.extension.size());
+        return entry.name;
     }
 
-    std::vector<std::string> ContentBrowserView::SplitPath(const std::string& str, char delimiter) const {
-        std::vector<std::string> tokens;
-        std::string token;
-        std::istringstream tokenStream(str);
-        while (std::getline(tokenStream, token, delimiter)) {
-            if (!token.empty()) tokens.push_back(token);
+    std::string ContentBrowserView::GetRelativeDisplayPath(const std::string& path, const std::string& rootPath) {
+        if (rootPath.empty() || path.empty()) return path;
+#ifdef _WIN32
+        const std::string pLow = ToLowerStr(path);
+        const std::string rLow = ToLowerStr(rootPath);
+#else
+        const std::string& pLow = path;
+        const std::string& rLow = rootPath;
+#endif
+        const size_t slashPos = rootPath.find_last_of('/');
+        const std::string rootName = (slashPos == std::string::npos) ? rootPath : rootPath.substr(slashPos + 1);
+
+        if (pLow == rLow) return rootName;
+        if (pLow.size() > rLow.size() && pLow.compare(0, rLow.size(), rLow) == 0 && path[rLow.size()] == '/') {
+            return rootName + path.substr(rLow.size());
         }
-        return tokens;
+        return path;
+    }
+
+    std::vector<ContentBrowserView::BreadcrumbSegment> ContentBrowserView::BuildBreadcrumbSegments(const ContentBrowserState& state) {
+        std::vector<BreadcrumbSegment> segments;
+        if (state.currentPath.empty()) return segments;
+
+        if (!state.rootPath.empty()) {
+#ifdef _WIN32
+            const std::string curLow = ToLowerStr(state.currentPath);
+            const std::string rootLow = ToLowerStr(state.rootPath);
+#else
+            const std::string& curLow = state.currentPath;
+            const std::string& rootLow = state.rootPath;
+#endif
+            const bool insideRoot = (curLow == rootLow) ||
+                (curLow.size() > rootLow.size() && curLow.compare(0, rootLow.size(), rootLow) == 0 &&
+                 (rootLow.back() == '/' || state.currentPath[rootLow.size()] == '/'));
+
+            if (insideRoot) {
+                const size_t slashPos = state.rootPath.find_last_of('/');
+                const std::string rootName = (slashPos == std::string::npos) ? state.rootPath : state.rootPath.substr(slashPos + 1);
+                segments.push_back({ rootName, state.rootPath });
+
+                if (state.currentPath.size() > state.rootPath.size()) {
+                    std::string tail = state.currentPath.substr(state.rootPath.size());
+                    if (!tail.empty() && tail[0] == '/') tail.erase(tail.begin());
+
+                    std::string acc = state.rootPath;
+                    std::istringstream iss(tail);
+                    std::string part;
+                    while (std::getline(iss, part, '/')) {
+                        if (part.empty()) continue;
+                        if (acc.back() != '/') acc.push_back('/');
+                        acc += part;
+                        segments.push_back({ part, acc });
+                    }
+                }
+                return segments;
+            }
+        }
+
+        std::string acc;
+        if (state.currentPath[0] == '/') {
+            segments.push_back({ "/", "/" });
+            acc = "/";
+        }
+
+        std::istringstream iss(state.currentPath);
+        std::string part;
+        while (std::getline(iss, part, '/')) {
+            if (part.empty()) continue;
+            if (!acc.empty() && acc.back() != '/') acc.push_back('/');
+            acc += part;
+            segments.push_back({ part, acc });
+        }
+
+        return segments;
     }
 }

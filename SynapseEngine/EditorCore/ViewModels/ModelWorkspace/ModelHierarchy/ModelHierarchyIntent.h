@@ -15,6 +15,7 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
+#include "ModelHierarchyState.h"
 #include <string>
 #include <variant>
 #include <cstdint>
@@ -31,8 +32,32 @@ namespace Syn {
         bool expand;
     };
 
+    struct ModelHierarchyExpandAllNodesIntent {};
+    struct ModelHierarchyCollapseAllNodesIntent {};
+
     struct ModelHierarchySetSearchIntent {
         std::string query;
+    };
+
+    struct ModelHierarchySetNodeSearchIntent {
+        std::string query;
+    };
+
+    struct ModelHierarchySetViewModeIntent {
+        ModelViewMode mode;
+    };
+
+    struct ModelHierarchySetThumbnailSizeIntent {
+        float size;
+    };
+
+    struct ModelHierarchySetSortModeIntent {
+        ModelSortMode mode;
+    };
+
+    struct ModelHierarchyResetNodeTransformIntent {
+        uint32_t modelId;
+        int32_t descriptorIndex;
     };
 
     struct ModelHierarchyRefreshIntent {};
@@ -40,7 +65,14 @@ namespace Syn {
     using ModelHierarchyIntent = std::variant<
         ModelHierarchySelectIntent,
         ModelHierarchyToggleExpandIntent,
+        ModelHierarchyExpandAllNodesIntent,
+        ModelHierarchyCollapseAllNodesIntent,
         ModelHierarchySetSearchIntent,
+        ModelHierarchySetNodeSearchIntent,
+        ModelHierarchySetViewModeIntent,
+        ModelHierarchySetThumbnailSizeIntent,
+        ModelHierarchySetSortModeIntent,
+        ModelHierarchyResetNodeTransformIntent,
         ModelHierarchyRefreshIntent
     >;
 }

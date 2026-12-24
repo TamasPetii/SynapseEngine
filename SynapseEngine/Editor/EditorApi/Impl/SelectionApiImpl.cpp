@@ -27,4 +27,15 @@ namespace Syn {
             scene->SetSelectedEntity(entity);
         }
     }
+
+    uint32_t SelectionApiImpl::GetSelectedMeshIndex() const {
+        auto scene = _sceneManager->GetActiveScene();
+        return scene ? scene->GetSelectedMeshIndex() : UINT32_MAX;
+    }
+
+    void SelectionApiImpl::SetSelectedMeshIndex(uint32_t meshIndex) {
+        if (auto scene = _sceneManager->GetActiveScene()) {
+            scene->SetSelectedMeshIndex(meshIndex);
+        }
+    }
 }

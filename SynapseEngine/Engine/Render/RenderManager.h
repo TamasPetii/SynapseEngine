@@ -51,12 +51,22 @@ namespace Syn {
             _preRenderCallback = std::move(callback);
         }
 
+        void SetPostRenderCallback(std::function<void(VkCommandBuffer, uint32_t, Scene*)> callback) {
+            _postRenderCallback = std::move(callback);
+        }
+
+        void SetResourceUpdateCallback(std::function<bool(RenderTargetManager*, Scene*)> callback) {
+            _onUpdateResourcesCallback = std::move(callback);
+        }
+
         bool IsResizePending() const {
             for (bool needsResize : _frameNeedsResize) {
                 if (needsResize) return true;
             }
             return false;
         }
+
+        uint64_t GetResourceGeneration() const { return _resourceGeneration; }
     private:
         std::unique_ptr<Renderer> _renderer;
         std::unique_ptr<RenderTargetManager> _renderTargetManager;
@@ -66,8 +76,11 @@ namespace Syn {
         std::vector<bool> _frameNeedsResize;
         uint32_t _newWidth = 0;
         uint32_t _newHeight = 0;
+        uint64_t _resourceGeneration = 0;
 
         std::function<void(VkCommandBuffer)> _onRenderGuiCallback;
         std::function<void(VkCommandBuffer, uint32_t, Scene*)> _preRenderCallback;
+        std::function<void(VkCommandBuffer, uint32_t, Scene*)> _postRenderCallback;
+        std::function<bool(RenderTargetManager*, Scene*)> _onUpdateResourcesCallback;
     };
 }

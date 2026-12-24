@@ -15,61 +15,40 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #include "ModelComponentView.h"
-#include "Editor/Manager/EditorIcons.h"
-#include "Editor/Widgets/CardWidget.h"
-#include "Editor/Widgets/PropertyGrid.h"
-#include <imgui.h>
+#include "Editor/Widgets/UiWidgets.h"
 
-namespace Syn {
+namespace Syn
+{
     void ModelComponentView::Draw(ModelComponentViewModel& vm) {
         ModelComponentState state = vm.GetState();
         if (!state.hasComponent) return;
 
-        constexpr const char* CardTitle = "Model Component";
+        UI::PropertyCard({
+            .title = keys.inspector.model.card,
+            .icon  = UI::Icon::Model,
+        }, [&](UI::PropertyScope& g) {
+            g.SelectPair<uint32_t>({
+                .label     = keys.inspector.model.asset,
+                .value     = state.modelIndex,
+                .items     = state.availableModels,
+                .noneValue = UINT32_MAX,
+                .noneLabel = keys.inspector.model.none_asset,
+                .onChange  = [&](uint32_t id) { vm.Dispatch(SetModelIndexIntent{ id }); },
+            });
 
-        if (Syn::UI::BeginCard(CardTitle, SYN_ICON_MODEL, _isCardOpen)) {
-            if (Syn::UI::BeginPropertyGrid("ModelGrid"))
-            {
-                std::string previewName = "None (UINT32_MAX)";
-                if (state.modelIndex != UINT32_MAX) {
-                    for (const auto& model : state.availableModels) {
-                        if (model.first == state.modelIndex) {
-                            previewName = model.second;
-                            break;
-                        }
-                    }
-                }
+            g.Separator();
 
-                if (Syn::UI::BeginPropertyCombo("Model", previewName.c_str())) {
-                    for (const auto& model : state.availableModels) {
-                        bool isSelected = (state.modelIndex == model.first);
+            g.Checkbox({
+                .label    = keys.inspector.model.cast_shadow,
+                .value    = state.castShadow,
+                .onChange = [&](bool v) { vm.Dispatch(SetModelCastShadowIntent{ v }); },
+            });
 
-                        if (ImGui::Selectable(model.second.c_str(), isSelected)) {
-                            vm.Dispatch(SetModelIndexIntent{ model.first });
-                        }
-
-                        if (isSelected) {
-                            ImGui::SetItemDefaultFocus();
-                        }
-                    }
-                    Syn::UI::EndPropertyCombo();
-                }
-
-                Syn::UI::PropertySeparator();
-
-                bool castShadow = state.castShadow;
-                if (Syn::UI::PropertyCheckbox("Cast Shadow", castShadow)) {
-                    vm.Dispatch(SetModelCastShadowIntent{ castShadow });
-                }
-
-                bool receiveShadow = state.receiveShadow;
-                if (Syn::UI::PropertyCheckbox("Receive Shadow", receiveShadow)) {
-                    vm.Dispatch(SetModelReceiveShadowIntent{ receiveShadow });
-                }
-
-                Syn::UI::EndPropertyGrid();
-            }
-        }
-        Syn::UI::EndCard();
+            g.Checkbox({
+                .label    = keys.inspector.model.receive_shadow,
+                .value    = state.receiveShadow,
+                .onChange = [&](bool v) { vm.Dispatch(SetModelReceiveShadowIntent{ v }); },
+            });
+        });
     }
 }

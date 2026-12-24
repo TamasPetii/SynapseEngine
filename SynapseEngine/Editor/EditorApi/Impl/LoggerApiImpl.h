@@ -21,10 +21,11 @@
 namespace Syn {
     class LoggerApiImpl : public ILoggerApi {
     public:
-        LoggerApiImpl(Engine* engine) : _engine(engine) {}
-        const std::vector<LogMessage>& GetLogs() const override;
+        explicit LoggerApiImpl(Engine* engine) : _engine(engine) {}
+        uint64_t GetVersion() const override;
+        void CopyLogs(std::vector<LogMessage>& outLogs) const override;
         void ClearLogs() override;
     private:
-        Engine* _engine;
+        Engine* _engine = nullptr;
     };
 }

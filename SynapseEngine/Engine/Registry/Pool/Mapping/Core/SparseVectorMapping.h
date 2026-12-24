@@ -39,6 +39,7 @@ namespace Syn
         SYN_INLINE void EnsureEntityMapping(EntityID entity);
     public:
         std::span<const DenseIndex> GetSparseIndices() const;
+        SYN_INLINE size_t Capacity() const { return _indices.capacity(); }
     private:
         std::vector<DenseIndex> _indices;
     private:

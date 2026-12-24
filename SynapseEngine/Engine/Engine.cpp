@@ -55,6 +55,12 @@
 
 #include "Engine/Profiler/DefaultGpuProfiler.h"
 #include "Engine/Profiler/DefaultCpuProfiler.h"
+#include "Engine/Memory/DefaultMemoryProfiler.h"
+#include "Engine/Memory/Collectors/SystemMemoryCollector.h"
+#include "Engine/Memory/Collectors/VulkanMemoryCollector.h"
+#include "Engine/Memory/Collectors/EcsMemoryCollector.h"
+#include "Engine/Memory/Collectors/ResourceMemoryCollector.h"
+#include "Engine/Memory/Collectors/SceneMemoryCollector.h"
 #include "Engine/Statistics/DefaultRenderStatCollector.h"
 #include "Engine/Statistics/FrameStatisticsManager.h"
 
@@ -208,8 +214,6 @@ namespace Syn
 	}
 
 	void Engine::AdvanceFrameIndex() {
-		uint32_t prevFrame = _frameContext.currentFrameIndex;
-
 		_frameContext.currentFrameIndex = (_frameContext.currentFrameIndex + 1) % _frameContext.framesInFlight;
 
 		static auto lastTime = std::chrono::high_resolution_clock::now();
@@ -218,24 +222,34 @@ namespace Syn
 		auto currentTime = std::chrono::high_resolution_clock::now();
 		frameCount++;
 
-		float timeDiff = std::chrono::duration<float, std::chrono::seconds::period>(currentTime - lastTime).count();
+		auto cpuProfiler = ServiceLocator::Get<ICpuProfiler>();
+		auto gpuProfiler = ServiceLocator::Get<IGpuProfiler>();
 
-		if (timeDiff >= 1.0f) {
+		const bool cpuCaptureDone = cpuProfiler && cpuProfiler->GetHistory().ConsumeCaptureCompletedFlag();
+		const bool gpuCaptureDone = gpuProfiler && gpuProfiler->GetHistory().ConsumeCaptureCompletedFlag();
+		const float timeDiff = std::chrono::duration<float, std::chrono::seconds::period>(currentTime - lastTime).count();
 
-			std::string logReport = "";
+		if (cpuCaptureDone || gpuCaptureDone || timeDiff >= 1.0f) {
+			std::string logReport;
 
-			if (auto cpuProfiler = ServiceLocator::Get<ICpuProfiler>()) {
-				logReport += cpuProfiler->GenerateReport(prevFrame, "CPU") + "\n";
+			if (cpuProfiler) {
+				logReport += cpuProfiler->GenerateStatsReport("CPU") + "\n";
 			}
 
-			if (auto gpuProfiler = ServiceLocator::Get<IGpuProfiler>()) {
-				logReport += gpuProfiler->GenerateReport(prevFrame, "GPU") + "\n";
+			if (gpuProfiler) {
+				logReport += gpuProfiler->GenerateStatsReport("GPU") + "\n";
 			}
-			std::println("{}\n", logReport);
-			std::println("FPS: {} ({} ms/frame)\n", frameCount, 1000.0f / frameCount);
 
-			frameCount = 0;
-			lastTime = currentTime;
+			if (!logReport.empty()) {
+				std::println("{}", logReport);
+			}
+
+			if (timeDiff >= 1.0f && frameCount > 0) {
+				const float avgFps = static_cast<float>(frameCount) / timeDiff;
+				std::println("FPS: {:.1f} ({:.3f} ms/frame)\n", avgFps, 1000.0f / avgFps);
+				frameCount = 0;
+				lastTime = currentTime;
+			}
 		}
 	}
 
@@ -253,6 +267,15 @@ namespace Syn
 
 		_frameStatisticsManager = std::make_unique<FrameStatisticsManager>(_frameContext.framesInFlight);
 		ServiceLocator::Provide<FrameStatisticsManager>(_frameStatisticsManager.get());
+
+		auto memoryProfiler = std::make_unique<DefaultMemoryProfiler>();
+		memoryProfiler->AddCollector(std::make_unique<SystemMemoryCollector>());
+		memoryProfiler->AddCollector(std::make_unique<VulkanMemoryCollector>());
+		memoryProfiler->AddCollector(std::make_unique<EcsMemoryCollector>());
+		memoryProfiler->AddCollector(std::make_unique<ResourceMemoryCollector>());
+		memoryProfiler->AddCollector(std::make_unique<SceneMemoryCollector>(_renderManager->GetRenderTargetManager()));
+		_memoryProfiler = std::move(memoryProfiler);
+		ServiceLocator::Provide<IMemoryProfiler>(_memoryProfiler.get());
 	}
 
 	void Engine::InitRenderManager(const EngineInitParams& params)
@@ -267,9 +290,15 @@ namespace Syn
 
 			gpuProfiler->ResolveFrame(frameIndex);
 			renderStatCollector->ResolveFrame(frameIndex);
-			frameStatManager->ResolveFrame(cmd, scene, frameIndex, renderStatCollector->GetStats(frameIndex));
+			frameStatManager->ResolveFrame(scene, frameIndex, renderStatCollector->GetStats(frameIndex));
+			frameStatManager->BeginFrame(cmd, frameIndex);
 			gpuProfiler->BeginFrame(cmd, frameIndex);
 			renderStatCollector->BeginFrame(cmd, frameIndex);
+			});
+
+		_renderManager->SetPostRenderCallback([](VkCommandBuffer cmd, uint32_t frameIndex, Scene* scene) {
+			auto frameStatManager = ServiceLocator::Get<FrameStatisticsManager>();
+			frameStatManager->EndFrame(cmd, scene, frameIndex);
 			});
 	}
 
@@ -284,6 +313,9 @@ namespace Syn
 	void Engine::Shutdown() 
 	{
 		_vkContext->GetDevice()->WaitIdle();
+
+		_memoryProfiler.reset();
+		ServiceLocator::Provide<IMemoryProfiler>(nullptr);
 
 		_sceneManager.reset();
 		_renderManager.reset();
@@ -314,7 +346,7 @@ namespace Syn
 		}
 
 		_isMinimized = false;
-		_vkContext->GetSwapChain()->Recreate();
+		_vkContext->GetSwapChain()->MarkDirty();
 
 #ifdef SYN_PERFORMANCE
 		_renderManager->OnResize(width, height);

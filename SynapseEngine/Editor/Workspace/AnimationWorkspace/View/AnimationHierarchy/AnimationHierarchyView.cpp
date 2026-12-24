@@ -15,221 +15,464 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #include "AnimationHierarchyView.h"
-#include "Editor/Manager/EditorIcons.h"
-#include "Editor/Widgets/CardWidget.h"
-#include "Editor/Widgets/ItemCardWidget.h"
-#include "Editor/Widgets/ItemCardContainerWidget.h"
-#include "EditorCore/Types/TextureHandle.h"
-#include <imgui.h>
+#include "Editor/Widgets/Style/EditorTheme.h"
+#include "Editor/Widgets/UiWidgets.h"
+#include <array>
+#include <format>
+#include <optional>
+#include <string>
 
 namespace Syn
 {
+    namespace
+    {
+        std::string FormatAnimSeconds(float seconds) {
+            if (seconds <= 0.0f) return "0.00s";
+            return std::format("{:.2f}s", seconds);
+        }
+    }
+
     void AnimationHierarchyView::Draw(AnimationHierarchyViewModel& vm) {
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8, 8));
-        ImGuiWindowFlags windowFlags = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse;
+        const AnimationHierarchyState& state = vm.GetState();
+        DrawAnimationsWindow(vm, state);
+        DrawSkeletonHierarchyWindow(vm, state);
+    }
 
-        const auto& state = vm.GetState();
+    void AnimationHierarchyView::DrawAnimationsWindow(AnimationHierarchyViewModel& vm, const AnimationHierarchyState& state) {
+        static const std::array<UI::SelectOption<AnimationSortMode>, 8> sortOptions{{
+            { AnimationSortMode::NameAsc,      keys.animation.hierarchy.sort.name_asc      },
+            { AnimationSortMode::NameDesc,     keys.animation.hierarchy.sort.name_desc     },
+            { AnimationSortMode::DurationDesc, keys.animation.hierarchy.sort.duration_desc },
+            { AnimationSortMode::FramesDesc,   keys.animation.hierarchy.sort.frames_desc   },
+            { AnimationSortMode::BonesDesc,    keys.animation.hierarchy.sort.bones_desc    },
+            { AnimationSortMode::MemoryDesc,   keys.animation.hierarchy.sort.memory_desc   },
+            { AnimationSortMode::IdAsc,        keys.animation.hierarchy.sort.id_asc        },
+            { AnimationSortMode::IdDesc,       keys.animation.hierarchy.sort.id_desc       },
+        }};
 
-        auto getCardState = [this](const char* name) -> bool& {
-            std::string key(name);
-            if (_cardStates.find(key) == _cardStates.end()) _cardStates[key] = true;
-            return _cardStates[key];
-            };
+        const std::array<UI::TableColumnDef, 4> listColumns{{
+            {
+                .id          = 0,
+                .label       = keys.animation.hierarchy.col_name,
+                .width       = 0.50f,
+                .stretch     = true,
+                .defaultSort = true,
+            },
+            {
+                .id      = 1,
+                .label   = keys.animation.hierarchy.col_duration,
+                .width   = 0.20f,
+                .stretch = true,
+            },
+            {
+                .id      = 2,
+                .label   = keys.animation.hierarchy.col_bones,
+                .width   = 0.16f,
+                .stretch = true,
+            },
+            {
+                .id      = 3,
+                .label   = keys.animation.hierarchy.col_id,
+                .width   = 0.14f,
+                .stretch = true,
+            },
+        }};
 
-        if (ImGui::Begin(SYN_ICON_FILM " Animations", nullptr, windowFlags)) {
+        const auto& entries = state.filteredAnimations;
+        const auto& p = UI::GetTheme().palette;
 
-            float mainContentBottomY = ImGui::GetWindowPos().y + ImGui::GetWindowContentRegionMax().y;
-            constexpr const char* CardAnimTitle = "AnimationListCard";
+        UI::ResourceBrowser<AnimationSortMode>({
+            .id                    = keys.animation.hierarchy.animations_window.id,
+            .windowTitle           = keys.animation.hierarchy.animations_window,
+            .cardTitle             = keys.animation.hierarchy.animations_card,
+            .icon                  = UI::Icon::Film,
+            .settingsTitle         = keys.animation.hierarchy.settings_title,
+            .searchPlaceholder     = keys.animation.hierarchy.search_animations,
+            .refreshTip            = keys.animation.hierarchy.refresh_tip,
+            .switchGridTip         = keys.animation.hierarchy.switch_grid_tip,
+            .switchListTip         = keys.animation.hierarchy.switch_list_tip,
+            .settingsTip           = keys.animation.hierarchy.settings_tip,
+            .emptyText             = keys.animation.hierarchy.empty_loaded,
+            .emptyFilteredText     = keys.animation.hierarchy.empty_filtered,
+            .searchQuery           = state.searchQuery,
+            .isListView            = (state.viewMode == AnimationViewMode::List),
+            .thumbnailSize         = state.thumbnailSize,
+            .sortMode              = state.sortMode,
+            .sortOptions           = sortOptions,
+            .itemCount             = static_cast<int>(entries.size()),
+            .listColumns           = listColumns,
+            .onRefresh             = [&] { vm.Dispatch(AnimationHierarchyRefreshIntent{}); },
+            .onSearch              = [&](std::string q) { vm.Dispatch(AnimationHierarchySetSearchIntent{ std::move(q) }); },
+            .onViewModeChange      = [&](bool isList) { vm.Dispatch(AnimationHierarchySetViewModeIntent{ isList ? AnimationViewMode::List : AnimationViewMode::Grid }); },
+            .onThumbnailSizeChange = [&](float sz) { vm.Dispatch(AnimationHierarchySetThumbnailSizeIntent{ sz }); },
+            .onSortChange          = [&](AnimationSortMode mode) { vm.Dispatch(AnimationHierarchySetSortModeIntent{ mode }); },
+            .onListSort            = [&](int colId, bool asc, bool) {
+                switch (colId) {
+                    case 0: vm.Dispatch(AnimationHierarchySetSortModeIntent{ asc ? AnimationSortMode::NameAsc : AnimationSortMode::NameDesc }); break;
+                    case 1: vm.Dispatch(AnimationHierarchySetSortModeIntent{ AnimationSortMode::DurationDesc }); break;
+                    case 2: vm.Dispatch(AnimationHierarchySetSortModeIntent{ AnimationSortMode::BonesDesc }); break;
+                    case 3: vm.Dispatch(AnimationHierarchySetSortModeIntent{ asc ? AnimationSortMode::IdAsc : AnimationSortMode::IdDesc }); break;
+                    default: break;
+                }
+            },
+            .onEmptyClick          = [&] { vm.Dispatch(AnimationHierarchySelectIntent{ INVALID_ANIMATION_ID, -1 }); },
+            .onEmptyContextMenu    = [&] {
+                UI::MenuItem({
+                    .label   = keys.common.refresh,
+                    .icon    = UI::Icon::Sync,
+                    .onClick = [&] { vm.Dispatch(AnimationHierarchyRefreshIntent{}); },
+                });
+            },
+            .drawGridItem          = [&](int index) {
+                const AnimationItem& entry = entries[static_cast<size_t>(index)];
+                const std::string idStr = std::to_string(entry.id);
+                const bool hasPreview = (entry.hasPreview && state.atlasHandle);
 
-            if (Syn::UI::BeginCard(CardAnimTitle, SYN_ICON_FILM, getCardState(CardAnimTitle))) {
-                RenderTopBar(vm);
+                UI::ItemCard({
+                    .id               = idStr,
+                    .title            = UI::Raw(entry.name),
+                    .thumbnailSize    = state.thumbnailSize,
+                    .texture          = hasPreview ? state.atlasHandle : InvalidTextureHandle,
+                    .uv0              = hasPreview ? ImVec2(entry.uv0.x, entry.uv0.y) : ImVec2(0.0f, 0.0f),
+                    .uv1              = hasPreview ? ImVec2(entry.uv1.x, entry.uv1.y) : ImVec2(1.0f, 1.0f),
+                    .glyph            = hasPreview ? UI::Icon::None : UI::Icon::Film,
+                    .glyphColor       = p.textMuted,
+                    .selected         = (state.selectedAnimationId == entry.id),
+                    .onClick          = [&] { vm.Dispatch(AnimationHierarchySelectIntent{ entry.id, -1 }); },
+                    .onDragDropSource = [&] {
+                        UI::DragDropSource("ANIMATION_ID", &entry.id, sizeof(uint32_t), [&] {
+                            UI::Text({
+                                .text = UI::Raw(entry.name),
+                                .tone = UI::TextTone::Primary,
+                            });
+                        });
+                    },
+                    .onContextMenu    = [&] { DrawAnimationContextMenu(vm, entry); },
+                    .onHover          = [&] { DrawAnimationTooltip(entry); },
+                });
+            },
+            .drawListRow           = [&](UI::DataTableScope& t, int index) {
+                const AnimationItem& entry = entries[static_cast<size_t>(index)];
+                const std::string idStr = std::to_string(entry.id);
+                const bool isSelected = (state.selectedAnimationId == entry.id);
+                const bool hasPreview = (entry.hasPreview && state.atlasHandle);
 
-                float currentY = ImGui::GetCursorScreenPos().y;
-                float gridHeight = mainContentBottomY - currentY - 12.0f;
-                if (gridHeight < 150.0f) gridHeight = 150.0f;
+                const std::array<UI::TableCell, 4> cells{{
+                    {
+                        .text              = entry.name,
+                        .thumbnail         = hasPreview ? state.atlasHandle : InvalidTextureHandle,
+                        .thumbUv0          = ImVec2(entry.uv0.x, entry.uv0.y),
+                        .thumbUv1          = ImVec2(entry.uv1.x, entry.uv1.y),
+                        .showThumbnailSlot = true,
+                        .tone              = isSelected ? UI::TextTone::Primary : UI::TextTone::Secondary,
+                    },
+                    {
+                        .text = FormatAnimSeconds(entry.durationInSeconds),
+                        .mono = true,
+                        .tone = UI::TextTone::Secondary,
+                    },
+                    {
+                        .text = std::to_string(entry.trackCount),
+                        .mono = true,
+                        .tone = UI::TextTone::Secondary,
+                    },
+                    {
+                        .text = std::format("#{}", entry.id),
+                        .mono = true,
+                        .tone = UI::TextTone::Muted,
+                    },
+                }};
 
-                ImGui::BeginChild("AnimGridContainer", ImVec2(0, gridHeight), false, ImGuiWindowFlags_NoScrollbar);
+                t.Row({
+                    .id               = idStr,
+                    .selected         = isSelected,
+                    .height           = 26.0f,
+                    .cells            = cells,
+                    .onClick          = [&] { vm.Dispatch(AnimationHierarchySelectIntent{ entry.id, -1 }); },
+                    .onRightClick     = [&] { vm.Dispatch(AnimationHierarchySelectIntent{ entry.id, -1 }); },
+                    .onHover          = [&] { DrawAnimationTooltip(entry); },
+                    .onContextMenu    = [&] { DrawAnimationContextMenu(vm, entry); },
+                    .onDragDropSource = [&] {
+                        UI::DragDropSource("ANIMATION_ID", &entry.id, sizeof(uint32_t), [&] {
+                            UI::Text({
+                                .text = UI::Raw(entry.name),
+                                .tone = UI::TextTone::Primary,
+                            });
+                        });
+                    },
+                });
+            },
+        });
+    }
 
-                const auto& entries = state.filteredAnimations;
-                const float thumbnailSize = 100.0f;
+    void AnimationHierarchyView::DrawAnimationTooltip(const AnimationItem& item) const {
+        UI::InfoTooltip({
+            .title = UI::Raw(item.name),
+        }, [&](UI::TooltipScope& tt) {
+            tt.Section([&](UI::TooltipTable& tbl) {
+                tbl.Row({
+                    .label     = keys.animation.hierarchy.tooltip.id,
+                    .value     = UI::Raw(std::format("#{}", item.id)),
+                    .highlight = true,
+                });
 
-                Syn::UI::ItemCardContainer("AnimGrid", (int)entries.size(), thumbnailSize,
-                    [&](int index) {
-                        const auto& entry = entries[index];
+                tbl.Row({
+                    .label = keys.animation.hierarchy.tooltip.duration,
+                    .value = UI::Raw(FormatAnimSeconds(item.durationInSeconds)),
+                });
 
-                        Syn::UI::ItemCardDesc desc;
-                        std::string idStr = std::to_string(entry.id);
-                        desc.id = idStr.c_str();
-                        desc.title = entry.name.c_str();
-                        
-                        if (entry.hasPreview && state.atlasHandle) {
-                            desc.texture = state.atlasHandle;
-                            desc.uv0 = ImVec2(entry.uv0.x, entry.uv0.y);
-                            desc.uv1 = ImVec2(entry.uv1.x, entry.uv1.y);
-                        }
-                        else {
-                            desc.texture = InvalidTextureHandle;
-                        }
+                tbl.Row({
+                    .label = keys.animation.hierarchy.tooltip.frames,
+                    .value = UI::Raw(std::to_string(item.frameCount)),
+                });
 
-                        desc.selected = (state.selectedAnimationId == entry.id);
+                if (item.sampleRate > 0.0f) {
+                    tbl.Row({
+                        .label = keys.animation.hierarchy.tooltip.sample_rate,
+                        .value = UI::Raw(std::format("{:.0f} fps", item.sampleRate)),
+                    });
+                }
 
-                        desc.events.onClick = [&vm, &entry] {
-                            vm.Dispatch(AnimationHierarchySelectIntent{ entry.id, -1 });
-                            };
+                tbl.Row({
+                    .label = keys.animation.hierarchy.tooltip.animated_bones,
+                    .value = UI::Raw(std::to_string(item.trackCount)),
+                });
 
-                        desc.events.onDoubleClick = [&vm, &entry] {};
-                        desc.events.onDragDropSource = [&entry] {};
+                tbl.Row({
+                    .label = keys.animation.hierarchy.tooltip.skeleton_nodes,
+                    .value = UI::Raw(std::to_string(item.nodeCount)),
+                });
 
-                        Syn::UI::ItemCard(desc, thumbnailSize);
+                tbl.Row({
+                    .label = keys.animation.hierarchy.tooltip.vram,
+                    .value = UI::Raw(item.gpuMemoryBytes == 0 ? std::string("-") : UI::FormatBytes(item.gpuMemoryBytes)),
+                });
+
+                if (!item.path.empty() && item.path != item.name) {
+                    tbl.Row({
+                        .label = keys.animation.hierarchy.tooltip.path,
+                        .value = UI::Raw(item.path),
+                    });
+                }
+            });
+        });
+    }
+
+    void AnimationHierarchyView::DrawAnimationContextMenu(AnimationHierarchyViewModel& vm, const AnimationItem& item) const {
+        UI::MenuItem({
+            .label   = keys.common.select,
+            .icon    = UI::Icon::Film,
+            .onClick = [&] { vm.Dispatch(AnimationHierarchySelectIntent{ item.id, -1 }); },
+        });
+
+        UI::MenuItem({
+            .label   = keys.common.copy_name,
+            .icon    = UI::Icon::Copy,
+            .onClick = [&] { UI::CopyToClipboard(item.name); },
+        });
+
+        if (!item.path.empty()) {
+            UI::MenuItem({
+                .label   = keys.common.copy_path,
+                .icon    = UI::Icon::Copy,
+                .onClick = [&] { UI::CopyToClipboard(item.path); },
+            });
+        }
+
+        UI::Divider();
+
+        UI::MenuItem({
+            .label   = keys.common.refresh,
+            .icon    = UI::Icon::Sync,
+            .onClick = [&] { vm.Dispatch(AnimationHierarchyRefreshIntent{}); },
+        });
+    }
+
+    void AnimationHierarchyView::DrawSkeletonHierarchyWindow(AnimationHierarchyViewModel& vm, const AnimationHierarchyState& state) {
+        UI::Window({
+            .title   = keys.animation.hierarchy.nodes_window,
+            .icon    = UI::Icon::List,
+            .padding = ImVec2(8.0f, 8.0f),
+            .flags   = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse,
+        }, [&] {
+            const UI::ExpandCommand cmd = UI::TreeToolbar({
+                .id          = keys.animation.hierarchy.nodes_window.id,
+                .searchValue = state.nodeSearchQuery,
+                .placeholder = keys.animation.hierarchy.search_nodes,
+                .disabled    = (state.selectedAnimationId == INVALID_ANIMATION_ID),
+                .onSearch    = [&](std::string q) { vm.Dispatch(AnimationHierarchySetNodeSearchIntent{ std::move(q) }); },
+            });
+
+            if (cmd == UI::ExpandCommand::ExpandAll) vm.Dispatch(AnimationHierarchyExpandAllNodesIntent{});
+            else if (cmd == UI::ExpandCommand::CollapseAll) vm.Dispatch(AnimationHierarchyCollapseAllNodesIntent{});
+
+            UI::Card({
+                .title = keys.animation.hierarchy.nodes_card,
+                .icon  = UI::Icon::Bone,
+            }, [&] {
+                const float listH = UI::RemainingHeight(12.0f, 100.0f);
+
+                UI::InsetPanel({
+                    .id      = keys.animation.hierarchy.nodes_card.id,
+                    .size    = ImVec2(0.0f, listH),
+                    .padding = ImVec2(6.0f, 6.0f),
+                    .flags   = ImGuiWindowFlags_None,
+                }, [&] {
+                    if (state.selectedAnimationId == INVALID_ANIMATION_ID) {
+                        UI::EmptyState({
+                            .icon  = UI::Icon::Bone,
+                            .title = keys.animation.hierarchy.empty_no_anim,
+                        });
+                    } else if (state.flatNodes.empty()) {
+                        UI::EmptyState({
+                            .icon  = UI::Icon::Search,
+                            .title = keys.animation.hierarchy.empty_no_nodes,
+                        });
+                    } else {
+                        UI::ClippedList(static_cast<int>(state.flatNodes.size()), 28.0f, 2.0f, [&](int row) {
+                            DrawNodeRow(vm, state, state.flatNodes, row);
+                        });
+                    }
+
+                    if (state.selectedAnimationId != INVALID_ANIMATION_ID) {
+                        UI::OnEmptySpaceClick([&] {
+                            vm.Dispatch(AnimationHierarchySelectIntent{ state.selectedAnimationId, -1 });
+                        });
+                    }
+                });
+            });
+        });
+    }
+
+    void AnimationHierarchyView::DrawNodeRow(AnimationHierarchyViewModel& vm, const AnimationHierarchyState& state,
+        const std::vector<AnimationHierarchyNode>& nodes, int rowIndex)
+    {
+        const auto& p = UI::GetTheme().palette;
+        const AnimationHierarchyNode& node = nodes[static_cast<size_t>(rowIndex)];
+
+        bool isLastSibling = true;
+        uint32_t ancestorContinueMask = 0;
+        UI::ComputeHierarchyGuides<AnimationHierarchyNode>(nodes, rowIndex, isLastSibling, ancestorContinueMask);
+
+        const uint64_t rowId = (static_cast<uint64_t>(node.animationId) << 32) | static_cast<uint32_t>(node.descriptorIndex + 2);
+
+        const char* nodeIcon = node.isRootAnimation ? UI::Icon::Film : (node.isAnimatedNode ? UI::Icon::Bone : UI::Icon::ProjectDiagram);
+        const UI::TreeRowActionResult res = UI::TreeRow({
+            .id                   = rowId,
+            .label                = UI::Raw(node.name),
+            .icon                 = nodeIcon,
+            .iconColor            = node.isAnimatedNode ? std::optional<ImVec4>(p.accentText) : std::nullopt,
+            .depth                = node.depth,
+            .isLastSibling        = isLastSibling,
+            .ancestorContinueMask = ancestorContinueMask,
+            .hasChildren          = node.hasChildren,
+            .expanded             = node.isExpanded,
+            .selected             = (state.selectedAnimationId == node.animationId && state.selectedDescriptorIndex == node.descriptorIndex),
+            .showVisibilityToggle = false,
+            .showLockToggle       = false,
+            .onHover              = [&] { DrawNodeTooltip(state, node); },
+            .onContextMenu        = [&] { DrawNodeContextMenu(vm, node); },
+        });
+
+        if (res.toggleExpand) vm.Dispatch(AnimationHierarchyToggleExpandIntent{ node.animationId, node.descriptorIndex, !node.isExpanded });
+        if (res.clicked) vm.Dispatch(AnimationHierarchySelectIntent{ node.animationId, node.descriptorIndex });
+    }
+
+    void AnimationHierarchyView::DrawNodeTooltip(const AnimationHierarchyState& state, const AnimationHierarchyNode& node) const {
+        const TextKey kindKey = node.isRootAnimation
+            ? keys.animation.hierarchy.tooltip.kind_root
+            : (node.isAnimatedNode ? keys.animation.hierarchy.tooltip.kind_animated_bone : keys.animation.hierarchy.tooltip.kind_static_node);
+
+        const char* nodeIcon = node.isRootAnimation ? UI::Icon::Film : (node.isAnimatedNode ? UI::Icon::Bone : UI::Icon::ProjectDiagram);
+        UI::InfoTooltip({
+            .title = UI::Raw(std::format("{}  {}", nodeIcon, node.name)),
+        }, [&](UI::TooltipScope& tt) {
+            tt.Section([&](UI::TooltipTable& tbl) {
+                tbl.Row({
+                    .label     = keys.animation.hierarchy.tooltip.type,
+                    .value     = kindKey,
+                    .highlight = true,
+                });
+
+                if (node.isRootAnimation) {
+                    tbl.Row({
+                        .label = keys.animation.hierarchy.tooltip.duration,
+                        .value = UI::Raw(FormatAnimSeconds(state.selectedDurationSeconds)),
                     });
 
-                ImGui::EndChild();
-            }
-            Syn::UI::EndCard();
+                    tbl.Row({
+                        .label = keys.animation.hierarchy.tooltip.frames,
+                        .value = UI::Raw(std::to_string(state.selectedFrameCount)),
+                    });
 
-            if (ImGui::IsMouseDown(ImGuiMouseButton_Left) && ImGui::IsWindowHovered()) {
-                vm.Dispatch(AnimationHierarchySelectIntent{ 0xFFFFFFFF, -1 });
-            }
-        }
-        ImGui::End();
-
-        if (ImGui::Begin(SYN_ICON_LIST " Animated Nodes", nullptr, windowFlags)) {
-
-            float mainContentBottomY = ImGui::GetWindowPos().y + ImGui::GetWindowContentRegionMax().y;
-            constexpr const char* CardHierarchyTitle = "Animation Hierarchy Card";
-
-            if (Syn::UI::BeginCard(CardHierarchyTitle, SYN_ICON_LIST, getCardState(CardHierarchyTitle))) {
-
-                if (state.selectedAnimationId != 0xFFFFFFFF) {
-                    ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.08f, 0.08f, 0.08f, 0.6f));
-                    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 8.0f);
-                    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
-
-                    float currentY = ImGui::GetCursorScreenPos().y;
-                    float tableHeight = mainContentBottomY - currentY - 12.0f;
-                    if (tableHeight < 100.0f) tableHeight = 100.0f;
-
-                    ImGui::BeginChild("AnimHierarchyTableContainer", ImVec2(0, tableHeight), ImGuiChildFlags_Borders, ImGuiWindowFlags_NoScrollbar);
-
-                    if (ImGui::BeginTable("AnimTable", 1, ImGuiTableFlags_ScrollY | ImGuiTableFlags_Resizable)) {
-                        ImGui::TableSetupScrollFreeze(0, 1);
-                        ImGui::TableSetupColumn("Bones / Nodes", ImGuiTableColumnFlags_WidthStretch);
-
-                        ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
-                        ImGui::TableSetColumnIndex(0);
-
-                        float cellWidth = ImGui::GetColumnWidth();
-                        float textWidth = ImGui::CalcTextSize("Bones / Nodes").x;
-                        ImVec2 startPos = ImGui::GetCursorPos();
-
-                        ImGui::TableHeader("##ColBones");
-                        ImGui::SetCursorPos(ImVec2(startPos.x + (cellWidth - textWidth) * 0.5f, startPos.y + 3.0f));
-                        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 1.0f, 1.0f, 1.0f));
-                        ImGui::Text("Bones / Nodes");
-                        ImGui::PopStyleColor();
-
-                        ImGuiListClipper clipper;
-                        clipper.Begin(static_cast<int>(state.flatNodes.size()));
-
-                        while (clipper.Step()) {
-                            for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; ++row) {
-                                RenderNodeRow(vm, state.flatNodes[row]);
-                            }
-                        }
-
-                        ImGui::EndTable();
+                    if (state.selectedSampleRate > 0.0f) {
+                        tbl.Row({
+                            .label = keys.animation.hierarchy.tooltip.sample_rate,
+                            .value = UI::Raw(std::format("{:.0f} fps", state.selectedSampleRate)),
+                        });
                     }
-                    ImGui::EndChild();
-                    ImGui::PopStyleVar(2);
-                    ImGui::PopStyleColor();
-                }
-                else {
-                    ImGui::Spacing();
-                    ImGui::Indent(8.0f);
-                    ImGui::TextDisabled("Select an animation to view its bone hierarchy.");
-                    ImGui::Unindent(8.0f);
-                }
-            }
-            Syn::UI::EndCard();
-        }
-        ImGui::End();
 
-        ImGui::PopStyleVar();
+                    tbl.Row({
+                        .label = keys.animation.hierarchy.tooltip.animated_bones,
+                        .value = UI::Raw(std::format("{} / {}", state.totalAnimatedBones, state.totalSkeletonNodes)),
+                    });
+                } else {
+                    tbl.Row({
+                        .label = keys.animation.hierarchy.tooltip.node_index,
+                        .value = UI::Raw(std::format("#{}", node.nodeIndex)),
+                    });
+
+                    if (node.isAnimatedNode) {
+                        tbl.Row({
+                            .label = keys.animation.hierarchy.tooltip.track_index,
+                            .value = UI::Raw(std::format("#{}", node.trackIndex)),
+                        });
+
+                        tbl.Row({
+                            .label = keys.animation.hierarchy.tooltip.position_keys,
+                            .value = UI::Raw(std::to_string(node.positionKeyCount)),
+                        });
+
+                        tbl.Row({
+                            .label = keys.animation.hierarchy.tooltip.rotation_keys,
+                            .value = UI::Raw(std::to_string(node.rotationKeyCount)),
+                        });
+
+                        tbl.Row({
+                            .label = keys.animation.hierarchy.tooltip.scale_keys,
+                            .value = UI::Raw(std::to_string(node.scaleKeyCount)),
+                        });
+                    }
+                }
+            });
+        });
     }
 
-    void AnimationHierarchyView::RenderTopBar(AnimationHierarchyViewModel& vm) {
-        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(8, 6));
+    void AnimationHierarchyView::DrawNodeContextMenu(AnimationHierarchyViewModel& vm, const AnimationHierarchyNode& node) const {
+        UI::MenuItem({
+            .label   = keys.common.select,
+            .icon    = UI::Icon::Bone,
+            .onClick = [&] { vm.Dispatch(AnimationHierarchySelectIntent{ node.animationId, node.descriptorIndex }); },
+        });
 
-        float barHeight = ImGui::GetFrameHeight();
-        ImGui::BeginChild("AnimTopBar", ImVec2(0, barHeight), false, ImGuiWindowFlags_NoScrollbar);
+        UI::MenuItem({
+            .label   = keys.common.copy_name,
+            .icon    = UI::Icon::Copy,
+            .onClick = [&] { UI::CopyToClipboard(node.name); },
+        });
 
-        if (ImGui::Button(SYN_ICON_SYNC " Refresh##AnimHierarchy")) {
-            vm.Dispatch(AnimationHierarchyRefreshIntent{});
-        }
+        UI::Divider();
 
-        ImGui::SameLine();
-        ImGui::Dummy(ImVec2(8.0f, 0.0f));
-        ImGui::SameLine();
+        UI::MenuItem({
+            .label   = keys.common.expand_all,
+            .icon    = UI::Icon::ExpandAll,
+            .onClick = [&] { vm.Dispatch(AnimationHierarchyExpandAllNodesIntent{}); },
+        });
 
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextDisabled(SYN_ICON_SEARCH);
-        ImGui::SameLine();
-
-        ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
-
-        const auto& state = vm.GetState();
-        char searchBuffer[256];
-        strncpy(searchBuffer, state.searchQuery.c_str(), sizeof(searchBuffer));
-        searchBuffer[sizeof(searchBuffer) - 1] = '\0';
-
-        if (ImGui::InputTextWithHint("##SearchAnimations", "Search...", searchBuffer, IM_ARRAYSIZE(searchBuffer))) {
-            vm.Dispatch(AnimationHierarchySetSearchIntent{ std::string(searchBuffer) });
-        }
-
-        ImGui::EndChild();
-        ImGui::PopStyleVar();
-        ImGui::Spacing();
-    }
-
-    void AnimationHierarchyView::RenderNodeRow(AnimationHierarchyViewModel& vm, const AnimationHierarchyNode& node) {
-        ImGui::TableNextRow();
-        ImGui::TableNextColumn();
-
-        ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_DefaultOpen | ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanFullWidth | ImGuiTreeNodeFlags_FramePadding | ImGuiTreeNodeFlags_NoTreePushOnOpen;
-
-        if (!node.hasChildren) {
-            flags |= ImGuiTreeNodeFlags_Leaf;
-        }
-
-        const auto& state = vm.GetState();
-        if (state.selectedAnimationId == node.animationId && state.selectedDescriptorIndex == node.descriptorIndex) {
-            flags |= ImGuiTreeNodeFlags_Selected;
-        }
-
-        ImGui::SetNextItemOpen(node.isExpanded, ImGuiCond_Always);
-
-        float indentStep = 16.0f;
-        ImGui::Indent(node.depth * indentStep);
-
-        if (node.isAnimatedNode) {
-            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.5f, 0.8f, 1.0f, 1.0f));
-        }
-
-        std::string label = node.icon + " " + node.name + "##AnimNodeID_" + std::to_string(node.animationId) + "_" + std::to_string(node.descriptorIndex);
-        ImGui::TreeNodeEx(label.c_str(), flags);
-
-        if (node.isAnimatedNode) {
-            ImGui::PopStyleColor();
-        }
-
-        ImGui::Unindent(node.depth * indentStep);
-
-        if (ImGui::IsItemClicked(ImGuiMouseButton_Left) && !ImGui::IsItemToggledOpen()) {
-            vm.Dispatch(AnimationHierarchySelectIntent{ node.animationId, node.descriptorIndex });
-        }
-
-        if (ImGui::IsItemToggledOpen()) {
-            vm.Dispatch(AnimationHierarchyToggleExpandIntent{ node.animationId, node.descriptorIndex, !node.isExpanded });
-        }
+        UI::MenuItem({
+            .label   = keys.common.collapse_all,
+            .icon    = UI::Icon::CollapseAll,
+            .onClick = [&] { vm.Dispatch(AnimationHierarchyCollapseAllNodesIntent{}); },
+        });
     }
 }

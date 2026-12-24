@@ -17,14 +17,15 @@
 #include "SceneWorkspace.h"
 #include "Editor/Manager/EditorIcons.h"
 
+#include "Editor/Localization/Generated/Keys.h"
 #include "Editor/Workspace/Common/ContentBrowser/ContentBrowserView.h"
 #include "EditorCore/ViewModels/Common/ContentBrowser/ContentBrowserViewModel.h"
 
+#include "Editor/Workspace/Common/Viewport/ViewportView.h"
+#include "EditorCore/ViewModels/Common/Viewport/ViewportViewModel.h"
+
 #include "View/Component/ComponentView.h"
 #include "EditorCore/ViewModels/SceneWorkspace/Component/ComponentViewModel.h"
-
-#include "View/Viewport/ViewportView.h"
-#include "EditorCore/ViewModels/SceneWorkspace/Viewport/ViewportViewModel.h"
 
 #include "View/Settings/SettingsView.h"
 #include "EditorCore/ViewModels/SceneWorkspace/Settings/SettingsViewModel.h"
@@ -41,6 +42,9 @@
 #include "View/Statistics/StatisticsView.h"
 #include "EditorCore/ViewModels/SceneWorkspace/Statistics/StatisticsViewModel.h"
 
+#include "View/Memory/MemoryView.h"
+#include "EditorCore/ViewModels/SceneWorkspace/Memory/MemoryViewModel.h"
+
 #include "Engine/Scene/SceneNames.h"
 
 namespace Syn {
@@ -52,13 +56,16 @@ namespace Syn {
         if (_context && _context->GetApi<ISceneApi>()) {
             _context->GetApi<ISceneApi>()->ActivateScene(SceneNames::Main);
         }
+        if (_context && _context->GetApi<ISelectionApi>()) {
+            _context->GetApi<ISelectionApi>()->SetSelectedMeshIndex(UINT32_MAX);
+        }
     }
 
     void SceneWorkspace::Initialize()
     {
         using ContentBrowserWin = EditorWindow<ContentBrowserView, ContentBrowserViewModel>;
         AddWindow<ContentBrowserWin>(
-            ContentBrowserView{ _iconManager, SYN_ICON_FOLDER_OPEN " Content Browser###Content_Scene" },
+            ContentBrowserView{ _iconManager, "Content_Scene" },
             ContentBrowserViewModel{ _context->GetApi<IFileSystemApi>(), _assetPath }
         );
 
@@ -91,14 +98,22 @@ namespace Syn {
 
         using ViewportWin = EditorWindow<ViewportView, ViewportViewModel>;
         AddWindow<ViewportWin>(
-            ViewportView{},
-            ViewportViewModel{
-                _context->GetApi<IRenderApi>(),
-                _context->GetApi<ISelectionApi>(),
-                _context->GetApi<ITransformApi>(),
-                _context->GetApi<ISettingsApi>(),
-                _context->GetApi<IHierarchyApi>()
-            }
+            ViewportView({
+                .title                 = keys.viewport.title_scene,
+                .id                    = "Viewport_Scene",
+                .icon                  = UI::Icon::Gamepad,
+                .enablePicking         = true,
+                .enableGizmo           = true,
+                .showSimulationToolbar = true,
+                .showSettingsToolbar   = true,
+            }),
+            ViewportViewModel({
+                .renderApi    = _context->GetApi<IRenderApi>(),
+                .selectionApi = _context->GetApi<ISelectionApi>(),
+                .transformApi = _context->GetApi<ITransformApi>(),
+                .settingsApi  = _context->GetApi<ISettingsApi>(),
+                .hierarchyApi = _context->GetApi<IHierarchyApi>(),
+            })
         );
 
         using SettingsWin = EditorWindow<SettingsView, SettingsViewModel>;
@@ -127,6 +142,12 @@ namespace Syn {
         AddWindow<StatisticsWin>(
             StatisticsView{},
             StatisticsViewModel{}
+        );
+
+        using MemoryWin = EditorWindow<MemoryView, MemoryViewModel>;
+        AddWindow<MemoryWin>(
+            MemoryView{},
+            MemoryViewModel{}
         );
 
         using LoggerWin = EditorWindow<LoggerView, LoggerViewModel>;

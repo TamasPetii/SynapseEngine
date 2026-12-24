@@ -15,66 +15,77 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #include "RigidBodyView.h"
-#include "Editor/Manager/EditorIcons.h" 
-#include "Editor/Widgets/CardWidget.h"
-#include "Editor/Widgets/PropertyGrid.h"
-#include <imgui.h>
+#include "Editor/Widgets/UiWidgets.h"
+#include <array>
 
-namespace Syn {
-
+namespace Syn
+{
     void RigidBodyView::Draw(RigidBodyViewModel& vm) {
         RigidBodyState state = vm.GetState();
-
         if (!state.hasComponent) return;
 
-        constexpr const char* CardTitle = "Rigid Body";
+        static const std::array<UI::SelectOption<PhysicsMotionType>, 3> motionOptions{{
+            { PhysicsMotionType::Static,    keys.inspector.rigid_body.motion_static    },
+            { PhysicsMotionType::Kinematic, keys.inspector.rigid_body.motion_kinematic },
+            { PhysicsMotionType::Dynamic,   keys.inspector.rigid_body.motion_dynamic   },
+        }};
 
-        if (Syn::UI::BeginCard(CardTitle, SYN_ICON_RIGID_BODY, _isCardOpen))
-        {
-            if (Syn::UI::BeginPropertyGrid("RigidBodyGrid"))
-            {
-                const char* currentMotionString = "Dynamic";
-                if (state.motionType == PhysicsMotionType::Static) currentMotionString = "Static";
-                else if (state.motionType == PhysicsMotionType::Kinematic) currentMotionString = "Kinematic";
+        UI::PropertyCard({
+            .title = keys.inspector.rigid_body.card,
+            .icon  = UI::Icon::RigidBody,
+        }, [&](UI::PropertyScope& g) {
+            g.Select<PhysicsMotionType>({
+                .label    = keys.inspector.rigid_body.motion_type,
+                .value    = state.motionType,
+                .options  = motionOptions,
+                .onChange = [&](PhysicsMotionType type) { vm.Dispatch(SetRigidBodyMotionTypeIntent{ type }); },
+            });
 
-                if (Syn::UI::BeginPropertyCombo("Motion Type", currentMotionString)) {
-                    if (ImGui::Selectable("Static", state.motionType == PhysicsMotionType::Static)) {
-                        vm.Dispatch(SetRigidBodyMotionTypeIntent{ PhysicsMotionType::Static });
-                    }
-                    if (ImGui::Selectable("Kinematic", state.motionType == PhysicsMotionType::Kinematic)) {
-                        vm.Dispatch(SetRigidBodyMotionTypeIntent{ PhysicsMotionType::Kinematic });
-                    }
-                    if (ImGui::Selectable("Dynamic", state.motionType == PhysicsMotionType::Dynamic)) {
-                        vm.Dispatch(SetRigidBodyMotionTypeIntent{ PhysicsMotionType::Dynamic });
-                    }
-                    Syn::UI::EndPropertyCombo();
-                }
+            g.Separator();
 
-                Syn::UI::PropertySeparator();
-      
-                if (Syn::UI::PropertyDragFloat("Mass", state.mass, 0.1f, 0.0f, 10000.0f, "%.2f")) {
-                    vm.Dispatch(SetRigidBodyMassIntent{ state.mass, !ImGui::IsItemDeactivatedAfterEdit() });
-                }
+            g.DragFloat({
+                .label         = keys.inspector.rigid_body.mass,
+                .value         = state.mass,
+                .speed         = 0.1f,
+                .min           = 0.0f,
+                .max           = 10000.0f,
+                .format        = "%.2f",
+                .onChange      = [&](float v) { vm.Dispatch(SetRigidBodyMassIntent{ v, true }); },
+                .onDeactivated = [&](float v) { vm.Dispatch(SetRigidBodyMassIntent{ v, false }); },
+            });
 
-                if (Syn::UI::PropertyDragFloat("Friction", state.friction, 0.01f, 0.0f, 1.0f, "%.2f")) {
-                    vm.Dispatch(SetRigidBodyFrictionIntent{ state.friction, !ImGui::IsItemDeactivatedAfterEdit() });
-                }
+            g.DragFloat({
+                .label         = keys.inspector.rigid_body.friction,
+                .value         = state.friction,
+                .speed         = 0.01f,
+                .min           = 0.0f,
+                .max           = 1.0f,
+                .format        = "%.2f",
+                .onChange      = [&](float v) { vm.Dispatch(SetRigidBodyFrictionIntent{ v, true }); },
+                .onDeactivated = [&](float v) { vm.Dispatch(SetRigidBodyFrictionIntent{ v, false }); },
+            });
 
-                if (Syn::UI::PropertyDragFloat("Restitution", state.restitution, 0.01f, 0.0f, 1.0f, "%.2f")) {
-                    vm.Dispatch(SetRigidBodyRestitutionIntent{ state.restitution, !ImGui::IsItemDeactivatedAfterEdit() });
-                }
+            g.DragFloat({
+                .label         = keys.inspector.rigid_body.restitution,
+                .value         = state.restitution,
+                .speed         = 0.01f,
+                .min           = 0.0f,
+                .max           = 1.0f,
+                .format        = "%.2f",
+                .onChange      = [&](float v) { vm.Dispatch(SetRigidBodyRestitutionIntent{ v, true }); },
+                .onDeactivated = [&](float v) { vm.Dispatch(SetRigidBodyRestitutionIntent{ v, false }); },
+            });
 
-                Syn::UI::PropertySeparator();
+            g.Separator();
 
-                Syn::UI::BeginProperty("Layer");
-                int layerInt = static_cast<int>(state.layer);
-                if (ImGui::DragInt("##Layer", &layerInt, 1.0f, 0, 31)) {
-                    vm.Dispatch(SetRigidBodyLayerIntent{ static_cast<uint32_t>(layerInt) });
-                }
-
-                Syn::UI::EndPropertyGrid();
-            }
-        }
-        Syn::UI::EndCard();
+            g.DragInt({
+                .label    = keys.inspector.rigid_body.layer,
+                .value    = static_cast<int>(state.layer),
+                .speed    = 1.0f,
+                .min      = 0,
+                .max      = 31,
+                .onChange = [&](int v) { vm.Dispatch(SetRigidBodyLayerIntent{ static_cast<uint32_t>(v) }); },
+            });
+        });
     }
 }

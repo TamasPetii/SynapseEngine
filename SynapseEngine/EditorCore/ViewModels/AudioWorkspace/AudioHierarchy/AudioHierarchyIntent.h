@@ -15,18 +15,27 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
+#include "AudioHierarchyState.h"
 #include <string>
 #include <variant>
 #include <cstdint>
 
 namespace Syn {
     struct AudioHierarchySelectIntent { uint32_t audioId; };
+    struct AudioHierarchyPlayIntent { uint32_t audioId; };
     struct AudioHierarchySetSearchIntent { std::string query; };
     struct AudioHierarchyRefreshIntent {};
+    struct AudioHierarchySetViewModeIntent { AudioViewMode mode; };
+    struct AudioHierarchySetSortModeIntent { AudioSortMode mode; };
+    struct AudioHierarchySetThumbnailSizeIntent { float size; };
 
     using AudioHierarchyIntent = std::variant<
         AudioHierarchySelectIntent,
+        AudioHierarchyPlayIntent,
         AudioHierarchySetSearchIntent,
-        AudioHierarchyRefreshIntent
+        AudioHierarchyRefreshIntent,
+        AudioHierarchySetViewModeIntent,
+        AudioHierarchySetSortModeIntent,
+        AudioHierarchySetThumbnailSizeIntent
     >;
 }

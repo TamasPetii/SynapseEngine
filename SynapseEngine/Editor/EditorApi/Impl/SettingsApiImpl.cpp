@@ -17,6 +17,8 @@
 #include "SettingsApiImpl.h"
 #include "Engine/Scene/Scene.h"
 #include "Engine/Image/ImageManager.h"
+#include "Engine/Profiler/ICpuProfiler.h"
+#include "Engine/Profiler/IGpuProfiler.h"
 
 namespace Syn {
     SceneSettings SettingsApiImpl::GetSceneSettings() const {
@@ -28,6 +30,12 @@ namespace Syn {
         auto scene = _sceneManager->GetActiveScene();
         if (scene && scene->GetSettings()) {
             *(scene->GetSettings()) = settings;
+            if (auto cpuProfiler = ServiceLocator::Get<ICpuProfiler>()) {
+                cpuProfiler->ResetHistory();
+            }
+            if (auto gpuProfiler = ServiceLocator::Get<IGpuProfiler>()) {
+                gpuProfiler->ResetHistory();
+            }
         }
     }
 

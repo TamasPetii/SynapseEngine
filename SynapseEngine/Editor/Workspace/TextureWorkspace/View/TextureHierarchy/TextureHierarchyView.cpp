@@ -15,110 +15,240 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #include "TextureHierarchyView.h"
-#include "Editor/Manager/EditorIcons.h"
-#include "Editor/Widgets/CardWidget.h"
-#include "Editor/Widgets/ItemCardWidget.h"
-#include "Editor/Widgets/ItemCardContainerWidget.h"
-#include <imgui.h>
+#include "Editor/Widgets/Style/EditorTheme.h"
+#include "Editor/Widgets/UiWidgets.h"
+#include <array>
+#include <format>
+#include <string>
 
-namespace Syn {
+namespace Syn
+{
     void TextureHierarchyView::Draw(TextureHierarchyViewModel& vm) {
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8, 8));
-        ImGuiWindowFlags windowFlags = ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse;
+        const TextureHierarchyState& state = vm.GetState();
 
-        if (ImGui::Begin(SYN_ICON_IMAGE " Textures", nullptr, windowFlags)) {
+        static const std::array<UI::SelectOption<TextureSortMode>, 6> sortOptions{{
+            { TextureSortMode::NameAsc,        keys.texture.hierarchy.sort.name_asc        },
+            { TextureSortMode::NameDesc,       keys.texture.hierarchy.sort.name_desc       },
+            { TextureSortMode::ResolutionDesc, keys.texture.hierarchy.sort.resolution_desc },
+            { TextureSortMode::MemoryDesc,     keys.texture.hierarchy.sort.memory_desc     },
+            { TextureSortMode::IdAsc,          keys.texture.hierarchy.sort.id_asc          },
+            { TextureSortMode::IdDesc,         keys.texture.hierarchy.sort.id_desc         },
+        }};
 
-            auto getCardState = [this](const char* name) -> bool& {
-                std::string key(name);
-                if (_cardStates.find(key) == _cardStates.end()) _cardStates[key] = true;
-                return _cardStates[key];
-                };
+        const std::array<UI::TableColumnDef, 4> listColumns{{
+            {
+                .id          = 0,
+                .label       = keys.texture.hierarchy.col_name,
+                .width       = 0.50f,
+                .stretch     = true,
+                .defaultSort = true,
+            },
+            {
+                .id      = 1,
+                .label   = keys.texture.hierarchy.col_resolution,
+                .width   = 0.20f,
+                .stretch = true,
+            },
+            {
+                .id      = 2,
+                .label   = keys.texture.hierarchy.col_vram,
+                .width   = 0.16f,
+                .stretch = true,
+            },
+            {
+                .id      = 3,
+                .label   = keys.texture.hierarchy.col_id,
+                .width   = 0.14f,
+                .stretch = true,
+            },
+        }};
 
-            float mainContentBottomY = ImGui::GetWindowPos().y + ImGui::GetWindowContentRegionMax().y;
-            constexpr const char* CardTexturesTitle = "TextureListCard";
+        const auto& entries = state.filteredNodes;
+        const auto& p = UI::GetTheme().palette;
 
-            if (Syn::UI::BeginCard(CardTexturesTitle, SYN_ICON_IMAGE, getCardState(CardTexturesTitle))) {
+        UI::ResourceBrowser<TextureSortMode>({
+            .id                    = keys.texture.hierarchy.window.id,
+            .windowTitle           = keys.texture.hierarchy.window,
+            .cardTitle             = keys.texture.hierarchy.card,
+            .icon                  = UI::Icon::Image,
+            .settingsTitle         = keys.texture.hierarchy.settings_title,
+            .searchPlaceholder     = keys.texture.hierarchy.search_textures,
+            .refreshTip            = keys.texture.hierarchy.refresh_tip,
+            .switchGridTip         = keys.texture.hierarchy.switch_grid_tip,
+            .switchListTip         = keys.texture.hierarchy.switch_list_tip,
+            .settingsTip           = keys.texture.hierarchy.settings_tip,
+            .emptyText             = keys.texture.hierarchy.empty_loaded,
+            .emptyFilteredText     = keys.texture.hierarchy.empty_filtered,
+            .searchQuery           = state.searchQuery,
+            .isListView            = (state.viewMode == TextureViewMode::List),
+            .thumbnailSize         = state.thumbnailSize,
+            .sortMode              = state.sortMode,
+            .sortOptions           = sortOptions,
+            .itemCount             = static_cast<int>(entries.size()),
+            .listColumns           = listColumns,
+            .onRefresh             = [&] { vm.Dispatch(TextureRefreshIntent{}); },
+            .onSearch              = [&](std::string q) { vm.Dispatch(TextureSetSearchQueryIntent{ std::move(q) }); },
+            .onViewModeChange      = [&](bool isList) { vm.Dispatch(TextureSetViewModeIntent{ isList ? TextureViewMode::List : TextureViewMode::Grid }); },
+            .onThumbnailSizeChange = [&](float sz) { vm.Dispatch(TextureSetThumbnailSizeIntent{ sz }); },
+            .onSortChange          = [&](TextureSortMode mode) { vm.Dispatch(TextureSetSortModeIntent{ mode }); },
+            .onListSort            = [&](int colId, bool asc, bool) {
+                switch (colId) {
+                    case 0: vm.Dispatch(TextureSetSortModeIntent{ asc ? TextureSortMode::NameAsc : TextureSortMode::NameDesc }); break;
+                    case 1: vm.Dispatch(TextureSetSortModeIntent{ TextureSortMode::ResolutionDesc }); break;
+                    case 2: vm.Dispatch(TextureSetSortModeIntent{ TextureSortMode::MemoryDesc }); break;
+                    case 3: vm.Dispatch(TextureSetSortModeIntent{ asc ? TextureSortMode::IdAsc : TextureSortMode::IdDesc }); break;
+                    default: break;
+                }
+            },
+            .onEmptyClick          = [&] { vm.Dispatch(TextureSelectIntent{ INVALID_TEXTURE_ID }); },
+            .onEmptyContextMenu    = [&] {
+                UI::MenuItem({
+                    .label   = keys.common.refresh,
+                    .icon    = UI::Icon::Sync,
+                    .onClick = [&] { vm.Dispatch(TextureRefreshIntent{}); },
+                });
+            },
+            .drawGridItem          = [&](int index) {
+                const TextureNode& entry = entries[static_cast<size_t>(index)];
+                const bool hasPreview = (entry.handle != InvalidTextureHandle);
 
-                RenderTopBar(vm);
+                UI::ItemCard({
+                    .id               = entry.path.empty() ? std::string_view(entry.name) : std::string_view(entry.path),
+                    .title            = UI::Raw(entry.name),
+                    .thumbnailSize    = state.thumbnailSize,
+                    .texture          = hasPreview ? entry.handle : InvalidTextureHandle,
+                    .glyph            = hasPreview ? UI::Icon::None : UI::Icon::Image,
+                    .glyphColor       = p.textMuted,
+                    .selected         = (state.selectedTexture == entry.id),
+                    .onClick          = [&] { vm.Dispatch(TextureSelectIntent{ entry.id }); },
+                    .onDragDropSource = [&] {
+                        UI::DragDropSource("TEXTURE_ID", &entry.id, sizeof(uint32_t), [&] {
+                            UI::Text({
+                                .text = UI::Raw(entry.name),
+                                .tone = UI::TextTone::Primary,
+                            });
+                        });
+                    },
+                    .onContextMenu    = [&] { DrawTextureContextMenu(vm, entry); },
+                    .onHover          = [&] { DrawTextureTooltip(entry); },
+                });
+            },
+            .drawListRow           = [&](UI::DataTableScope& t, int index) {
+                const TextureNode& entry = entries[static_cast<size_t>(index)];
+                const std::string idStr = std::to_string(entry.id);
+                const bool isSelected = (state.selectedTexture == entry.id);
 
-                float currentY = ImGui::GetCursorScreenPos().y;
-                float gridHeight = mainContentBottomY - currentY - 12.0f;
-                if (gridHeight < 150.0f) gridHeight = 150.0f;
+                const std::array<UI::TableCell, 4> cells{{
+                    {
+                        .text              = entry.name,
+                        .thumbnail         = entry.handle,
+                        .showThumbnailSlot = true,
+                        .tone              = isSelected ? UI::TextTone::Primary : UI::TextTone::Secondary,
+                    },
+                    {
+                        .text = std::format("{}x{}", entry.width, entry.height),
+                        .mono = true,
+                        .tone = UI::TextTone::Secondary,
+                    },
+                    {
+                        .text = UI::FormatBytesOrDash(entry.gpuMemoryBytes),
+                        .mono = true,
+                        .tone = UI::TextTone::Muted,
+                    },
+                    {
+                        .text = std::format("#{}", entry.id),
+                        .mono = true,
+                        .tone = UI::TextTone::Muted,
+                    },
+                }};
 
-                ImGui::BeginChild("TextureGridContainer", ImVec2(0, gridHeight), false, ImGuiWindowFlags_NoScrollbar);
-
-                const auto& state = vm.GetState();
-
-                const auto entries = state.filteredNodes;
-                const float thumbnailSize = 100;
-                Syn::UI::ItemCardContainer("ContentGrid", (int)entries.size(), thumbnailSize,
-                    [&](int index) {
-                        const auto& entry = entries[index];
-
-                        Syn::UI::ItemCardDesc desc;
-                        desc.id = entry.path.c_str();
-                        desc.title = entry.name.c_str();
-                        desc.texture = entry.handle;
-                        desc.selected = (state.selectedTexture == entry.id);
-
-                        desc.events.onClick = [&vm, &entry] {
-                            vm.Dispatch(TextureSelectIntent{ entry.id });
-                            };
-
-                        desc.events.onDoubleClick = [&vm, &entry] {
-                            //Todo?
-                            };
-
-                        desc.events.onDragDropSource = [this, &entry] {
-                            //Todo?
-                            };
-
-                        Syn::UI::ItemCard(desc, thumbnailSize);
-                    });
-
-                ImGui::EndChild();
-            }
-            Syn::UI::EndCard();
-
-            if (ImGui::IsMouseDown(ImGuiMouseButton_Left) && ImGui::IsWindowHovered()) {
-                vm.Dispatch(TextureSelectIntent{ INVALID_TEXTURE_ID });
-            }
-        }
-        ImGui::End();
-        ImGui::PopStyleVar();
+                t.Row({
+                    .id               = idStr,
+                    .selected         = isSelected,
+                    .height           = 26.0f,
+                    .cells            = cells,
+                    .onClick          = [&] { vm.Dispatch(TextureSelectIntent{ entry.id }); },
+                    .onRightClick     = [&] { vm.Dispatch(TextureSelectIntent{ entry.id }); },
+                    .onHover          = [&] { DrawTextureTooltip(entry); },
+                    .onContextMenu    = [&] { DrawTextureContextMenu(vm, entry); },
+                    .onDragDropSource = [&] {
+                        UI::DragDropSource("TEXTURE_ID", &entry.id, sizeof(uint32_t), [&] {
+                            UI::Text({
+                                .text = UI::Raw(entry.name),
+                                .tone = UI::TextTone::Primary,
+                            });
+                        });
+                    },
+                });
+            },
+        });
     }
 
-    void TextureHierarchyView::RenderTopBar(TextureHierarchyViewModel& vm) {
-        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(8, 6));
+    void TextureHierarchyView::DrawTextureTooltip(const TextureNode& node) const {
+        UI::InfoTooltip({
+            .title = UI::Raw(node.name),
+        }, [&](UI::TooltipScope& tt) {
+            tt.Section([&](UI::TooltipTable& tbl) {
+                tbl.Row({
+                    .label     = keys.texture.hierarchy.tooltip.id,
+                    .value     = UI::Raw(std::format("#{}", node.id)),
+                    .highlight = true,
+                });
 
-        float barHeight = ImGui::GetFrameHeight();
-        ImGui::BeginChild("TextureTopBar", ImVec2(0, barHeight), false, ImGuiWindowFlags_NoScrollbar);
+                if (node.width > 0 && node.height > 0) {
+                    tbl.Row({
+                        .label = keys.texture.hierarchy.tooltip.resolution,
+                        .value = UI::Raw(std::format("{} x {}", node.width, node.height)),
+                    });
+                }
 
-        if (ImGui::Button(SYN_ICON_SYNC " Refresh")) {
-            vm.Dispatch(TextureRefreshIntent{});
+                tbl.Row({
+                    .label = keys.texture.hierarchy.tooltip.mip_levels,
+                    .value = UI::Raw(std::to_string(node.mipLevels)),
+                });
+
+                tbl.Row({
+                    .label = keys.texture.hierarchy.tooltip.vram,
+                    .value = UI::Raw(UI::FormatBytesOrDash(node.gpuMemoryBytes)),
+                });
+
+                if (!node.path.empty() && node.path != node.name) {
+                    tbl.Row({
+                        .label = keys.texture.hierarchy.tooltip.path,
+                        .value = UI::Raw(node.path),
+                    });
+                }
+            });
+        });
+    }
+
+    void TextureHierarchyView::DrawTextureContextMenu(TextureHierarchyViewModel& vm, const TextureNode& node) const {
+        UI::MenuItem({
+            .label   = keys.common.select,
+            .icon    = UI::Icon::Image,
+            .onClick = [&] { vm.Dispatch(TextureSelectIntent{ node.id }); },
+        });
+
+        UI::MenuItem({
+            .label   = keys.common.copy_name,
+            .icon    = UI::Icon::Copy,
+            .onClick = [&] { UI::CopyToClipboard(node.name); },
+        });
+
+        if (!node.path.empty()) {
+            UI::MenuItem({
+                .label   = keys.common.copy_path,
+                .icon    = UI::Icon::Copy,
+                .onClick = [&] { UI::CopyToClipboard(node.path); },
+            });
         }
 
-        ImGui::SameLine();
-        ImGui::Dummy(ImVec2(8.0f, 0.0f));
-        ImGui::SameLine();
+        UI::Divider();
 
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextDisabled(SYN_ICON_SEARCH);
-        ImGui::SameLine();
-
-        ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
-
-        const auto& state = vm.GetState();
-        char searchBuffer[256];
-        strncpy(searchBuffer, state.searchQuery.c_str(), sizeof(searchBuffer));
-        searchBuffer[sizeof(searchBuffer) - 1] = '\0';
-
-        if (ImGui::InputTextWithHint("##SearchTextures", "Search...", searchBuffer, IM_ARRAYSIZE(searchBuffer))) {
-            vm.Dispatch(TextureSetSearchQueryIntent{ std::string(searchBuffer) });
-        }
-
-        ImGui::EndChild();
-        ImGui::PopStyleVar();
-        ImGui::Spacing();
+        UI::MenuItem({
+            .label   = keys.common.refresh,
+            .icon    = UI::Icon::Sync,
+            .onClick = [&] { vm.Dispatch(TextureRefreshIntent{}); },
+        });
     }
 }

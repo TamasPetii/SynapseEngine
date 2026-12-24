@@ -15,21 +15,33 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
+#include "Editor/Widgets/Core/UiTypes.h"
 #include "Editor/Workspace/IView.h"
 #include "EditorCore/ViewModels/SceneWorkspace/Logger/LoggerViewModel.h"
-#include <unordered_map>
-#include <string>
-#include <imgui.h>
+#include <cstdint>
+#include <optional>
 
-namespace Syn {
-    class LoggerView : public IView<LoggerViewModel> {
+namespace Syn
+{
+    class LoggerView : public IView<LoggerViewModel>
+    {
     public:
         void Draw(LoggerViewModel& vm) override;
+
     private:
-        void RenderTopBar(LoggerViewModel& vm, const LoggerState& state);
-        void RenderLogTable(const LoggerState& state, float tableHeight);
-        ImVec4 GetColorForLevel(LogLevel level) const;
+        void DrawTopBar(LoggerViewModel& vm, const LoggerState& state);
+        void DrawSettingsPopup(LoggerViewModel& vm, const LoggerState& state);
+        void DrawLogTable(LoggerViewModel& vm, const LoggerState& state, float tableHeight);
+        void DrawDetailPane(LoggerViewModel& vm, const LoggerEntry& entry, float detailHeight);
+        void DrawEntryTooltip(const LoggerEntry& entry) const;
+        void DrawEntryContextMenu(LoggerViewModel& vm, const LoggerEntry& entry) const;
+
+        static UI::TextTone GetToneForLevel(LogLevel level);
+        static std::optional<ImVec4> GetRowTintForLevel(LogLevel level);
+        static const char* GetIconForLevel(LogLevel level);
+        static const char* GetShortLevelTag(LogLevel level);
+
     private:
-        std::unordered_map<std::string, bool> _cardStates;
+        uint64_t _lastScrolledVersion = 0;
     };
 }

@@ -15,56 +15,113 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #include "SpotLightView.h"
-#include "Editor/Manager/EditorIcons.h"
-#include "Editor/Widgets/CardWidget.h"
-#include "Editor/Widgets/PropertyGrid.h"
-#include <imgui.h>
+#include "Editor/Widgets/UiWidgets.h"
 
-namespace Syn {
+namespace Syn
+{
     void SpotLightView::Draw(SpotLightViewModel& vm) {
         SpotLightState state = vm.GetState();
         if (!state.hasComponent) return;
 
-        constexpr const char* CardTitle = "Spot Light";
-        if (Syn::UI::BeginCard(CardTitle, SYN_ICON_SPOTLIGHT, _isCardOpen)) {
+        UI::PropertyCard({
+            .title = keys.inspector.spot_light.card,
+            .icon  = UI::Icon::Spotlight,
+        }, [&](UI::PropertyScope& g) {
+            g.Color3({
+                .label         = keys.inspector.spot_light.color,
+                .value         = state.color,
+                .onChange      = [&](glm::vec3 v) { vm.Dispatch(SetSpotLightColorIntent{ v, true }); },
+                .onDeactivated = [&](glm::vec3 v) { vm.Dispatch(SetSpotLightColorIntent{ v, false }); },
+            });
 
-            if (Syn::UI::BeginPropertyGrid("SpotLightGrid"))
-            {
-                if (Syn::UI::PropertyColor3("Color", state.color))
-                    vm.Dispatch(SetSpotLightColorIntent{ state.color, !ImGui::IsItemDeactivatedAfterEdit() });
+            g.DragFloat({
+                .label         = keys.inspector.spot_light.strength,
+                .value         = state.strength,
+                .speed         = 0.05f,
+                .min           = 0.0f,
+                .max           = 1000.0f,
+                .format        = "%.2f",
+                .onChange      = [&](float v) { vm.Dispatch(SetSpotLightStrengthIntent{ v, true }); },
+                .onDeactivated = [&](float v) { vm.Dispatch(SetSpotLightStrengthIntent{ v, false }); },
+            });
 
-                if (Syn::UI::PropertyDragFloat("Strength", state.strength, 0.05f, 0.0f, 1000.0f, "%.2f"))
-                    vm.Dispatch(SetSpotLightStrengthIntent{ state.strength, !ImGui::IsItemDeactivatedAfterEdit() });
+            g.DragFloat({
+                .label         = keys.inspector.spot_light.range,
+                .value         = state.range,
+                .speed         = 0.1f,
+                .min           = 0.0f,
+                .max           = 1000.0f,
+                .format        = "%.2f",
+                .onChange      = [&](float v) { vm.Dispatch(SetSpotLightRangeIntent{ v, true }); },
+                .onDeactivated = [&](float v) { vm.Dispatch(SetSpotLightRangeIntent{ v, false }); },
+            });
 
-                if (Syn::UI::PropertyDragFloat("Range", state.range, 0.1f, 0.0f, 1000.0f, "%.2f"))
-                    vm.Dispatch(SetSpotLightRangeIntent{ state.range, !ImGui::IsItemDeactivatedAfterEdit() });
+            g.DragFloat({
+                .label         = keys.inspector.spot_light.weaken_dist,
+                .value         = state.weakenDistance,
+                .speed         = 0.1f,
+                .min           = 0.0f,
+                .max           = 1000.0f,
+                .format        = "%.2f",
+                .onChange      = [&](float v) { vm.Dispatch(SetSpotLightWeakenIntent{ v, true }); },
+                .onDeactivated = [&](float v) { vm.Dispatch(SetSpotLightWeakenIntent{ v, false }); },
+            });
 
-                if (Syn::UI::PropertyDragFloat("Weaken Dist", state.weakenDistance, 0.1f, 0.0f, 1000.0f, "%.2f"))
-                    vm.Dispatch(SetSpotLightWeakenIntent{ state.weakenDistance, !ImGui::IsItemDeactivatedAfterEdit() });
+            g.DragFloat({
+                .label         = keys.inspector.spot_light.inner_angle,
+                .value         = state.innerAngle,
+                .speed         = 0.1f,
+                .min           = 0.0f,
+                .max           = state.outerAngle,
+                .format        = "%.1f deg",
+                .onChange      = [&](float v) { vm.Dispatch(SetSpotLightInnerAngleIntent{ v, true }); },
+                .onDeactivated = [&](float v) { vm.Dispatch(SetSpotLightInnerAngleIntent{ v, false }); },
+            });
 
-                if (Syn::UI::PropertyDragFloat("Inner Angle", state.innerAngle, 0.1f, 0.0f, state.outerAngle, "%.1f deg"))
-                    vm.Dispatch(SetSpotLightInnerAngleIntent{ state.innerAngle, !ImGui::IsItemDeactivatedAfterEdit() });
+            g.DragFloat({
+                .label         = keys.inspector.spot_light.outer_angle,
+                .value         = state.outerAngle,
+                .speed         = 0.1f,
+                .min           = state.innerAngle,
+                .max           = 90.0f,
+                .format        = "%.1f deg",
+                .onChange      = [&](float v) { vm.Dispatch(SetSpotLightOuterAngleIntent{ v, true }); },
+                .onDeactivated = [&](float v) { vm.Dispatch(SetSpotLightOuterAngleIntent{ v, false }); },
+            });
 
-                if (Syn::UI::PropertyDragFloat("Outer Angle", state.outerAngle, 0.1f, state.innerAngle, 90.0f, "%.1f deg"))
-                    vm.Dispatch(SetSpotLightOuterAngleIntent{ state.outerAngle, !ImGui::IsItemDeactivatedAfterEdit() });
+            g.Separator();
 
-                Syn::UI::PropertySeparator();
+            g.Checkbox({
+                .label    = keys.inspector.spot_light.cast_shadows,
+                .value    = state.useShadow,
+                .onChange = [&](bool v) { vm.Dispatch(SetSpotLightUseShadowIntent{ v }); },
+            });
 
-                bool useShadow = state.useShadow;
-                if (Syn::UI::PropertyCheckbox("Cast Shadows", useShadow))
-                    vm.Dispatch(SetSpotLightUseShadowIntent{ useShadow });
+            if (state.useShadow) {
+                g.Indent([&] {
+                    g.DragFloat({
+                        .label         = keys.inspector.spot_light.near_plane,
+                        .value         = state.shadowNearPlane,
+                        .speed         = 0.01f,
+                        .min           = 0.01f,
+                        .max           = 100.0f,
+                        .format        = "%.3f",
+                        .onChange      = [&](float v) { vm.Dispatch(SetSpotLightShadowNearIntent{ v, true }); },
+                        .onDeactivated = [&](float v) { vm.Dispatch(SetSpotLightShadowNearIntent{ v, false }); },
+                    });
 
-                if (useShadow) {
-                    if (Syn::UI::PropertyDragFloat("Near Plane", state.shadowNearPlane, 0.01f, 0.01f, 100.0f, "%.3f", 1))
-                        vm.Dispatch(SetSpotLightShadowNearIntent{ state.shadowNearPlane, !ImGui::IsItemDeactivatedAfterEdit() });
-
-                    if (Syn::UI::PropertyDragFloat("Far Plane", state.shadowFarPlane, 1.0f, 1.0f, 5000.0f, "%.1f", 1))
-                        vm.Dispatch(SetSpotLightShadowFarIntent{ state.shadowFarPlane, !ImGui::IsItemDeactivatedAfterEdit() });
-                }
-
-                Syn::UI::EndPropertyGrid();
+                    g.DragFloat({
+                        .label         = keys.inspector.spot_light.far_plane,
+                        .value         = state.shadowFarPlane,
+                        .speed         = 1.0f,
+                        .min           = 1.0f,
+                        .max           = 5000.0f,
+                        .format        = "%.1f",
+                        .onChange      = [&](float v) { vm.Dispatch(SetSpotLightShadowFarIntent{ v, true }); },
+                        .onDeactivated = [&](float v) { vm.Dispatch(SetSpotLightShadowFarIntent{ v, false }); },
+                    });
+                });
             }
-        }
-        Syn::UI::EndCard();
+        });
     }
 }

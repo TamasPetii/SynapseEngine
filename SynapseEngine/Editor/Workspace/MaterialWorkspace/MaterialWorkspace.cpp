@@ -17,8 +17,12 @@
 #include "MaterialWorkspace.h"
 #include "Editor/Manager/EditorIcons.h"
 
+#include "Editor/Localization/Generated/Keys.h"
 #include "Editor/Workspace/Common/ContentBrowser/ContentBrowserView.h"
 #include "EditorCore/ViewModels/Common/ContentBrowser/ContentBrowserViewModel.h"
+
+#include "Editor/Workspace/Common/Viewport/ViewportView.h"
+#include "EditorCore/ViewModels/Common/Viewport/ViewportViewModel.h"
 
 #include "View/MaterialGraph/MaterialGraphView.h"
 #include "EditorCore/ViewModels/MaterialWorkspace/MaterialGraph/MaterialGraphViewModel.h"
@@ -28,9 +32,6 @@
 
 #include "View/MaterialProperties/MaterialPropertiesView.h"
 #include "EditorCore/ViewModels/MaterialWorkspace/MaterialProperties/MaterialPropertiesViewModel.h"
-
-#include "View/MaterialViewport/MaterialViewportView.h"
-#include "EditorCore/ViewModels/MaterialWorkspace/MaterialViewport/MaterialViewportViewModel.h"
 
 #include "Engine/Scene/SceneNames.h"
 
@@ -48,7 +49,7 @@ namespace Syn {
     void MaterialWorkspace::Initialize() {
         using ContentBrowserWin = EditorWindow<ContentBrowserView, ContentBrowserViewModel>;
         AddWindow<ContentBrowserWin>(
-            ContentBrowserView{ _iconManager, SYN_ICON_FOLDER_OPEN " Content Browser###Content_Material" },
+            ContentBrowserView{ _iconManager, "Content_Material" },
             ContentBrowserViewModel{ _context->GetApi<IFileSystemApi>(), _assetPath }
         );
 
@@ -61,7 +62,7 @@ namespace Syn {
         using MaterialGraphWin = EditorWindow<MaterialGraphView, MaterialGraphViewModel>;
         AddWindow<MaterialGraphWin>(
             MaterialGraphView{},
-            MaterialGraphViewModel{ _context->GetApi<IMaterialApi>(), _context->GetApi<ITextureApi>() }
+            MaterialGraphViewModel{ _context->GetApi<IMaterialApi>(), _context->GetApi<ITextureApi>(), _context->GetApi<IPreviewApi>() }
         );
 
         using MaterialPropertiesWin = EditorWindow<MaterialPropertiesView, MaterialPropertiesViewModel>;
@@ -70,10 +71,20 @@ namespace Syn {
             MaterialPropertiesViewModel{ _context->GetApi<IMaterialApi>(), _context->GetApi<ITextureApi>() }
         );
 
-        using MaterialViewportWin = EditorWindow<MaterialViewportView, MaterialViewportViewModel>;
-        AddWindow<MaterialViewportWin>(
-            MaterialViewportView{},
-            MaterialViewportViewModel{ _context->GetApi<IRenderApi>() }
+        using ViewportWin = EditorWindow<ViewportView, ViewportViewModel>;
+        AddWindow<ViewportWin>(
+            ViewportView({
+                .title                 = keys.viewport.title_material,
+                .id                    = "Viewport_Material",
+                .icon                  = UI::Icon::LayerGroup,
+                .enablePicking         = false,
+                .enableGizmo           = false,
+                .showSimulationToolbar = false,
+                .showSettingsToolbar   = false,
+            }),
+            ViewportViewModel({
+                .renderApi = _context->GetApi<IRenderApi>(),
+            })
         );
     }
 

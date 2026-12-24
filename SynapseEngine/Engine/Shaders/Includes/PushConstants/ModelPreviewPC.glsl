@@ -24,6 +24,7 @@ struct ModelPreviewPC {
     uint64_t frameGlobalContextBufferAddr;
     uint modelId;
     uint meshIndex;
+    uint nodeIndex;
 };
 
 #endif

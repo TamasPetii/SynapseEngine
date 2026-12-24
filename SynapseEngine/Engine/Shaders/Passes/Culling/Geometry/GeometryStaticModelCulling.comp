@@ -26,6 +26,7 @@
 
 #include "../../../Includes/Core.glsl"
 #include "../../../Includes/Common/FrameGlobalContext.glsl"
+#include "../../../Includes/Common/GpuFrameStats.glsl"
 #include "../../../Includes/Common/Camera.glsl"
 #include "../../../Includes/Common/Transform.glsl"
 #include "../../../Includes/Common/Tag.glsl"
@@ -95,14 +96,15 @@ void main() {
         uint entityId = link.entityIndex;
         
         uint tagSparseIndex = GET_SPARSE_INDEX(ctx.tagSparseMapBufferAddr, entityId);
-        if (tagSparseIndex == INVALID_INDEX) return;
+        if (tagSparseIndex == INVALID_INDEX) continue;
         uint entityFlags = GET_TAG_DATA(ctx.tagDataBufferAddr, tagSparseIndex);
 
         bool isActive = (entityFlags & (1u << 0)) != 0;
-        if (!isActive) return;
+        if (!isActive) continue;
 
         TransformComponent transform = GET_TRANSFORM(ctx.transformBufferAddr, denseIndex);
         ModelComponent modelComp = GET_MODEL_COMP(ctx.modelBufferAddr, link.modelDenseIndex);
+        if (modelComp.modelIndex == INVALID_INDEX) continue;
         
         ModelAllocationInfo mAlloc = GET_MODEL_ALLOC(ctx.globalModelAllocationBufferAddr, modelComp.modelIndex);
         GpuModelAddresses addrs = GET_MODEL_ADDRESSES(ctx.modelAddressBufferAddr, modelComp.modelIndex);
@@ -131,20 +133,27 @@ void main() {
         uint visibility = chunkFullyInside ? INTERSECTION_INSIDE : INTERSECTION_INTERSECT;
         if (!chunkFullyInside && ctx.enableModelFrustumCulling == 1) { 
             visibility = TestFrustum(worldCollider, camera);
-            if (visibility == INTERSECTION_OUTSIDE) continue;
+            if (visibility == INTERSECTION_OUTSIDE) {
+                SYN_STAT_ADD_SUBGROUP(ctx, scene, modelsCulledFrustum, 1u);
+                continue;
+            }
         }
 
         // 5. Occlusion Culling Test
         if (IsSphereOccludedPerspective(worldCollider.center, worldCollider.radius, camera.view, camera.projVulkan, camera.params.x, camera.params.y, depthPyramid, screenRes, enableDepthOcclusion, screenSizePixels)) {
+            SYN_STAT_ADD_SUBGROUP(ctx, scene, modelsCulledHiz, 1u);
             continue;
         }
+
+        SYN_STAT_ADD_VISIBLE_MODEL_SUBGROUP(ctx, scene);
 
         // 6. Fast-path: Process simple/small models directly
         uint safeMeshCount = mAlloc.meshAllocationCount / 4;
         if (IsModelSimpleEnoughForFastPath(safeMeshCount, addrs.vertexCount)) 
         {
             // Calculate LOD
-            uint lod = CalculateLodFromScreenSize(screenSizePixels);
+            uint lod = CalculateLodFromScreenSize(screenSizePixels, ctx.enableGeometryDynamicLod);
+            uint emittedMeshes = 0u;
             
             for(uint m = 0; m < safeMeshCount; ++m) {
                 uint matIdx = GET_MATERIAL_INDEX(ctx.materialLookupBufferAddr, modelComp.materialOffset + m);
@@ -171,24 +180,31 @@ void main() {
                     // Write Instance ID (and encode full visibility flag in the MSB)
                     uint payload = SET_BIT_TO(entityId, 31, visibility == INTERSECTION_INSIDE);
                     GET_INSTANCE(ctx.globalInstanceIndexBufferAddr, meshAlloc.instanceOffsets[pipeIdx][matType] + slotIndex) = payload;
+                    emittedMeshes++;
                 }
             }
+            SYN_STAT_ADD_VISIBLE_MESHES_SUBGROUP(ctx, scene, emittedMeshes);
                     
             continue;
         }
 
         #ifdef ENABLE_WORK_GRAPH
-            // 5. WORK GRAPH ENQUEUE (Directly spawn a Mesh Culling Node)
-            allocateNodeRecordAMDX(GeometryWorkGraphMeshCullingNode, 1);
-            payloadOut.entityId = SET_BIT_TO(entityId, 31, visibility == INTERSECTION_INSIDE);
-            payloadOut.modelIndex = modelComp.modelIndex;
-            submitNodeRecordAMDX(GeometryWorkGraphMeshCullingNode);
+            // 7. WORK GRAPH ENQUEUE (Directly spawn Mesh Culling Nodes in batches)
+            uint batchCount = (safeMeshCount + MESH_CULL_BATCH_SIZE - 1u) / MESH_CULL_BATCH_SIZE;
+            uint packedEntityId = SET_BIT_TO(entityId, 31, visibility == INTERSECTION_INSIDE);
+            for (uint b = 0u; b < batchCount; ++b) {
+                allocateNodeRecordAMDX(GeometryWorkGraphMeshCullingNode, 1);
+                payloadOut.entityId = packedEntityId;
+                payloadOut.modelIndex = modelComp.modelIndex;
+                payloadOut.meshStartOffset = b * MESH_CULL_BATCH_SIZE;
+                submitNodeRecordAMDX(GeometryWorkGraphMeshCullingNode);
+            }
         #else
-            // 7. Slow-path: Defer large/complex models to the Mesh Culling pass
-            uint needsWrite = 1;
-            uint subgroupWriteCount = subgroupAdd(needsWrite);
-            uint localOffset = subgroupExclusiveAdd(needsWrite);
-            uint baseOffset = 0;
+            // 7. Slow-path: Defer large/complex models to the Mesh Culling pass in batches
+            uint batchCount = (safeMeshCount + MESH_CULL_BATCH_SIZE - 1u) / MESH_CULL_BATCH_SIZE;
+            uint subgroupWriteCount = subgroupAdd(batchCount);
+            uint localOffset = subgroupExclusiveAdd(batchCount);
+            uint baseOffset = 0u;
         
             if (subgroupElect()) {
                 baseOffset = atomicAdd(GET_DISPATCH_CMD(ctx.modelCountBufferAddr).groupCountX, subgroupWriteCount);
@@ -196,16 +212,21 @@ void main() {
 
             baseOffset = subgroupBroadcastFirst(baseOffset);
 
-            if(needsWrite == 1)
+            uint packedEntityId = SET_BIT_TO(entityId, 31, visibility == INTERSECTION_INSIDE);
+            for (uint b = 0u; b < batchCount; ++b)
             {
-                uint finalIndex = baseOffset + localOffset;
-                VisibleModelData outData;
+                uint finalIndex = baseOffset + localOffset + b;
+                if (finalIndex < ctx.maxMeshCullingBatches) {
+                    VisibleModelData outData;
 
-                // Encode full visibility flag into entity ID
-                outData.entityId = SET_BIT_TO(entityId, 31, visibility == INTERSECTION_INSIDE);
-                outData.modelIndex = modelComp.modelIndex;
+                    // Encode full visibility flag into entity ID
+                    outData.entityId = packedEntityId;
+                    outData.modelIndex = modelComp.modelIndex;
+                    outData.meshStartOffset = b * MESH_CULL_BATCH_SIZE;
+                    outData.padding = 0u;
 
-                GET_VISIBLE_MODEL(ctx.modelVisibleIndexBufferAddr, finalIndex) = outData;
+                    GET_VISIBLE_MODEL(ctx.modelVisibleIndexBufferAddr, finalIndex) = outData;
+                }
             }
         #endif      
     }
