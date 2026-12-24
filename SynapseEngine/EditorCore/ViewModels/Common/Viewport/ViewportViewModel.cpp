@@ -42,9 +42,9 @@ namespace Syn
             _state.renderResolution = settings.lighting.renderResolution;
             _state.viewportDisplayMode = settings.lighting.viewportDisplayMode;
             _state.pipelineType = settings.lighting.pipelineType;
-            UpdateRenderResolution();
         }
 
+        UpdateRenderResolution();
         _state.textureId = _apis.renderApi->GetViewportTexture(_state.currentGroup, _state.currentTarget, _state.currentView);
 
         if (!_apis.selectionApi && !_apis.transformApi && !_apis.modelApi && !_apis.animationApi) return;
@@ -180,16 +180,21 @@ namespace Syn
         if (!_apis.renderApi || _state.width == 0 || _state.height == 0) return;
 
         const auto [targetW, targetH] = ResolveRenderResolution(_state.renderResolution, _state.width, _state.height);
-        if (targetW > 0 && targetH > 0 && (_state.renderWidth != targetW || _state.renderHeight != targetH)) {
+        if (targetW == 0 || targetH == 0) return;
+
+        const auto [engineW, engineH] = _apis.renderApi->GetRenderTargetSize();
+        if (engineW != targetW || engineH != targetH) {
+            _state.renderWidth = engineW;
+            _state.renderHeight = engineH;
+            _apis.renderApi->ResizeRenderTargets(targetW, targetH);
+        } else {
             _state.renderWidth = targetW;
             _state.renderHeight = targetH;
-            _apis.renderApi->ResizeRenderTargets(_state.renderWidth, _state.renderHeight);
         }
     }
 
     void ViewportViewModel::HandleResize(const ResizeViewportIntent& intent) {
         if (intent.width == 0 || intent.height == 0) return;
-        if (_state.width == intent.width && _state.height == intent.height) return;
 
         _state.width = intent.width;
         _state.height = intent.height;

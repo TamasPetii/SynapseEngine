@@ -30,9 +30,9 @@ namespace Syn {
         void Update() override;
         bool ShouldClose() const override;
 
-        uint32_t GetWidth() const override { return _data.config.width; }
-        uint32_t GetHeight() const override { return _data.config.height; }
-        std::pair<uint32_t, uint32_t> GetSize() const override { return { GetWidth(), GetHeight()}; }   
+        uint32_t GetWidth() const override;
+        uint32_t GetHeight() const override;
+        std::pair<uint32_t, uint32_t> GetSize() const override;
 
         std::vector<const char*> GetRequiredExtensions() const override;
 

@@ -117,6 +117,31 @@ namespace Syn {
         }
     }
 
+    std::pair<uint32_t, uint32_t> RenderApiImpl::GetRenderTargetSize() const {
+        auto renderManager = _engine->GetRenderManager();
+        if (!renderManager) return { 0u, 0u };
+
+        auto frameCtx = ServiceLocator::Get<FrameContext>();
+        if (renderManager->IsResizePending()) {
+            return frameCtx
+                ? std::pair<uint32_t, uint32_t>{ frameCtx->screenWidth, frameCtx->screenHeight }
+                : std::pair<uint32_t, uint32_t>{ 0u, 0u };
+        }
+
+        const uint32_t currentFrame = frameCtx ? frameCtx->currentFrameIndex : 0u;
+        if (auto rtManager = renderManager->GetRenderTargetManager()) {
+            if (auto group = rtManager->GetGroup(RenderTargetGroupNames::Main, currentFrame)) {
+                const uint32_t width = group->GetWidth();
+                const uint32_t height = group->GetHeight();
+                if (!frameCtx || (frameCtx->screenWidth == width && frameCtx->screenHeight == height)) {
+                    return { width, height };
+                }
+            }
+        }
+
+        return { 0u, 0u };
+    }
+
     glm::mat4 RenderApiImpl::GetEditorCameraView() const {
         auto scene = _sceneManager->GetActiveScene();
         if (!scene) return glm::mat4(1.0f);

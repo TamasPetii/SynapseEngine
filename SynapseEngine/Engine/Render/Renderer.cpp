@@ -15,6 +15,8 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #include "Renderer.h"
+#include <algorithm>
+#include <cstdint>
 #include "Engine/ServiceLocator.h"
 #include "Engine/Vk/Context.h"
 #include "Engine/Vk/Command/CommandPool.h"
@@ -43,6 +45,8 @@ namespace Syn {
         _imageAvailableSemaphores.reserve(_framesInFlight);
         _renderFinishedSemaphores.reserve(_framesInFlight);
         _inFlightFences.reserve(_framesInFlight);
+        _presentFences.reserve(_framesInFlight);
+        _presentFenceInFlight.assign(_framesInFlight, false);
 
         for (uint32_t i = 0; i < _framesInFlight; i++) {
             _imageAvailableSemaphores.push_back(std::make_unique<Vk::BinarySemaphore>());
@@ -54,6 +58,7 @@ namespace Syn {
     }
 
     Renderer::~Renderer() {
+        WaitForAllFrames();
         auto device = ServiceLocator::Get<Vk::Context>()->GetDevice();
         device->WaitIdle();
     }
@@ -61,28 +66,69 @@ namespace Syn {
     void Renderer::WaitForFrame(uint32_t frameIndex) {
         auto device = ServiceLocator::Get<Vk::Context>()->GetDevice()->Handle();
 
-        VkFence fences[] = { _inFlightFences[frameIndex]->Handle(), _presentFences[frameIndex]->Handle() };
-        VkResult result = vkWaitForFences(device, 2, fences, VK_TRUE, UINT64_MAX);
+        VkFence fences[2];
+        uint32_t fenceCount = 0;
+        fences[fenceCount++] = _inFlightFences[frameIndex]->Handle();
+
+        if (_presentFenceInFlight[frameIndex]) {
+            fences[fenceCount++] = _presentFences[frameIndex]->Handle();
+        }
+
+        VkResult result = vkWaitForFences(device, fenceCount, fences, VK_TRUE, UINT64_MAX);
 
         if (result != VK_SUCCESS) {
             Error("Renderer::WaitForFrame: Error while waiting for fences! FrameIndex: {}, Result: {}", frameIndex, (int)result);
             SYN_VK_ASSERT_MSG(result, "Error while waiting for fences!");
         }
+
+        _presentFenceInFlight[frameIndex] = false;
+    }
+
+    void Renderer::WaitForAllFrames() {
+        auto device = ServiceLocator::Get<Vk::Context>()->GetDevice()->Handle();
+
+        std::vector<VkFence> fences;
+        fences.reserve(_framesInFlight * 2);
+
+        for (uint32_t i = 0; i < _framesInFlight; ++i) {
+            fences.push_back(_inFlightFences[i]->Handle());
+            if (_presentFenceInFlight[i]) {
+                fences.push_back(_presentFences[i]->Handle());
+            }
+        }
+
+        if (!fences.empty()) {
+            VkResult result = vkWaitForFences(device, static_cast<uint32_t>(fences.size()), fences.data(), VK_TRUE, UINT64_MAX);
+            SYN_VK_ASSERT_MSG(result, "Error while waiting for all frame fences!");
+        }
+
+        std::fill(_presentFenceInFlight.begin(), _presentFenceInFlight.end(), false);
+    }
+
+    void Renderer::RecreateSwapChain() {
+        WaitForAllFrames();
+        auto swapChain = ServiceLocator::Get<Vk::Context>()->GetSwapChain();
+        swapChain->Recreate();
     }
 
     Vk::CommandBuffer* Renderer::BeginFrame(uint32_t frameIndex) {
-        auto device = ServiceLocator::Get<Vk::Context>()->GetDevice()->Handle();
         auto swapChain = ServiceLocator::Get<Vk::Context>()->GetSwapChain();
 
-        VkFence fences[] = { _inFlightFences[frameIndex]->Handle(), _presentFences[frameIndex]->Handle() };
-        vkResetFences(device, 2, fences);
+        if (swapChain->IsDirty() || swapChain->Handle() == VK_NULL_HANDLE) {
+            RecreateSwapChain();
+            if (swapChain->Handle() == VK_NULL_HANDLE) {
+                return nullptr;
+            }
+        }
 
         uint32_t imageIndex = swapChain->AcquireNextImage(_imageAvailableSemaphores[frameIndex]->Handle());
 
-        if (imageIndex == static_cast<uint32_t>(-1)) {
+        if (imageIndex == UINT32_MAX) {
+            RecreateSwapChain();
             return nullptr;
         }
 
+        _inFlightFences[frameIndex]->Reset();
         _imageIndex = imageIndex;
 
         auto cmd = _commandBuffers[frameIndex].get();
@@ -118,6 +164,22 @@ namespace Syn {
         _graphicsQueue->Submit(&submitInfo, _inFlightFences[frameIndex]->Handle());
 
         auto swapChain = ServiceLocator::Get<Vk::Context>()->GetSwapChain();
-        swapChain->Present(_imageIndex, _renderFinishedSemaphores[frameIndex]->Handle(), _presentFences[frameIndex]->Handle());
+        _presentFences[frameIndex]->Reset();
+
+        VkResult presentResult = swapChain->Present(
+            _imageIndex,
+            _renderFinishedSemaphores[frameIndex]->Handle(),
+            _presentFences[frameIndex]->Handle()
+        );
+
+        if (presentResult == VK_SUCCESS || presentResult == VK_SUBOPTIMAL_KHR) {
+            _presentFenceInFlight[frameIndex] = true;
+        }
+        else if (presentResult == VK_ERROR_OUT_OF_DATE_KHR) {
+            _presentFenceInFlight[frameIndex] = false;
+            RecreateSwapChain();
+            _presentFences[frameIndex] = std::make_unique<Vk::Fence>(true);
+            _renderFinishedSemaphores[frameIndex] = std::make_unique<Vk::BinarySemaphore>();
+        }
     }
 }
