@@ -15,8 +15,6 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #include "AudioHierarchyViewModel.h"
-#include "Editor/Manager/EditorIcons.h"
-#include "Engine/Manager/PreviewManager.h"
 #include <algorithm>
 #include <cctype>
 
@@ -127,7 +125,6 @@ namespace Syn {
                 node.name = audio.name;
                 node.path = audio.path;
                 node.extension = audio.extension;
-                node.icon = SYN_ICON_AUDIO;
                 node.channels = audio.channels;
                 node.sampleRate = audio.sampleRate;
                 node.durationSeconds = audio.durationSeconds;

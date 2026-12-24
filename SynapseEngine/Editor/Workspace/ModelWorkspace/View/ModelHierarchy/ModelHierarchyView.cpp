@@ -338,10 +338,11 @@ namespace Syn
 
         const uint64_t rowId = (static_cast<uint64_t>(node.modelId) << 32) | static_cast<uint32_t>(node.descriptorIndex + 2);
 
+        const char* nodeIcon = node.isRootModel ? UI::Icon::Cube : (node.isMeshNode ? UI::Icon::DrawPolygon : UI::Icon::ProjectDiagram);
         const UI::TreeRowActionResult res = UI::TreeRow({
             .id                   = rowId,
             .label                = UI::Raw(node.name),
-            .icon                 = node.icon.c_str(),
+            .icon                 = nodeIcon,
             .depth                = node.depth,
             .isLastSibling        = isLastSibling,
             .ancestorContinueMask = ancestorContinueMask,
@@ -363,8 +364,9 @@ namespace Syn
             ? keys.model.hierarchy.tooltip.kind_root
             : (node.isMeshNode ? keys.model.hierarchy.tooltip.kind_mesh : keys.model.hierarchy.tooltip.kind_group);
 
+        const char* nodeIcon = node.isRootModel ? UI::Icon::Cube : (node.isMeshNode ? UI::Icon::DrawPolygon : UI::Icon::ProjectDiagram);
         UI::InfoTooltip({
-            .title = UI::Raw(std::format("{}  {}", node.icon, node.name)),
+            .title = UI::Raw(std::format("{}  {}", nodeIcon, node.name)),
         }, [&](UI::TooltipScope& tt) {
             tt.Section([&](UI::TooltipTable& tbl) {
                 tbl.Row({

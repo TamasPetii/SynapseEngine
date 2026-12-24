@@ -15,8 +15,13 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #pragma once
-#include <functional>
+#include "Editor/Localization/Generated/Keys.h"
+#include "Editor/Widgets/Core/UiCallback.h"
+#include "Editor/Widgets/Core/UiText.h"
+#include "Editor/Widgets/Core/UiTypes.h"
+#include <cstddef>
 #include <imgui.h>
+#include <string_view>
 #include <vector>
 
 namespace Syn::UI
@@ -31,25 +36,33 @@ namespace Syn::UI
     };
 
     struct TitlebarWorkspaceItem {
-        const char* label = "";
+        UiText label{};
+        const char* icon = Icon::None;
         bool selected = false;
-        std::function<void()> onSelect;
     };
 
-    struct TitlebarDesc {
+    struct TitlebarProps {
         float height = 44.0f;
-        const char* brandPrimary = "SYNAPSE";
-        const char* brandSecondary = nullptr;
+        std::string_view brandPrimary = "SYNAPSE";
+        std::string_view brandSecondary{};
         ImTextureID logoTexture = 0;
         bool isMaximized = false;
 
-        std::function<void()> onDrawMenus;
-        std::vector<TitlebarWorkspaceItem> workspaces;
+        UiText overflowTooltip = keys.titlebar.more_workspaces;
+        UiText overflowTitle = keys.titlebar.workspaces_header;
 
-        std::function<void()> onMinimize;
-        std::function<void()> onToggleMaximize;
-        std::function<void()> onClose;
+        UiSpan<TitlebarWorkspaceItem> workspaces{};
+        UiAction onDrawMenus{};
+        UiFn<void(size_t)> onSelectWorkspace{};
+        UiAction onMinimize{};
+        UiAction onToggleMaximize{};
+        UiAction onClose{};
     };
 
-    float DrawTitlebar(const TitlebarDesc& desc, TitlebarHitTestState& outHitTest);
+    class TitlebarWidget {
+    public:
+        static float operator()(const TitlebarProps& props, TitlebarHitTestState& outHitTest);
+    };
+
+    inline constexpr TitlebarWidget Titlebar{};
 }

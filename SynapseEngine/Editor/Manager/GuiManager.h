@@ -77,6 +77,7 @@ namespace Syn {
 
     private:
         void SetStyle();
+        void SwitchWorkspace(EditorWorkspace workspace);
         void SetupSecondaryViewportWorkaround();
         void RenderSecondaryViewport(ImGuiViewport* viewport);
         void SwapSecondaryViewport(ImGuiViewport* viewport);

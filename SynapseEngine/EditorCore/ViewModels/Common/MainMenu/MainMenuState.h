@@ -20,5 +20,7 @@ namespace Syn
 {
     struct MainMenuState
     {
+        bool canUndo = false;
+        bool canRedo = false;
     };
 }

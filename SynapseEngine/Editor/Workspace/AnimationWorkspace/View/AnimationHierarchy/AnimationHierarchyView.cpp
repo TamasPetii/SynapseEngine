@@ -356,10 +356,11 @@ namespace Syn
 
         const uint64_t rowId = (static_cast<uint64_t>(node.animationId) << 32) | static_cast<uint32_t>(node.descriptorIndex + 2);
 
+        const char* nodeIcon = node.isRootAnimation ? UI::Icon::Film : (node.isAnimatedNode ? UI::Icon::Bone : UI::Icon::ProjectDiagram);
         const UI::TreeRowActionResult res = UI::TreeRow({
             .id                   = rowId,
             .label                = UI::Raw(node.name),
-            .icon                 = node.icon.c_str(),
+            .icon                 = nodeIcon,
             .iconColor            = node.isAnimatedNode ? std::optional<ImVec4>(p.accentText) : std::nullopt,
             .depth                = node.depth,
             .isLastSibling        = isLastSibling,
@@ -382,8 +383,9 @@ namespace Syn
             ? keys.animation.hierarchy.tooltip.kind_root
             : (node.isAnimatedNode ? keys.animation.hierarchy.tooltip.kind_animated_bone : keys.animation.hierarchy.tooltip.kind_static_node);
 
+        const char* nodeIcon = node.isRootAnimation ? UI::Icon::Film : (node.isAnimatedNode ? UI::Icon::Bone : UI::Icon::ProjectDiagram);
         UI::InfoTooltip({
-            .title = UI::Raw(std::format("{}  {}", node.icon, node.name)),
+            .title = UI::Raw(std::format("{}  {}", nodeIcon, node.name)),
         }, [&](UI::TooltipScope& tt) {
             tt.Section([&](UI::TooltipTable& tbl) {
                 tbl.Row({

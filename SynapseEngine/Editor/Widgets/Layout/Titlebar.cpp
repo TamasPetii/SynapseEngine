@@ -15,10 +15,12 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #include "Titlebar.h"
+#include "Editor/Widgets/Core/UiModifiers.h"
 #include "Editor/Widgets/Style/DrawPrimitives.h"
 #include "Editor/Widgets/Style/EditorTheme.h"
 #include <algorithm>
 #include <cmath>
+#include <string>
 
 namespace Syn::UI
 {
@@ -28,13 +30,25 @@ namespace Syn::UI
         Close
     };
 
-    static bool DrawWorkspaceTab(const char* label, bool isSelected, float heightArg) {
+    static std::string BuildWorkspaceLabel(const TitlebarWorkspaceItem& item) {
+        const std::string_view text = item.label.Resolve();
+        std::string out;
+        out.reserve(text.size() + 12);
+        if (item.icon && item.icon[0] != '\0') {
+            out.append(item.icon);
+            if (!text.empty()) out.push_back(' ');
+        }
+        out.append(text);
+        return out;
+    }
+
+    static bool DrawWorkspaceTab(std::string_view stableId, std::string_view displayLabel, bool isSelected, float heightArg) {
         const auto& theme = GetTheme();
         const auto& p = theme.palette;
 
         ScopedFont font(isSelected ? theme.fonts.semiBold : theme.fonts.medium);
 
-        const ImVec2 textSize = ImGui::CalcTextSize(label);
+        const ImVec2 textSize = ImGui::CalcTextSize(displayLabel.data(), displayLabel.data() + displayLabel.size());
         constexpr float padX = 14.0f;
         const float barHeight = ImGui::GetWindowHeight();
         const float pillHeight = (heightArg > 0.0f) ? heightArg : std::max(ImGui::GetFrameHeight(), barHeight - 14.0f);
@@ -45,7 +59,8 @@ namespace Syn::UI
         const ImVec2 min(rowMin.x, rowMin.y + offsetY);
         const ImVec2 max(rowMin.x + width, min.y + pillHeight);
 
-        ImGui::PushID(label);
+        if (!stableId.empty()) ImGui::PushID(stableId.data(), stableId.data() + stableId.size());
+        else ImGui::PushID(displayLabel.data(), displayLabel.data() + displayLabel.size());
         const bool clicked = ImGui::InvisibleButton("##WsTab", ImVec2(width, barHeight));
         const bool hovered = ImGui::IsItemHovered();
         const bool active = ImGui::IsItemActive();
@@ -84,7 +99,7 @@ namespace Syn::UI
             : (hovered ? ToU32(p.textPrimary) : ToU32(p.textSecondary));
 
         const ImVec2 textPos(min.x + (width - textSize.x) * 0.5f, min.y + (pillHeight - textSize.y) * 0.5f);
-        dl->AddText(ImGui::GetFont(), ImGui::GetFontSize(), textPos, textCol, label);
+        dl->AddText(ImGui::GetFont(), ImGui::GetFontSize(), textPos, textCol, displayLabel.data(), displayLabel.data() + displayLabel.size());
 
         return clicked;
     }
@@ -195,6 +210,7 @@ namespace Syn::UI
     static bool DrawVerticalDotsButton(
         const char* id,
         bool popupOpen,
+        const UiText& tooltip,
         float barHeight,
         float pillHeight,
         ImVec2& outPillMin,
@@ -231,7 +247,7 @@ namespace Syn::UI
         dl->AddCircleFilled(ImVec2(cx, cy),           dotR, dotCol, 10);
         dl->AddCircleFilled(ImVec2(cx, cy + dotStep), dotR, dotCol, 10);
 
-        if (hovered && !popupOpen) ImGui::SetTooltip("More Workspaces");
+        if (!popupOpen) ShowItemTooltip(tooltip);
 
         return clicked;
     }
@@ -248,12 +264,12 @@ namespace Syn::UI
         return true;
     }
 
-    float DrawTitlebar(const TitlebarDesc& desc, TitlebarHitTestState& outHitTest) {
+    float TitlebarWidget::operator()(const TitlebarProps& props, TitlebarHitTestState& outHitTest) {
         const auto& theme = GetTheme();
         const auto& p = theme.palette;
 
         ImGuiViewport* viewport = ImGui::GetMainViewport();
-        const float height = desc.height;
+        const float height = props.height;
         const float width = viewport->Size.x;
 
         outHitTest.barHeight = height;
@@ -275,14 +291,19 @@ namespace Syn::UI
         constexpr float trackPadX = 5.0f;
         constexpr float overflowBtnW = 28.0f;
 
+        std::vector<std::string> resolvedLabels;
+        resolvedLabels.reserve(props.workspaces.size());
+
         float allTabsContentW = 0.0f;
-        for (size_t i = 0; i < desc.workspaces.size(); ++i) {
-            const auto& ws = desc.workspaces[i];
+        for (size_t i = 0; i < props.workspaces.size(); ++i) {
+            const auto& ws = props.workspaces[i];
+            std::string lbl = BuildWorkspaceLabel(ws);
             ScopedFont font(ws.selected ? theme.fonts.semiBold : theme.fonts.medium);
-            allTabsContentW += ImGui::CalcTextSize(ws.label).x + tabPadX * 2.0f;
+            allTabsContentW += ImGui::CalcTextSize(lbl.c_str(), lbl.c_str() + lbl.size()).x + tabPadX * 2.0f;
             if (i > 0) allTabsContentW += tabGap;
+            resolvedLabels.push_back(std::move(lbl));
         }
-        const float fullWorkspaceTrackW = desc.workspaces.empty() ? 0.0f : (allTabsContentW + trackPadX * 2.0f);
+        const float fullWorkspaceTrackW = props.workspaces.empty() ? 0.0f : (allTabsContentW + trackPadX * 2.0f);
 
         constexpr float leftPad = 12.0f;
         constexpr float logoSize = 24.0f;
@@ -290,23 +311,23 @@ namespace Syn::UI
         constexpr float controlsWidth = btnWidth * 3.0f;
 
         float brandTextW = 0.0f;
-        const bool hasPrimary = (desc.brandPrimary && desc.brandPrimary[0] != '\0');
-        const bool hasSub = (desc.brandSecondary && desc.brandSecondary[0] != '\0');
+        const bool hasPrimary = !props.brandPrimary.empty();
+        const bool hasSub = !props.brandSecondary.empty();
         if (hasPrimary) {
             ScopedFont brandFont(theme.fonts.semiBold, 19.5f);
-            brandTextW += ImGui::CalcTextSize(desc.brandPrimary).x;
+            brandTextW += ImGui::CalcTextSize(props.brandPrimary.data(), props.brandPrimary.data() + props.brandPrimary.size()).x;
         }
         if (hasSub) {
             ScopedFont subFont(theme.fonts.medium, 12.5f);
-            brandTextW += 6.0f + ImGui::CalcTextSize(desc.brandSecondary).x;
+            brandTextW += 6.0f + ImGui::CalcTextSize(props.brandSecondary.data(), props.brandSecondary.data() + props.brandSecondary.size()).x;
         }
-        const float fullBrandW = (desc.logoTexture ? (logoSize + 10.0f) : 0.0f) + brandTextW + 24.0f;
-        const float inlineMenusW = desc.onDrawMenus ? outHitTest.measuredInlineMenusWidth : 0.0f;
+        const float fullBrandW = (props.logoTexture ? (logoSize + 10.0f) : 0.0f) + brandTextW + 24.0f;
+        const float inlineMenusW = props.onDrawMenus ? outHitTest.measuredInlineMenusWidth : 0.0f;
 
         const float usableBarW = std::max(0.0f, width - leftPad - controlsWidth - 16.0f);
         const float neededFullW = fullBrandW + inlineMenusW + (fullWorkspaceTrackW > 0.0f ? (24.0f + fullWorkspaceTrackW) : 0.0f);
 
-        const bool useCompactMenus = desc.onDrawMenus && (usableBarW < neededFullW);
+        const bool useCompactMenus = props.onDrawMenus && (usableBarW < neededFullW);
         const bool showBrandWithCompact = useCompactMenus && hasPrimary;
 
         ImGui::SetNextWindowPos(viewport->Pos);
@@ -352,7 +373,7 @@ namespace Syn::UI
                 if (useCompactMenus) {
                     ImGui::SetCursorScreenPos(ImVec2(leftSectionEndX, winMin.y));
                     const bool appMenuOpen = ImGui::IsPopupOpen("##TitlebarAppMenuPopup");
-                    if (DrawCompactLogoMenuButton("##TitlebarAppMenuBtn", desc.logoTexture, appMenuOpen, height, appMenuBtnMin, appMenuBtnMax)) {
+                    if (DrawCompactLogoMenuButton("##TitlebarAppMenuBtn", props.logoTexture, appMenuOpen, height, appMenuBtnMin, appMenuBtnMax)) {
                         ImGui::OpenPopup("##TitlebarAppMenuPopup");
                     }
                     recordInteractive(appMenuBtnMin, appMenuBtnMax);
@@ -360,9 +381,9 @@ namespace Syn::UI
 
                     if (showBrandWithCompact && hasPrimary) {
                         ScopedFont brandFont(theme.fonts.semiBold, 19.0f);
-                        const ImVec2 primarySize = ImGui::CalcTextSize(desc.brandPrimary);
+                        const ImVec2 primarySize = ImGui::CalcTextSize(props.brandPrimary.data(), props.brandPrimary.data() + props.brandPrimary.size());
                         const float primaryY = winMin.y + (height - primarySize.y) * 0.5f - 0.5f;
-                        dl->AddText(ImGui::GetFont(), ImGui::GetFontSize(), ImVec2(leftSectionEndX, primaryY), ToU32(p.textPrimary), desc.brandPrimary);
+                        dl->AddText(ImGui::GetFont(), ImGui::GetFontSize(), ImVec2(leftSectionEndX, primaryY), ToU32(p.textPrimary), props.brandPrimary.data(), props.brandPrimary.data() + props.brandPrimary.size());
                         leftSectionEndX += primarySize.x + 12.0f;
                     }
 
@@ -371,19 +392,21 @@ namespace Syn::UI
                     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f, 8.0f));
                     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(8.0f, 5.0f));
                     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(10.0f, 6.0f));
-                    ImGui::PushStyleVar(ImGuiStyleVar_PopupRounding, 8.0f);
+                    ImGui::PushStyleVar(ImGuiStyleVar_PopupRounding, theme.metrics.popupRounding);
                     ImGui::PushStyleColor(ImGuiCol_PopupBg, p.bgPopup);
                     ImGui::PushStyleColor(ImGuiCol_Border, p.borderControl);
 
                     if (ImGui::BeginPopup("##TitlebarAppMenuPopup")) {
                         if (hasPrimary) {
                             ScopedFont headerFont(theme.fonts.semiBold, 14.0f);
-                            ImGui::TextColored(p.textMuted, "%s", desc.brandPrimary);
+                            ImGui::PushStyleColor(ImGuiCol_Text, p.textMuted);
+                            ImGui::TextUnformatted(props.brandPrimary.data(), props.brandPrimary.data() + props.brandPrimary.size());
+                            ImGui::PopStyleColor();
                             ImGui::Spacing();
                             ImGui::Separator();
                             ImGui::Spacing();
                         }
-                        if (desc.onDrawMenus) desc.onDrawMenus();
+                        if (props.onDrawMenus) props.onDrawMenus();
                         ImGui::EndPopup();
                     }
 
@@ -391,25 +414,25 @@ namespace Syn::UI
                     ImGui::PopStyleVar(4);
                 } else {
                     float brandX = winMin.x + leftPad;
-                    if (desc.logoTexture) {
+                    if (props.logoTexture) {
                         const float logoY = winMin.y + (height - logoSize) * 0.5f;
-                        dl->AddImage(desc.logoTexture, ImVec2(brandX, logoY), ImVec2(brandX + logoSize, logoY + logoSize));
+                        dl->AddImage(props.logoTexture, ImVec2(brandX, logoY), ImVec2(brandX + logoSize, logoY + logoSize));
                         brandX += logoSize + 10.0f;
                     }
 
                     if (hasPrimary) {
                         ScopedFont brandFont(theme.fonts.semiBold, 19.5f);
-                        const ImVec2 primarySize = ImGui::CalcTextSize(desc.brandPrimary);
+                        const ImVec2 primarySize = ImGui::CalcTextSize(props.brandPrimary.data(), props.brandPrimary.data() + props.brandPrimary.size());
                         const float primaryY = winMin.y + (height - primarySize.y) * 0.5f - 0.5f;
-                        dl->AddText(ImGui::GetFont(), ImGui::GetFontSize(), ImVec2(brandX, primaryY), ToU32(p.textPrimary), desc.brandPrimary);
+                        dl->AddText(ImGui::GetFont(), ImGui::GetFontSize(), ImVec2(brandX, primaryY), ToU32(p.textPrimary), props.brandPrimary.data(), props.brandPrimary.data() + props.brandPrimary.size());
                         brandX += primarySize.x + (hasSub ? 6.0f : 14.0f);
                     }
 
                     if (hasSub) {
                         ScopedFont subFont(theme.fonts.medium, 12.5f);
-                        const ImVec2 subSize = ImGui::CalcTextSize(desc.brandSecondary);
+                        const ImVec2 subSize = ImGui::CalcTextSize(props.brandSecondary.data(), props.brandSecondary.data() + props.brandSecondary.size());
                         const float subY = winMin.y + (height - subSize.y) * 0.5f + 2.0f;
-                        dl->AddText(ImGui::GetFont(), ImGui::GetFontSize(), ImVec2(brandX, subY), ToU32(p.accentText), desc.brandSecondary);
+                        dl->AddText(ImGui::GetFont(), ImGui::GetFontSize(), ImVec2(brandX, subY), ToU32(p.accentText), props.brandSecondary.data(), props.brandSecondary.data() + props.brandSecondary.size());
                         brandX += subSize.x + 14.0f;
                     }
 
@@ -418,14 +441,14 @@ namespace Syn::UI
 
                     ImGui::SetCursorScreenPos(ImVec2(brandX, winMin.y));
                     const float menusStartX = ImGui::GetCursorScreenPos().x;
-                    if (desc.onDrawMenus) {
+                    if (props.onDrawMenus) {
                         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f, 8.0f));
                         ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(10.0f, 6.0f));
-                        ImGui::PushStyleVar(ImGuiStyleVar_PopupRounding, 8.0f);
+                        ImGui::PushStyleVar(ImGuiStyleVar_PopupRounding, theme.metrics.popupRounding);
                         ImGui::PushStyleColor(ImGuiCol_PopupBg, p.bgPopup);
                         ImGui::PushStyleColor(ImGuiCol_Border, p.borderControl);
 
-                        desc.onDrawMenus();
+                        props.onDrawMenus();
 
                         ImGui::PopStyleColor(2);
                         ImGui::PopStyleVar(3);
@@ -440,7 +463,7 @@ namespace Syn::UI
 
                 const float controlsStartX = winMax.x - controlsWidth;
 
-                if (!desc.workspaces.empty()) {
+                if (!props.workspaces.empty()) {
                     const float minAllowedX = leftSectionEndX + 14.0f;
                     const float maxTrackRightX = controlsStartX - 14.0f;
                     const float availTrackW = maxTrackRightX - minAllowedX;
@@ -465,15 +488,16 @@ namespace Syn::UI
                         ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(8.0f, 5.0f));
 
                         if (!collapseAllWorkspaces) {
-                            for (const auto& ws : desc.workspaces) {
-                                if (DrawWorkspaceTab(ws.label, ws.selected, tabHeight)) {
-                                    if (ws.onSelect) ws.onSelect();
+                            for (size_t i = 0; i < props.workspaces.size(); ++i) {
+                                const auto& ws = props.workspaces[i];
+                                if (DrawWorkspaceTab(ws.label.StableId(), resolvedLabels[i], ws.selected, tabHeight)) {
+                                    if (props.onSelectWorkspace) props.onSelectWorkspace(i);
                                 }
                             }
                         } else {
                             ImVec2 overflowMin(0, 0), overflowMax(0, 0);
                             const bool overflowOpen = ImGui::IsPopupOpen("##TitlebarWorkspaceOverflow");
-                            if (DrawVerticalDotsButton("##WsOverflowBtn", overflowOpen, height, tabHeight, overflowMin, overflowMax)) {
+                            if (DrawVerticalDotsButton("##WsOverflowBtn", overflowOpen, props.overflowTooltip, height, tabHeight, overflowMin, overflowMax)) {
                                 ImGui::OpenPopup("##TitlebarWorkspaceOverflow");
                             }
 
@@ -481,23 +505,28 @@ namespace Syn::UI
                             ImGui::SetNextWindowSizeConstraints(ImVec2(180.0f, 0.0f), ImVec2(260.0f, 400.0f));
                             ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f, 8.0f));
                             ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(8.0f, 5.0f));
-                            ImGui::PushStyleVar(ImGuiStyleVar_PopupRounding, 8.0f);
+                            ImGui::PushStyleVar(ImGuiStyleVar_PopupRounding, theme.metrics.popupRounding);
                             ImGui::PushStyleColor(ImGuiCol_PopupBg, p.bgPopup);
                             ImGui::PushStyleColor(ImGuiCol_Border, p.borderControl);
 
                             if (ImGui::BeginPopup("##TitlebarWorkspaceOverflow")) {
-                                {
+                                const std::string_view hdr = props.overflowTitle.Resolve();
+                                if (!hdr.empty()) {
                                     ScopedFont headerFont(theme.fonts.semiBold, 13.5f);
-                                    ImGui::TextColored(p.textMuted, "WORKSPACES");
+                                    ImGui::PushStyleColor(ImGuiCol_Text, p.textMuted);
+                                    ImGui::TextUnformatted(hdr.data(), hdr.data() + hdr.size());
+                                    ImGui::PopStyleColor();
+                                    ImGui::Spacing();
+                                    ImGui::Separator();
+                                    ImGui::Spacing();
                                 }
-                                ImGui::Spacing();
-                                ImGui::Separator();
-                                ImGui::Spacing();
 
-                                for (const auto& ws : desc.workspaces) {
-                                    if (ImGui::Selectable(ws.label, ws.selected, 0, ImVec2(0.0f, 26.0f))) {
-                                        if (ws.onSelect) ws.onSelect();
+                                for (size_t i = 0; i < props.workspaces.size(); ++i) {
+                                    ImGui::PushID(static_cast<int>(i));
+                                    if (ImGui::Selectable(resolvedLabels[i].c_str(), props.workspaces[i].selected, 0, ImVec2(0.0f, 26.0f))) {
+                                        if (props.onSelectWorkspace) props.onSelectWorkspace(i);
                                     }
+                                    ImGui::PopID();
                                 }
                                 ImGui::EndPopup();
                             }
@@ -514,14 +543,14 @@ namespace Syn::UI
                 ImGui::SetCursorScreenPos(ImVec2(controlsStartX, winMin.y));
                 ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0.0f, 0.0f));
 
-                if (DrawWindowControlButton("##WinMinimize", TitlebarWindowButtonKind::Minimize, desc.isMaximized, btnWidth, height)) {
-                    if (desc.onMinimize) desc.onMinimize();
+                if (DrawWindowControlButton("##WinMinimize", TitlebarWindowButtonKind::Minimize, props.isMaximized, btnWidth, height)) {
+                    if (props.onMinimize) props.onMinimize();
                 }
-                if (DrawWindowControlButton("##WinMaximize", TitlebarWindowButtonKind::Maximize, desc.isMaximized, btnWidth, height)) {
-                    if (desc.onToggleMaximize) desc.onToggleMaximize();
+                if (DrawWindowControlButton("##WinMaximize", TitlebarWindowButtonKind::Maximize, props.isMaximized, btnWidth, height)) {
+                    if (props.onToggleMaximize) props.onToggleMaximize();
                 }
-                if (DrawWindowControlButton("##WinClose", TitlebarWindowButtonKind::Close, desc.isMaximized, btnWidth, height)) {
-                    if (desc.onClose) desc.onClose();
+                if (DrawWindowControlButton("##WinClose", TitlebarWindowButtonKind::Close, props.isMaximized, btnWidth, height)) {
+                    if (props.onClose) props.onClose();
                 }
 
                 ImGui::PopStyleVar();

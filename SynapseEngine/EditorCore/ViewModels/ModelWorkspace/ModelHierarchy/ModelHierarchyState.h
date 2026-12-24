@@ -59,7 +59,6 @@ namespace Syn
         uint32_t meshIndex = 0xFFFFFFFF;
 
         std::string name;
-        std::string icon;
 
         uint32_t vertexCount = 0;
         uint32_t triangleCount = 0;

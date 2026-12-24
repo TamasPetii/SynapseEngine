@@ -15,90 +15,96 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #include "MainMenuView.h"
-#include "Editor/Widgets/Style/EditorTheme.h"
+#include "Editor/Widgets/UiWidgets.h"
+#include <format>
+#include <string_view>
 
 namespace Syn
 {
     void MainMenuView::Draw(MainMenuViewModel& vm) {
-        if (ImGui::BeginMenu("File")) {
-            ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(8.0f, 5.0f));
+        const MainMenuState& state = vm.GetState();
 
-            if (ImGui::MenuItem("New Scene", "Ctrl+N")) {
-                vm.Dispatch(NewSceneIntent{});
-            }
+        UI::SubMenu({
+            .label = keys.main_menu.file,
+        }, [&] {
+            UI::MenuItem({
+                .label    = keys.main_menu.new_scene,
+                .shortcut = "Ctrl+N",
+                .onClick  = [&] { vm.Dispatch(NewSceneIntent{}); },
+            });
 
-            if (ImGui::MenuItem("Load Scene...", "Ctrl+O")) {
-                vm.Dispatch(LoadSceneIntent{});
-            }
+            UI::MenuItem({
+                .label    = keys.main_menu.load_scene,
+                .shortcut = "Ctrl+O",
+                .onClick  = [&] { vm.Dispatch(LoadSceneIntent{}); },
+            });
 
-            if (ImGui::MenuItem("Save Scene", "Ctrl+S")) {
-                vm.Dispatch(SaveSceneIntent{});
-            }
+            UI::MenuItem({
+                .label    = keys.main_menu.save_scene,
+                .shortcut = "Ctrl+S",
+                .onClick  = [&] { vm.Dispatch(SaveSceneIntent{}); },
+            });
+        });
 
-            ImGui::PopStyleVar();
-            ImGui::EndMenu();
-        }
+        UI::SubMenu({
+            .label = keys.main_menu.edit,
+        }, [&] {
+            UI::MenuItem({
+                .label    = keys.main_menu.undo,
+                .shortcut = "Ctrl+Z",
+                .enabled  = state.canUndo,
+                .onClick  = [&] { vm.Dispatch(UndoIntent{}); },
+            });
 
-        if (ImGui::BeginMenu("Edit")) {
-            ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(8.0f, 5.0f));
+            UI::MenuItem({
+                .label    = keys.main_menu.redo,
+                .shortcut = "Ctrl+Y",
+                .enabled  = state.canRedo,
+                .onClick  = [&] { vm.Dispatch(RedoIntent{}); },
+            });
+        });
 
-            ImGui::MenuItem("Undo", "Ctrl+Z", false, false);
-            ImGui::MenuItem("Redo", "Ctrl+Y", false, false);
-            ImGui::Separator();
-            ImGui::MenuItem("Duplicate", "Ctrl+D", false, false);
-            ImGui::MenuItem("Delete", "Del", false, false);
+        UI::SubMenu({
+            .label = keys.main_menu.view,
+        }, [&] {});
 
-            ImGui::PopStyleVar();
-            ImGui::EndMenu();
-        }
+        UI::SubMenu({
+            .label = keys.main_menu.tools,
+        }, [&] {});
 
-        if (ImGui::BeginMenu("View")) {
-            ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(8.0f, 5.0f));
+        UI::SubMenu({
+            .label = keys.main_menu.settings,
+        }, [&] {
+            UI::SubMenu({
+                .label = keys.main_menu.language,
+                .icon  = UI::Icon::Globe,
+            }, [&] {
+                auto& langMgr = LanguageManager::Instance();
+                const std::string_view activeCode = langMgr.ActiveLanguage();
 
-            ImGui::MenuItem("Scene Hierarchy", nullptr, true);
-            ImGui::MenuItem("Inspector", nullptr, true);
-            ImGui::MenuItem("Content Browser", nullptr, true);
-            ImGui::MenuItem("Output Log", nullptr, true);
-            ImGui::Separator();
-            ImGui::MenuItem("Performance Profiler", nullptr, true);
-            ImGui::MenuItem("Render Statistics", nullptr, true);
-            ImGui::MenuItem("Graphics & Environment", nullptr, true);
+                for (const auto& lang : langMgr.AvailableLanguages()) {
+                    const bool isActive = (activeCode == lang.code);
+                    UI::MenuItem({
+                        .label    = UI::Raw(std::format("{} ({})", lang.name, lang.code)),
+                        .selected = isActive,
+                        .onClick  = [&langMgr, code = lang.code] { langMgr.SetActiveLanguage(code); },
+                    });
+                }
+            });
+        });
 
-            ImGui::PopStyleVar();
-            ImGui::EndMenu();
-        }
+        UI::SubMenu({
+            .label = keys.main_menu.help,
+        }, [&] {
+            UI::MenuItem({
+                .label   = keys.main_menu.documentation,
+                .enabled = false,
+            });
 
-        if (ImGui::BeginMenu("Tools")) {
-            ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(8.0f, 5.0f));
-
-            ImGui::MenuItem("Shader Compiler", nullptr, false, false);
-            ImGui::MenuItem("Asset Importer", nullptr, false, false);
-            ImGui::MenuItem("GPU Capture", nullptr, false, false);
-
-            ImGui::PopStyleVar();
-            ImGui::EndMenu();
-        }
-
-        if (ImGui::BeginMenu("Settings")) {
-            ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(8.0f, 5.0f));
-
-            ImGui::MenuItem("Editor Preferences...", nullptr, false, false);
-            ImGui::MenuItem("Project Settings...", nullptr, false, false);
-            ImGui::MenuItem("Appearance & Theme...", nullptr, false, false);
-            ImGui::MenuItem("Keyboard Shortcuts...", nullptr, false, false);
-
-            ImGui::PopStyleVar();
-            ImGui::EndMenu();
-        }
-
-        if (ImGui::BeginMenu("Help")) {
-            ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(8.0f, 5.0f));
-
-            ImGui::MenuItem("Documentation", nullptr, false, false);
-            ImGui::MenuItem("About Synapse", nullptr, false, false);
-
-            ImGui::PopStyleVar();
-            ImGui::EndMenu();
-        }
+            UI::MenuItem({
+                .label   = keys.main_menu.about,
+                .enabled = false,
+            });
+        });
     }
 }
