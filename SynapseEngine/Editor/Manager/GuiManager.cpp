@@ -34,33 +34,14 @@
 #include <array>
 
 namespace Syn {
-    namespace {
-        GuiManager* s_activeGuiManager = nullptr;
-    }
-
     GuiManager::~GuiManager() {
         Shutdown();
     }
 
     void GuiManager::Init(GLFWwindow* window, VkInstance instance, VkPhysicalDevice physicalDevice, VkDevice device, VkQueue graphicsQueue, uint32_t graphicsQueueFamily, uint32_t imageCount, VkFormat colorFormat) {
-        _instance = instance;
-        _physicalDevice = physicalDevice;
         _device = device;
-        _graphicsQueue = graphicsQueue;
-        _graphicsQueueFamily = graphicsQueueFamily;
-        _imageCount = imageCount;
         _windowHandle = window;
         _colorFormat = colorFormat;
-        s_activeGuiManager = this;
-
-        _vkCmdBeginRendering = reinterpret_cast<PFN_vkCmdBeginRendering>(vkGetDeviceProcAddr(device, "vkCmdBeginRendering"));
-        if (!_vkCmdBeginRendering) {
-            _vkCmdBeginRendering = reinterpret_cast<PFN_vkCmdBeginRendering>(vkGetDeviceProcAddr(device, "vkCmdBeginRenderingKHR"));
-        }
-        _vkCmdEndRendering = reinterpret_cast<PFN_vkCmdEndRendering>(vkGetDeviceProcAddr(device, "vkCmdEndRendering"));
-        if (!_vkCmdEndRendering) {
-            _vkCmdEndRendering = reinterpret_cast<PFN_vkCmdEndRendering>(vkGetDeviceProcAddr(device, "vkCmdEndRenderingKHR"));
-        }
 
 		_textureManager = std::make_unique<GuiTextureManager>();
         _fileDialog = std::make_unique<ImGuiFileDialogImpl>();
@@ -124,213 +105,10 @@ namespace Syn {
 
         ImGui_ImplVulkan_Init(&init_info);
 
-        if (io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable) {
-            SetupSecondaryViewportWorkaround();
-        }
-
         const auto localizationDir = (std::filesystem::path(SYN_PROJECT_ROOT) / "Editor" / "Localization" / "Languages").lexically_normal();
         LanguageManager::Instance().Initialize(localizationDir);
 
         SetStyle();
-    }
-
-    void GuiManager::SetupSecondaryViewportWorkaround() {
-        // ImGui v1.93.1 removed initial UNDEFINED -> PRESENT_SRC_KHR swapchain transitions on secondary
-        // viewport creation (#9496) but still hardcodes oldLayout = PRESENT_SRC_KHR in the dynamic rendering
-        // path of ImGui_ImplVulkan_RenderWindow. Overriding RenderWindow/SwapBuffers uses oldLayout = UNDEFINED
-        // (valid with loadOp = CLEAR) for full Vulkan validation compliance on overflowing popups/tooltips.
-        if (!_vkCmdBeginRendering || !_vkCmdEndRendering) return;
-
-        ImGuiPlatformIO& platformIO = ImGui::GetPlatformIO();
-        _defaultDestroyWindow = platformIO.Renderer_DestroyWindow;
-
-        platformIO.Renderer_DestroyWindow = [](ImGuiViewport* viewport) {
-            if (s_activeGuiManager) {
-                s_activeGuiManager->DestroySecondaryViewport(viewport);
-            }
-        };
-        platformIO.Renderer_RenderWindow = [](ImGuiViewport* viewport, void*) {
-            if (s_activeGuiManager) {
-                s_activeGuiManager->RenderSecondaryViewport(viewport);
-            }
-        };
-        platformIO.Renderer_SwapBuffers = [](ImGuiViewport* viewport, void*) {
-            if (s_activeGuiManager) {
-                s_activeGuiManager->SwapSecondaryViewport(viewport);
-            }
-        };
-    }
-
-    void GuiManager::DestroySecondaryViewport(ImGuiViewport* viewport) {
-        if (viewport) {
-            _secondaryViewportStates.erase(viewport->ID);
-        }
-        if (_defaultDestroyWindow) {
-            _defaultDestroyWindow(viewport);
-        }
-    }
-
-    void GuiManager::RenderSecondaryViewport(ImGuiViewport* viewport) {
-        if (!viewport) return;
-
-        ImGui_ImplVulkanH_Window* wd = ImGui_ImplVulkanH_GetWindowDataFromViewport(viewport);
-        if (!wd) return;
-
-        auto& sync = _secondaryViewportStates[viewport->ID];
-        sync.skipPresent = false;
-
-        if (sync.needRebuild) {
-            ImGui_ImplVulkanH_CreateOrResizeWindow(
-                _instance, _physicalDevice, _device, wd, _graphicsQueueFamily, nullptr,
-                static_cast<int>(viewport->Size.x), static_cast<int>(viewport->Size.y),
-                _imageCount, 0);
-            sync.needRebuild = false;
-        }
-
-        if (wd->Swapchain == VK_NULL_HANDLE || wd->Frames.Size == 0 || wd->FrameSemaphores.Size == 0) {
-            sync.skipPresent = true;
-            return;
-        }
-
-        ImGui_ImplVulkanH_FrameSemaphores* fsd = &wd->FrameSemaphores[wd->SemaphoreIndex];
-        VkResult err = vkAcquireNextImageKHR(_device, wd->Swapchain, UINT64_MAX, fsd->ImageAcquiredSemaphore, VK_NULL_HANDLE, &wd->FrameIndex);
-        if (err == VK_ERROR_OUT_OF_DATE_KHR) {
-            sync.needRebuild = true;
-            sync.skipPresent = true;
-            return;
-        }
-        if (err == VK_SUBOPTIMAL_KHR) {
-            sync.needRebuild = true;
-        } else if (err != VK_SUCCESS) {
-            sync.skipPresent = true;
-            return;
-        }
-
-        ImGui_ImplVulkanH_Frame* fd = &wd->Frames[wd->FrameIndex];
-        for (;;) {
-            err = vkWaitForFences(_device, 1, &fd->Fence, VK_TRUE, 100);
-            if (err == VK_SUCCESS) break;
-            if (err == VK_TIMEOUT) continue;
-            sync.skipPresent = true;
-            return;
-        }
-
-        vkResetCommandPool(_device, fd->CommandPool, 0);
-
-        VkCommandBufferBeginInfo beginInfo{};
-        beginInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
-        beginInfo.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
-        vkBeginCommandBuffer(fd->CommandBuffer, &beginInfo);
-
-        wd->ClearValue.color.float32[0] = 0.0f;
-        wd->ClearValue.color.float32[1] = 0.0f;
-        wd->ClearValue.color.float32[2] = 0.0f;
-        wd->ClearValue.color.float32[3] = 1.0f;
-
-        // Transition swapchain image from UNDEFINED -> COLOR_ATTACHMENT_OPTIMAL (safe with LOAD_OP_CLEAR)
-        VkImageMemoryBarrier toColorBarrier{};
-        toColorBarrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-        toColorBarrier.srcAccessMask = 0;
-        toColorBarrier.dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
-        toColorBarrier.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-        toColorBarrier.newLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-        toColorBarrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-        toColorBarrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-        toColorBarrier.image = fd->Backbuffer;
-        toColorBarrier.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-        toColorBarrier.subresourceRange.levelCount = 1;
-        toColorBarrier.subresourceRange.layerCount = 1;
-        vkCmdPipelineBarrier(
-            fd->CommandBuffer,
-            VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
-            VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
-            0, 0, nullptr, 0, nullptr, 1, &toColorBarrier);
-
-        VkRenderingAttachmentInfo attachmentInfo{};
-        attachmentInfo.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
-        attachmentInfo.imageView = fd->BackbufferView;
-        attachmentInfo.imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-        attachmentInfo.resolveMode = VK_RESOLVE_MODE_NONE;
-        attachmentInfo.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
-        attachmentInfo.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
-        attachmentInfo.clearValue = wd->ClearValue;
-
-        VkRenderingInfo renderingInfo{};
-        renderingInfo.sType = VK_STRUCTURE_TYPE_RENDERING_INFO;
-        renderingInfo.renderArea.extent.width = static_cast<uint32_t>(wd->Width);
-        renderingInfo.renderArea.extent.height = static_cast<uint32_t>(wd->Height);
-        renderingInfo.layerCount = 1;
-        renderingInfo.colorAttachmentCount = 1;
-        renderingInfo.pColorAttachments = &attachmentInfo;
-
-        _vkCmdBeginRendering(fd->CommandBuffer, &renderingInfo);
-        ImGui_ImplVulkan_RenderDrawData(viewport->DrawData, fd->CommandBuffer);
-        _vkCmdEndRendering(fd->CommandBuffer);
-
-        VkImageMemoryBarrier toPresentBarrier{};
-        toPresentBarrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-        toPresentBarrier.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
-        toPresentBarrier.dstAccessMask = 0;
-        toPresentBarrier.oldLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-        toPresentBarrier.newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
-        toPresentBarrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-        toPresentBarrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-        toPresentBarrier.image = fd->Backbuffer;
-        toPresentBarrier.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-        toPresentBarrier.subresourceRange.levelCount = 1;
-        toPresentBarrier.subresourceRange.layerCount = 1;
-        vkCmdPipelineBarrier(
-            fd->CommandBuffer,
-            VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
-            VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
-            0, 0, nullptr, 0, nullptr, 1, &toPresentBarrier);
-
-        vkEndCommandBuffer(fd->CommandBuffer);
-        vkResetFences(_device, 1, &fd->Fence);
-
-        VkPipelineStageFlags waitStage = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-        VkSubmitInfo submitInfo{};
-        submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
-        submitInfo.waitSemaphoreCount = 1;
-        submitInfo.pWaitSemaphores = &fsd->ImageAcquiredSemaphore;
-        submitInfo.pWaitDstStageMask = &waitStage;
-        submitInfo.commandBufferCount = 1;
-        submitInfo.pCommandBuffers = &fd->CommandBuffer;
-        submitInfo.signalSemaphoreCount = 1;
-        submitInfo.pSignalSemaphores = &fsd->RenderCompleteSemaphore;
-        vkQueueSubmit(_graphicsQueue, 1, &submitInfo, fd->Fence);
-    }
-
-    void GuiManager::SwapSecondaryViewport(ImGuiViewport* viewport) {
-        if (!viewport) return;
-
-        ImGui_ImplVulkanH_Window* wd = ImGui_ImplVulkanH_GetWindowDataFromViewport(viewport);
-        if (!wd || wd->Swapchain == VK_NULL_HANDLE) return;
-
-        auto& sync = _secondaryViewportStates[viewport->ID];
-        if (sync.skipPresent) {
-            sync.skipPresent = false;
-            return;
-        }
-
-        uint32_t presentIndex = wd->FrameIndex;
-        ImGui_ImplVulkanH_FrameSemaphores* fsd = &wd->FrameSemaphores[wd->SemaphoreIndex];
-
-        VkPresentInfoKHR presentInfo{};
-        presentInfo.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
-        presentInfo.waitSemaphoreCount = 1;
-        presentInfo.pWaitSemaphores = &fsd->RenderCompleteSemaphore;
-        presentInfo.swapchainCount = 1;
-        presentInfo.pSwapchains = &wd->Swapchain;
-        presentInfo.pImageIndices = &presentIndex;
-
-        VkResult err = vkQueuePresentKHR(_graphicsQueue, &presentInfo);
-        if (err == VK_ERROR_OUT_OF_DATE_KHR || err == VK_SUBOPTIMAL_KHR) {
-            sync.needRebuild = true;
-            if (err == VK_ERROR_OUT_OF_DATE_KHR) return;
-        }
-
-        wd->SemaphoreIndex = (wd->SemaphoreIndex + 1) % wd->SemaphoreCount;
     }
 
     void GuiManager::Shutdown() {
@@ -347,7 +125,6 @@ namespace Syn {
         _textureManager.reset();
 
         ImGui_ImplVulkan_Shutdown();
-        _secondaryViewportStates.clear();
 
         if (_imguiPool != VK_NULL_HANDLE) {
             vkDestroyDescriptorPool(_device, _imguiPool, nullptr);
@@ -357,10 +134,7 @@ namespace Syn {
         ImGui_ImplGlfw_Shutdown();
         ImGui::DestroyContext();
 
-        if (s_activeGuiManager == this) {
-            s_activeGuiManager = nullptr;
-        }
-        _device = VK_NULL_HANDLE; 
+        _device = VK_NULL_HANDLE;
     }
 
     void GuiManager::BeginFrame() {
