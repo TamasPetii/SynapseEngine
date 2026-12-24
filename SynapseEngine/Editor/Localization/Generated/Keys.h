@@ -1106,6 +1106,11 @@ namespace Syn
                         TextKey title { "settings.pipeline.fwplus.help.title" };
                     } help{};
 
+                    struct ShadingModeKeys {
+                        TextKey depth_equals { "settings.pipeline.fwplus.shading_mode.depth_equals" };
+                        TextKey visibility_buffer { "settings.pipeline.fwplus.shading_mode.visibility_buffer" };
+                    } shading_mode{};
+
                     struct ShapeKeys {
                         TextKey frustum { "settings.pipeline.fwplus.shape.frustum" };
                         TextKey volume { "settings.pipeline.fwplus.shape.volume" };
@@ -1137,6 +1142,7 @@ namespace Syn
                     TextKey dispatch_mode { "settings.pipeline.fwplus.dispatch_mode" };
                     TextKey max_slices { "settings.pipeline.fwplus.max_slices" };
                     TextKey opaque_culling { "settings.pipeline.fwplus.opaque_culling" };
+                    TextKey opaque_shading { "settings.pipeline.fwplus.opaque_shading" };
                     TextKey section { "settings.pipeline.fwplus.section" };
                     TextKey slicing_mode { "settings.pipeline.fwplus.slicing_mode" };
                     TextKey technique { "settings.pipeline.fwplus.technique" };

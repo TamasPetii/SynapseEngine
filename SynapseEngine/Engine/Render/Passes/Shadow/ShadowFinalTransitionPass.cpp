@@ -23,7 +23,7 @@ namespace Syn {
                     _imageTransitions.push_back({
                         .image = img,
                         .newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
-                        .dstStage = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
+                        .dstStage = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
                         .dstAccess = VK_ACCESS_2_SHADER_READ_BIT,
                         .discardContent = false
                         });

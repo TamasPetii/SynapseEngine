@@ -21,30 +21,6 @@ namespace Syn {
     void TransparentDepthTransitionPrepass::PrepareFrame(const RenderContext& context) {
         auto group = context.renderTargetManager->GetGroup(RenderTargetGroupNames::Main, context.frameIndex);
 
-        if (auto entityImg = group->GetImage(RenderTargetNames::EntityIndex)) {
-            if (entityImg->GetLayout() != VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL) {
-                _imageTransitions.push_back({
-                    .image = entityImg,
-                    .newLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-                    .dstStage = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
-                    .dstAccess = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT,
-                    .discardContent = false
-                    });
-            }
-        }
-
-        if (auto visImg = group->GetImage(RenderTargetNames::Visibility)) {
-            if (visImg->GetLayout() != VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL) {
-                _imageTransitions.push_back({
-                    .image = visImg,
-                    .newLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-                    .dstStage = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
-                    .dstAccess = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT,
-                    .discardContent = false
-                    });
-            }
-        }
-
         if (auto depthImg = group->GetImage(RenderTargetNames::TransparentDepth)) {
             if (depthImg->GetLayout() != VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL) {
                 _imageTransitions.push_back({
@@ -56,7 +32,5 @@ namespace Syn {
                     });
             }
         }
-
-
     }
 }

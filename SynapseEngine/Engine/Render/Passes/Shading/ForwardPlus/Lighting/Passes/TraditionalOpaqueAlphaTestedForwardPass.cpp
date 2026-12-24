@@ -42,8 +42,10 @@ namespace Syn {
 
     bool TraditionalOpaqueAlphaTestedForwardPass::ShouldExecute(const RenderContext& context) const
     {
-        return context.scene->GetSettings()->lighting.pipelineType == PipelineType::ForwardPlus
-            && !context.scene->GetSettings()->debug.enableDebugVisibility;;
+        const auto* settings = context.scene->GetSettings();
+        return settings->lighting.pipelineType == PipelineType::ForwardPlus
+            && settings->lighting.forwardPlusOpaqueShadingMode == ForwardPlusOpaqueShadingMode::DepthEquals
+            && !settings->debug.enableDebugVisibility;
     }
 
     TraditionalOpaqueAlphaTestedForwardPass::TraditionalOpaqueAlphaTestedForwardPass(MaterialRenderType renderType)

@@ -56,6 +56,12 @@ namespace Syn
         ForwardPlus
     };
 
+    enum SYN_API ForwardPlusOpaqueShadingMode
+    {
+        DepthEquals,
+        VisibilityBuffer
+    };
+
     enum SYN_API ForwardPlusTechnique
     {
         DHBAC,
@@ -105,6 +111,7 @@ namespace Syn
         RenderResolutionPreset renderResolution;
         ViewportDisplayMode viewportDisplayMode;
         PipelineType pipelineType;
+        ForwardPlusOpaqueShadingMode forwardPlusOpaqueShadingMode;
         ForwardPlusTechnique forwardPlusTechnique;
         ClusterLightCullingAlgorithm clusterLightCullingAlgorithm;
         ClusterLightDispatchMode clusterLightDispatchMode;

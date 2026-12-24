@@ -34,34 +34,35 @@ layout(push_constant) uniform PushConstants {
 layout(location = 0) in vec2 inUV;
 layout(location = 1) in flat uvec4 inId; // (EntityId, MaterialId, DrawDescriptorIdx, PartialPayload)
 
+#ifndef DEPTH_ONLY
 layout(location = 0) out uint outEntityId;
 layout(location = 1) out uvec2 outVisibility;
+#endif
 
 #ifndef ENABLE_ALPHA_TEST
 layout(early_fragment_tests) in;
 #endif
 
 void main() {
+    #ifdef ENABLE_ALPHA_TEST
     FrameGlobalContext ctx = GET_FRAME_CONTEXT(pc.frameGlobalContextBufferAddr);
 
-    uint entityId          = inId.x;
-    uint materialId        = inId.y;
-    uint drawDescriptorIdx = inId.z;
-    uint finalPayload      = FINALIZE_VIS_PAYLOAD(inId.w, gl_PrimitiveID);
-    
-    // 1. Fetch Material
+    uint materialId = inId.y;
     Material mat = GET_MATERIAL(ctx.materialBufferAddr, materialId);
     vec2 finalUV = inUV * mat.uvScale;
 
-    // 2. Evaluate Albedo & Alpha
     vec4 albedoAlpha = EvaluateAlbedoAlpha(ctx.textureMetadataBufferAddr, mat, finalUV);
-
-    #ifdef ENABLE_ALPHA_TEST
     if (IS_ALPHA_TESTED(mat) && albedoAlpha.a < ctx.alphaLimitDiscard) {
         discard;
     }
     #endif
 
+    #ifndef DEPTH_ONLY
+    uint entityId          = inId.x;
+    uint drawDescriptorIdx = inId.z;
+    uint finalPayload      = FINALIZE_VIS_PAYLOAD(inId.w, gl_PrimitiveID);
+
     outEntityId   = entityId;
     outVisibility = uvec2(drawDescriptorIdx, finalPayload);
+    #endif
 }

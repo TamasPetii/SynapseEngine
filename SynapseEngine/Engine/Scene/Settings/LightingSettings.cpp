@@ -23,6 +23,7 @@ namespace Syn
         : renderResolution(RenderResolutionPreset::Viewport)
         , viewportDisplayMode(ViewportDisplayMode::AspectFit)
         , pipelineType(PipelineType::ForwardPlus)
+        , forwardPlusOpaqueShadingMode(ForwardPlusOpaqueShadingMode::DepthEquals)
         , forwardPlusTechnique(ForwardPlusTechnique::DHBAC)
         , clusterLightCullingAlgorithm(ClusterLightCullingAlgorithm::Bitmatrix)
         , clusterLightDispatchMode(ClusterLightDispatchMode::Collaborative)

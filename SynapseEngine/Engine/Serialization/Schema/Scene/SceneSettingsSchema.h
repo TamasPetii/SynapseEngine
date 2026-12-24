@@ -91,6 +91,7 @@ namespace Syn
             ar.Property("renderResolution", settings.renderResolution);
             ar.Property("viewportDisplayMode", settings.viewportDisplayMode);
             ar.Property("pipelineType", settings.pipelineType);
+            ar.Property("forwardPlusOpaqueShadingMode", settings.forwardPlusOpaqueShadingMode);
             ar.Property("forwardPlusTechnique", settings.forwardPlusTechnique);
             ar.Property("msaaSamples", settings.msaaSamples);
             ar.Property("clusterSlicingMode", settings.clusterSlicingMode);

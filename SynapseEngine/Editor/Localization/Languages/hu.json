@@ -101,6 +101,11 @@
       },
       "fwplus": {
         "section": "Forward+ klaszterezés",
+        "opaque_shading": "Opák árnyalás",
+        "shading_mode": {
+          "depth_equals": "Depth Equals (Geometria)",
+          "visibility_buffer": "Visibility Buffer (Compute)"
+        },
         "technique": "Technika",
         "culling_path": "Fény-szűrési út",
         "culling_shape": "Klaszter alakzat",

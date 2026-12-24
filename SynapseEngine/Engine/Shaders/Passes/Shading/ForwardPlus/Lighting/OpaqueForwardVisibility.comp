@@ -1,0 +1,385 @@
+// Copyright (C) 2026 Tamás Péter
+// This file is part of SynapseEngine.
+//
+// SynapseEngine is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// SynapseEngine is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
+
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_nonuniform_qualifier : require
+#extension GL_EXT_buffer_reference2 : require
+#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
+
+#define SYN_COMPUTE_SHADER
+
+#include "../../../../Includes/Core.glsl"
+#include "../../../../Includes/Common/FrameGlobalContext.glsl"
+#include "../../../../Includes/Common/Visibility.glsl"
+#include "../../../../Includes/Common/Texture.glsl"
+#include "../../../../Includes/Common/Material.glsl"
+#include "../../../../Includes/Common/Camera.glsl"
+#include "../../../../Includes/Common/Mesh.glsl"
+#include "../../../../Includes/Common/Model.glsl"
+#include "../../../../Includes/Common/Transform.glsl"
+#include "../../../../Includes/Common/Animation.glsl"
+#include "../../../../Includes/Common/Cluster.glsl"
+#include "../../../../Includes/Common/DirectionLight.glsl"
+#include "../../../../Includes/Common/PointLight.glsl"
+#include "../../../../Includes/Common/SpotLight.glsl"
+#include "../../../../Includes/Utils/ColorMath.glsl"
+#include "../../../../Includes/Utils/PbrMath.glsl"
+#include "../../../../Includes/Utils/ClusterMath.glsl"
+#include "../../../../Includes/Utils/DepthMath.glsl"
+#include "../../../../Includes/Utils/LightMath.glsl"
+#include "../../../../Includes/Utils/MaterialMath.glsl"
+#include "../../../../Includes/Utils/ShadowMath.glsl"
+#include "../../../../Includes/Utils/VisibilityResolve.glsl"
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+layout(set = 2, binding = 0) uniform usampler2D entityIndexTexture;
+layout(set = 2, binding = 1) uniform usampler2D visibilityTexture;
+layout(set = 2, binding = 2, rgba16f) uniform writeonly image2D outColorImage;
+layout(set = 2, binding = 3) uniform sampler2D ssaoTexture;
+layout(set = 2, binding = 4) uniform sampler2DShadow dirLightShadowAtlas;
+layout(set = 2, binding = 5) uniform sampler2DShadow pointLightShadowAtlas;
+layout(set = 2, binding = 6) uniform sampler2DShadow spotLightShadowAtlas;
+layout(set = 2, binding = 7) uniform sampler2D dirLightShadowColorAtlas;
+layout(set = 2, binding = 8) uniform sampler2D pointLightShadowColorAtlas;
+layout(set = 2, binding = 9) uniform sampler2D spotLightShadowColorAtlas;
+layout(set = 2, binding = 10) uniform sampler2DShadow dirLightStaticShadowAtlas;
+layout(set = 2, binding = 11) uniform sampler2D dirLightStaticShadowColorAtlas;
+
+#include "../../../../Includes/PushConstants/VisibilityOpaqueForwardPC.glsl"
+
+layout(push_constant) uniform PushConstants {
+    VisibilityOpaqueForwardPC pc;
+};
+
+void main() {
+    FrameGlobalContext ctx = GET_FRAME_CONTEXT(pc.frameGlobalContextBufferAddr);
+
+    ivec2 pixelCoord = ivec2(gl_GlobalInvocationID.xy);
+    if (pixelCoord.x >= int(ctx.screenWidth) || pixelCoord.y >= int(ctx.screenHeight)) {
+        return;
+    }
+
+    // 1. Fetch & Resolve Split Visibility Sample
+    uint entityId = texelFetch(entityIndexTexture, pixelCoord, 0).r;
+    if (entityId == INVALID_INDEX) return;
+
+    uvec2 visData = texelFetch(visibilityTexture, pixelCoord, 0).xy;
+    ResolvedVisibility vis;
+    if (!ResolveVisibilityPixel(ctx, entityId, visData, vis)) return;
+
+    // 2. Fetch Entity Components & Camera
+    uint modelDenseIndex = GET_SPARSE_INDEX(ctx.modelSparseMapBufferAddr, entityId);
+    uint transformDenseIndex = GET_SPARSE_INDEX(ctx.transformSparseMapBufferAddr, entityId);
+    if (modelDenseIndex == INVALID_INDEX || transformDenseIndex == INVALID_INDEX) return;
+
+    ModelComponent modelComp = GET_MODEL_COMP(ctx.modelBufferAddr, modelDenseIndex);
+    TransformComponent transform = GET_TRANSFORM(ctx.transformBufferAddr, transformDenseIndex);
+
+    uint cameraDenseIndex = GET_SPARSE_INDEX(ctx.cameraSparseMapBufferAddr, ctx.activeCameraEntity);
+    CameraComponent camera = GET_CAMERA(ctx.cameraBufferAddr, cameraDenseIndex);
+
+    GpuModelAddresses addrs = GET_MODEL_ADDRESSES(ctx.modelAddressBufferAddr, vis.modelIndex);
+    GpuNodeTransform staticNode = GET_NODE_TRANSFORM(addrs.nodeTransforms, vis.nodeIndex);
+
+    // 3. Resolve Animation State Once Per Pixel
+    bool hasAnimation = false;
+    GpuAnimationAddresses animAddrs;
+    uint frameOffset = 0u;
+
+    if (ctx.animationSparseMapBufferAddr != 0) {
+        uint animIdx = GET_SPARSE_INDEX(ctx.animationSparseMapBufferAddr, entityId);
+        if (animIdx != INVALID_INDEX) {
+            AnimationComponent animComp = GET_ANIM_COMP(ctx.animationBufferAddr, animIdx);
+            if (animComp.animationIndex != INVALID_INDEX) {
+                animAddrs = GET_ANIM_ADDRESSES(ctx.animationAddressBufferAddr, animComp.animationIndex);
+                if (animAddrs.isReady == 1u) {
+                    hasAnimation = true;
+                    frameOffset = animComp.frameIndex * animAddrs.descriptor.nodeCount;
+                }
+            }
+        }
+    }
+
+    mat4 staticWorldMat = transform.transform * staticNode.globalTransform;
+    mat4 staticWorldMatIT = transform.transformIT * staticNode.globalTransformIT;
+
+    // 4. Reconstruct & Transform the 3 Triangle Vertices
+    vec3 worldPositions[3];
+    vec4 clipPositions[3];
+    vec3 normals[3];
+    vec3 tangents[3];
+    vec2 uvs[3];
+
+    for (uint i = 0u; i < 3u; ++i) {
+        uint vIdx = vis.vertexIndices[i];
+        GpuVertexPosition v = GET_VERTEX_POS(addrs.vertexPositions, vIdx);
+        GpuVertexAttributes attr = GET_VERTEX_ATTR(addrs.vertexAttributes, vIdx);
+
+        mat4 worldMat = staticWorldMat;
+        mat4 worldMatIT = staticWorldMatIT;
+
+        if (hasAnimation) {
+            GpuVertexSkinData skin = GET_SKIN_DATA(animAddrs.vertexSkinData, vIdx);
+            mat4 skinMat = mat4(0.0);
+            mat4 skinMatIT = mat4(0.0);
+            bool hasBone = false;
+
+            for (int b = 0; b < 4; ++b) {
+                float weight = skin.boneWeights[b];
+                if (weight <= 0.0) continue;
+
+                uint boneIdx = skin.boneIndices[b];
+                if (boneIdx != INVALID_INDEX) {
+                    GpuNodeTransform bone = GET_NODE_TRANSFORM(animAddrs.nodeTransforms, frameOffset + boneIdx);
+                    skinMat += bone.globalTransform * weight;
+                    skinMatIT += bone.globalTransformIT * weight;
+                    hasBone = true;
+                }
+            }
+
+            if (hasBone) {
+                worldMat = transform.transform * skinMat;
+                worldMatIT = transform.transformIT * skinMatIT;
+            }
+        }
+
+        vec4 worldPos4 = worldMat * vec4(v.position, 1.0);
+        worldPositions[i] = worldPos4.xyz;
+        clipPositions[i] = camera.viewProjVulkan * worldPos4;
+        normals[i] = (worldMatIT * vec4(attr.normal, 0.0)).xyz;
+        tangents[i] = (worldMat * vec4(attr.tangent, 0.0)).xyz;
+        uvs[i] = vec2(attr.uv_x, 1.0 - attr.uv_y);
+    }
+
+    // 5. Perspective-Correct Barycentrics & Analytic Screen-Space Derivatives
+    vec2 invScreenSize = 1.0 / vec2(ctx.screenWidth, ctx.screenHeight);
+    vec2 screenUV = (vec2(pixelCoord) + 0.5) * invScreenSize;
+    vec2 ndcPos = screenUV * 2.0 - 1.0;
+
+    BarycentricDeriv bary = ComputePerspectiveBarycentrics(
+        clipPositions[0], clipPositions[1], clipPositions[2],
+        ndcPos, invScreenSize
+    );
+
+    vec3 worldPos = InterpolateVec3(bary.lambda, worldPositions[0], worldPositions[1], worldPositions[2]);
+    vec3 interpNormal = InterpolateVec3(bary.lambda, normals[0], normals[1], normals[2]);
+    vec4 interpTangent = vec4(InterpolateVec3(bary.lambda, tangents[0], tangents[1], tangents[2]), 1.0);
+
+    vec2 interpUV = InterpolateVec2(bary.lambda, uvs[0], uvs[1], uvs[2]);
+    vec2 dUVdx = InterpolateVec2(bary.ddx, uvs[0], uvs[1], uvs[2]);
+    vec2 dUVdy = InterpolateVec2(bary.ddy, uvs[0], uvs[1], uvs[2]);
+
+    // 6. Fetch & Evaluate Material with Explicit Texture Gradients
+    uint materialId = GET_MATERIAL_INDEX(ctx.materialLookupBufferAddr, modelComp.materialOffset + vis.meshIndex);
+    Material mat = GET_MATERIAL(ctx.materialBufferAddr, materialId);
+
+    vec2 finalUV = interpUV * mat.uvScale;
+    vec2 finalDUVdx = dUVdx * mat.uvScale;
+    vec2 finalDUVdy = dUVdy * mat.uvScale;
+
+    vec4 albedoAlpha = EvaluateAlbedoAlpha(ctx.textureMetadataBufferAddr, mat, finalUV, finalDUVdx, finalDUVdy);
+
+    bool frontFacing = IS_DOUBLE_SIDED(mat) ? bary.frontFacing : true;
+    vec3 finalNormal = EvaluateNormal(ctx.textureMetadataBufferAddr, mat, finalUV, finalDUVdx, finalDUVdy, interpNormal, interpTangent, frontFacing);
+
+    vec2 metalRough = EvaluateMetallicRoughness(ctx.textureMetadataBufferAddr, mat, finalUV, finalDUVdx, finalDUVdy);
+    float finalMetalness = metalRough.x;
+    float finalRoughness = clamp(metalRough.y, 0.04, 1.0);
+
+    vec3 finalEmissive = EvaluateEmissive(ctx.textureMetadataBufferAddr, mat, finalUV, finalDUVdx, finalDUVdy);
+
+    float clearcoatFactor, clearcoatRoughness;
+    vec3 clearcoatNormal;
+    EvaluateClearcoat(ctx.textureMetadataBufferAddr, mat, finalUV, finalDUVdx, finalDUVdy, interpNormal, interpTangent, frontFacing, clearcoatFactor, clearcoatRoughness, clearcoatNormal);
+
+    float specularFactor;
+    vec3 specularColor;
+    EvaluateSpecular(ctx.textureMetadataBufferAddr, mat, finalUV, finalDUVdx, finalDUVdy, specularFactor, specularColor);
+
+    float ior = mat.ior;
+
+    // 7. Evaluate Ambient Occlusion
+    float ssao = 1.0;
+    if (ctx.enableSsao == 1 || ctx.enableSsaoLight == 1) {
+        ssao = textureLod(ssaoTexture, screenUV, 0.0).r;
+    }
+
+    float finalAo = EvaluateAO(ctx.textureMetadataBufferAddr, mat, finalUV, finalDUVdx, finalDUVdy);
+    if (ctx.enableSsao == 1) {
+        finalAo *= ssao;
+    }
+
+    // 8. Resolve Forward+ Cluster
+    vec4 viewPos = camera.view * vec4(worldPos, 1.0);
+    float viewDepth = abs(viewPos.z);
+    vec3 viewDir = normalize(camera.eye.xyz - worldPos);
+
+    ClusterData cluster;
+    cluster.pointLightCount = 0u;
+    cluster.pointLightOffset = 0u;
+    cluster.spotLightCount = 0u;
+    cluster.spotLightOffset = 0u;
+    float mainViewDepth = viewDepth;
+
+    if (ctx.activeCameraEntity == ctx.mainCameraEntity) {
+        uint tileX = min(uint(pixelCoord.x) / ctx.tileSize, ctx.tileCountX - 1u);
+        uint tileY = min(uint(pixelCoord.y) / ctx.tileSize, ctx.tileCountY - 1u);
+        uint tileIndex = tileY * ctx.tileCountX + tileX;
+
+        TileData tile = GET_TILE_DATA(ctx.forwardPlusTileGridListBufferAddr, tileIndex);
+        uint localClusterOffset = 0u;
+        if (ResolveTileClusterOffset(viewDepth, tile.minZ, tile.maxZ, tile.sliceCount, tile.sliceMask, localClusterOffset)) {
+            uint clusterIndex = tile.clusterBaseOffset + localClusterOffset;
+            cluster = GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, clusterIndex);
+        }
+    } else {
+        uint mainCameraDenseIndex = GET_SPARSE_INDEX(ctx.cameraSparseMapBufferAddr, ctx.mainCameraEntity);
+        CameraComponent mainCamera = GET_CAMERA(ctx.cameraBufferAddr, mainCameraDenseIndex);
+
+        vec4 mainViewPos = mainCamera.view * vec4(worldPos, 1.0);
+        mainViewDepth = abs(mainViewPos.z);
+
+        vec4 mainClipPos = mainCamera.viewProjVulkan * vec4(worldPos, 1.0);
+        if (mainClipPos.w > 0.0) {
+            vec3 mainNdc = mainClipPos.xyz / mainClipPos.w;
+            vec2 mainUV = mainNdc.xy * 0.5 + 0.5;
+            if (mainUV.x >= 0.0 && mainUV.x < 1.0 &&
+                mainUV.y >= 0.0 && mainUV.y < 1.0 &&
+                mainNdc.z >= 0.0 && mainNdc.z <= 1.0)
+            {
+                uint tileX = min(uint(mainUV.x * ctx.screenWidth) / ctx.tileSize, ctx.tileCountX - 1u);
+                uint tileY = min(uint(mainUV.y * ctx.screenHeight) / ctx.tileSize, ctx.tileCountY - 1u);
+                uint tileIndex = tileY * ctx.tileCountX + tileX;
+
+                TileData tile = GET_TILE_DATA(ctx.forwardPlusTileGridListBufferAddr, tileIndex);
+                uint localClusterOffset = 0u;
+                if (ResolveTileClusterOffset(mainViewDepth, tile.minZ, tile.maxZ, tile.sliceCount, tile.sliceMask, localClusterOffset)) {
+                    uint clusterIndex = tile.clusterBaseOffset + localClusterOffset;
+                    cluster = GET_CLUSTER_DATA(ctx.forwardPlusClusterListBufferAddr, clusterIndex);
+                }
+            }
+        }
+    }
+
+    // 9. Simulate Lighting
+    vec3 totalRadiance = vec3(0.0);
+
+    for (uint i = 0; i < ctx.activeDirectionLightCount && ctx.enableDirectionalLights == 1; ++i) {
+        uint lightEntityId = GET_DIRECTION_VISIBLE_LIGHT(ctx.directionLightVisibleIndexBufferAddr, i);
+        uint lightDenseIndex = GET_SPARSE_INDEX(ctx.directionLightSparseMapBufferAddr, lightEntityId);
+
+        vec3 dirLightDirection = GET_DIRECTION_LIGHT(ctx.directionLightDataBufferAddr, lightDenseIndex).direction.xyz;
+        vec3 lightDir = normalize(-dirLightDirection);
+
+        uint debugCascadeIndex = 0;
+
+        vec3 shadowFactor = CalculateDirectionalLightShadow(
+            ctx.directionLightShadowDataBufferAddr,
+            ctx.directionLightShadowSparseMapBufferAddr,
+            lightEntityId,
+            worldPos,
+            finalNormal,
+            lightDir,
+            mainViewDepth,
+            dirLightShadowAtlas,
+            dirLightShadowColorAtlas,
+            dirLightStaticShadowAtlas,
+            dirLightStaticShadowColorAtlas,
+            debugCascadeIndex
+        );
+
+        vec3 lightContribution = SimulateDirectionalLight(
+            ctx.directionLightDataBufferAddr, lightDenseIndex,
+            albedoAlpha.rgb, finalNormal, viewDir, finalRoughness, finalMetalness,
+            ior, specularFactor, specularColor, clearcoatFactor, clearcoatRoughness, clearcoatNormal
+        );
+
+        totalRadiance += lightContribution * shadowFactor;
+    }
+
+    for (uint i = 0; i < cluster.pointLightCount && ctx.enablePointLights == 1; ++i) {
+        uint globalLightIndex = cluster.pointLightOffset + i;
+        uint lightEntityIndex = GET_LIGHT_INDEX(ctx.forwardPlusPointLightIndexListBufferAddr, globalLightIndex);
+        uint lightDenseIndex = GET_SPARSE_INDEX(ctx.pointLightSparseMapBufferAddr, lightEntityIndex);
+
+        vec3 pointLightPosition = GET_POINT_LIGHT(ctx.pointLightDataBufferAddr, lightDenseIndex).position.xyz;
+
+        vec3 shadowFactor = CalculatePointLightShadow(
+            ctx.pointLightShadowDataBufferAddr,
+            ctx.pointLightShadowSparseMapBufferAddr,
+            lightEntityIndex,
+            worldPos,
+            finalNormal,
+            pointLightPosition,
+            pointLightShadowAtlas,
+            pointLightShadowColorAtlas
+        );
+
+        vec3 lightContribution = SimulatePointLight(
+            ctx.pointLightDataBufferAddr, lightDenseIndex, worldPos,
+            albedoAlpha.rgb, finalNormal, viewDir, finalRoughness, finalMetalness,
+            ior, specularFactor, specularColor, clearcoatFactor, clearcoatRoughness, clearcoatNormal
+        );
+
+        totalRadiance += shadowFactor * lightContribution;
+    }
+
+    for (uint i = 0; i < cluster.spotLightCount && ctx.enableSpotLights == 1; ++i) {
+        uint globalLightIndex = cluster.spotLightOffset + i;
+        uint lightEntityIndex = GET_LIGHT_INDEX(ctx.forwardPlusSpotLightIndexListBufferAddr, globalLightIndex);
+        uint lightDenseIndex = GET_SPARSE_INDEX(ctx.spotLightSparseMapBufferAddr, lightEntityIndex);
+
+        vec3 spotLightPosition = GET_SPOT_LIGHT(ctx.spotLightDataBufferAddr, lightDenseIndex).position.xyz;
+        vec3 lightDir = normalize(spotLightPosition - worldPos);
+
+        vec3 shadowFactor = CalculateSpotLightShadow(
+            ctx.spotLightShadowDataBufferAddr,
+            ctx.spotLightShadowSparseMapBufferAddr,
+            lightEntityIndex,
+            worldPos,
+            finalNormal,
+            lightDir,
+            spotLightShadowAtlas,
+            spotLightShadowColorAtlas
+        );
+
+        vec3 lightContribution = SimulateSpotLight(
+            ctx.spotLightDataBufferAddr, lightDenseIndex, worldPos,
+            albedoAlpha.rgb, finalNormal, viewDir, finalRoughness, finalMetalness,
+            ior, specularFactor, specularColor, clearcoatFactor, clearcoatRoughness, clearcoatNormal
+        );
+
+        totalRadiance += shadowFactor * lightContribution;
+    }
+
+    if (ctx.enableSsao == 1 && ctx.enableSsaoLight == 1) {
+        totalRadiance *= ssao;
+    }
+
+    if (ctx.enableEmissiveAo == 1) {
+        totalRadiance += SimulateEnvironmentLight(
+            ctx.environmentBufferAddr, ctx.activeEnvironmentIndex, ctx.brdfLutTextureIndex,
+            albedoAlpha.rgb, finalNormal, viewDir, finalRoughness, finalMetalness,
+            ior, specularFactor, specularColor, finalAo, ctx.ambientStrength
+        );
+
+        totalRadiance += SimulateBloom(finalEmissive, 1.0, ctx.emissiveStrength);
+    }
+
+    imageStore(outColorImage, pixelCoord, vec4(totalRadiance, 1.0));
+}

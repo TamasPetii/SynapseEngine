@@ -101,6 +101,11 @@
       },
       "fwplus": {
         "section": "Forward+ Clustering",
+        "opaque_shading": "Opaque Shading",
+        "shading_mode": {
+          "depth_equals": "Depth Equals (Geometry)",
+          "visibility_buffer": "Visibility Buffer (Compute)"
+        },
         "technique": "Technique",
         "culling_path": "Light Culling Path",
         "culling_shape": "Cluster Culling Shape",

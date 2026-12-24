@@ -15,6 +15,7 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #include "ForwardPlusOpaqueLightingPipeline.h"
+#include "Engine/Render/Passes/Shading/ForwardPlus/Lighting/Passes/VisibilityOpaqueForwardPass.h"
 #include "Engine/Render/Passes/Shading/ForwardPlus/Lighting/Passes/OpaqueForwardTransitionPass.h"
 #include "Engine/Render/Passes/Shading/ForwardPlus/Lighting/Passes/MeshletOpaqueForwardPass.h"
 #include "Engine/Render/Passes/Shading/ForwardPlus/Lighting/Passes/TraditionalOpaqueForwardPass.h"
@@ -25,6 +26,7 @@ namespace Syn {
     ForwardPlusOpaqueLightingPipeline::ForwardPlusOpaqueLightingPipeline()
         : RenderPipeline("ForwardPlusOpaqueLightingPhase", PassGroupNames::UndefinedPasses)
     {
+        AddPass(std::make_unique<VisibilityOpaqueForwardPass>());
         AddPass(std::make_unique<OpaqueForwardTransitionPass>());
         AddPass(std::make_unique<MeshletOpaqueForwardPass>(MaterialRenderType::Opaque1Sided));
         AddPass(std::make_unique<MeshletOpaqueForwardPass>(MaterialRenderType::Opaque2Sided));

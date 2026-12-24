@@ -49,6 +49,7 @@ void UnpackTextureMetadata(uint meta, out uint samplerID, out bool invertTangent
 #define SAMPLER_BLOOM                7
 #define SAMPLER_SHADOW               8
 
+#ifndef SYN_COMPUTE_SHADER
 vec4 SampleTexture2D(uint textureID, uint samplerID, vec2 uv) { 
     return texture(
         sampler2D(bindlessTextures[nonuniformEXT(textureID)], globalSamplers[nonuniformEXT(samplerID)]), 
@@ -69,6 +70,7 @@ vec4 SampleTextureCube(uint textureID, uint samplerID, vec3 dir) {
         dir
     );
 }
+#endif
 
 vec4 SampleTextureCubeLod(uint textureID, uint samplerID, vec3 dir, float lod) { 
     return textureLod(
@@ -95,6 +97,15 @@ vec4 SampleTexture2DGrad(uint textureID, uint samplerID, vec2 uv, vec2 dx, vec2 
     );
 }
 
+vec4 SampleVideoTexture2DGrad(uint textureID, uint samplerID, vec2 uv, vec2 dx, vec2 dy) { 
+    return textureGrad(
+        sampler2D(bindlessVideoTextures[nonuniformEXT(textureID)], globalSamplers[nonuniformEXT(samplerID)]), 
+        uv, 
+        dx, 
+        dy
+    );
+}
+
 vec4 FetchTexture2D(uint textureID, uint samplerID, ivec2 coord, int lod) {
     return texelFetch(
         sampler2D(bindlessTextures[nonuniformEXT(textureID)], globalSamplers[nonuniformEXT(samplerID)]), 
@@ -103,11 +114,13 @@ vec4 FetchTexture2D(uint textureID, uint samplerID, ivec2 coord, int lod) {
     );
 }
 
+#ifndef SYN_COMPUTE_SHADER
 float SampleShadowMap(uint textureID, uint samplerID, vec3 shadowCoord) {
     return texture(
         sampler2DShadow(bindlessTextures[nonuniformEXT(textureID)], globalSamplers[nonuniformEXT(samplerID)]), 
         shadowCoord
     );
 }
+#endif
 
 #endif

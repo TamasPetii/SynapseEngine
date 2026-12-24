@@ -46,7 +46,7 @@ layout(buffer_reference, std430, buffer_reference_align = 16) readonly restrict 
 #define GET_ENV_PREFILTERED_CUBE_INDEX(envIndex) ((envIndex) * 3 + 2)
 
 #define SampleEnvironmentBaseCube(envIndex, samplerIndex, dir, lod) SampleTextureCubeLod(GET_ENV_BASE_CUBE_INDEX(envIndex), samplerIndex, dir, lod)
-#define SampleEnvironmentIrradianceCube(envIndex, samplerIndex, dir) SampleTextureCube(GET_ENV_IRRADIANCE_CUBE_INDEX(envIndex), samplerIndex, dir)
+#define SampleEnvironmentIrradianceCube(envIndex, samplerIndex, dir) SampleTextureCubeLod(GET_ENV_IRRADIANCE_CUBE_INDEX(envIndex), samplerIndex, dir, 0.0)
 #define SampleEnvironmentPrefilteredCube(envIndex, samplerIndex, dir, lod) SampleTextureCubeLod(GET_ENV_PREFILTERED_CUBE_INDEX(envIndex), samplerIndex, dir, lod)
 
 #endif

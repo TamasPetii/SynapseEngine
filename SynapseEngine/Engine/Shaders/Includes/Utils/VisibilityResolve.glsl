@@ -107,4 +107,55 @@ bool ResolveVisibilityPixel(FrameGlobalContext ctx, uint entityId, uvec2 visData
     return true;
 }
 
+struct BarycentricDeriv {
+    vec3 lambda;
+    vec3 ddx;
+    vec3 ddy;
+    bool frontFacing;
+};
+
+// Computes exact perspective-correct barycentric coordinates and pixel-space partial derivatives
+// directly in homogeneous clip space (Olano & Greer 1997). Safe even when vertices lie on or behind w <= 0.
+BarycentricDeriv ComputePerspectiveBarycentrics(vec4 clip0, vec4 clip1, vec4 clip2, vec2 ndcPos, vec2 invScreenSize) {
+    vec3 v0 = vec3(clip0.xy, clip0.w);
+    vec3 v1 = vec3(clip1.xy, clip1.w);
+    vec3 v2 = vec3(clip2.xy, clip2.w);
+
+    vec3 e0 = cross(v1, v2);
+    vec3 e1 = cross(v2, v0);
+    vec3 e2 = cross(v0, v1);
+
+    vec3 q = vec3(ndcPos, 1.0);
+    vec3 E = vec3(dot(e0, q), dot(e1, q), dot(e2, q));
+    float S = E.x + E.y + E.z;
+
+    float invS = (abs(S) > 1e-20) ? (1.0 / S) : 0.0;
+    vec3 lambda = E * invS;
+
+    vec3 dEdx = vec3(e0.x, e1.x, e2.x);
+    vec3 dEdy = vec3(e0.y, e1.y, e2.y);
+    float dSdx = dEdx.x + dEdx.y + dEdx.z;
+    float dSdy = dEdy.x + dEdy.y + dEdy.z;
+
+    // Convert from NDC derivatives to pixel-space derivatives (dNDC/dPixel = 2 / screenSize)
+    vec2 ndcPerPixel = 2.0 * invScreenSize;
+
+    BarycentricDeriv result;
+    result.lambda = lambda;
+    result.ddx = (dEdx - lambda * dSdx) * (invS * ndcPerPixel.x);
+    result.ddy = (dEdy - lambda * dSdy) * (invS * ndcPerPixel.y);
+    // With Vulkan's Y-flipped clip space (projVulkan[1][1] *= -1) and VK_FRONT_FACE_COUNTER_CLOCKWISE,
+    // front-facing triangles have negative homogeneous signed area (S < 0).
+    result.frontFacing = (S < 0.0);
+    return result;
+}
+
+vec2 InterpolateVec2(vec3 lambda, vec2 a, vec2 b, vec2 c) {
+    return a * lambda.x + b * lambda.y + c * lambda.z;
+}
+
+vec3 InterpolateVec3(vec3 lambda, vec3 a, vec3 b, vec3 c) {
+    return a * lambda.x + b * lambda.y + c * lambda.z;
+}
+
 #endif

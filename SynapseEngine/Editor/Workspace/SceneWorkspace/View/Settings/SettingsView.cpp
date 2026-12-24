@@ -62,6 +62,11 @@ namespace Syn
             { PipelineType::ForwardPlus, keys.settings.pipeline.forward_plus },
         }};
 
+        static const std::array<UI::SelectOption<ForwardPlusOpaqueShadingMode>, 2> opaqueShadingModeOptions{{
+            { ForwardPlusOpaqueShadingMode::DepthEquals,      keys.settings.pipeline.fwplus.shading_mode.depth_equals      },
+            { ForwardPlusOpaqueShadingMode::VisibilityBuffer, keys.settings.pipeline.fwplus.shading_mode.visibility_buffer },
+        }};
+
         static const std::array<UI::SelectOption<uint32_t>, 4> msaaOptions{{
             { 1u, keys.settings.pipeline.msaa_1x },
             { 2u, UI::Raw("2x") },
@@ -167,11 +172,19 @@ namespace Syn
                 });
 
                 if (lighting.pipelineType == PipelineType::ForwardPlus) {
-                    g.Select<uint32_t>({
-                        .label   = keys.settings.pipeline.msaa,
-                        .bind    = &lighting.msaaSamples,
-                        .options = msaaOptions,
+                    g.Select<ForwardPlusOpaqueShadingMode>({
+                        .label   = keys.settings.pipeline.fwplus.opaque_shading,
+                        .bind    = &lighting.forwardPlusOpaqueShadingMode,
+                        .options = opaqueShadingModeOptions,
                     });
+
+                    if (lighting.forwardPlusOpaqueShadingMode == ForwardPlusOpaqueShadingMode::DepthEquals) {
+                        g.Select<uint32_t>({
+                            .label   = keys.settings.pipeline.msaa,
+                            .bind    = &lighting.msaaSamples,
+                            .options = msaaOptions,
+                        });
+                    }
                 }
             });
 

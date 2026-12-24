@@ -22,6 +22,7 @@ namespace Syn
     struct SYN_API ShaderDefines
     {
         static constexpr const char* EnableAlphaTest = "ENABLE_ALPHA_TEST";
+        static constexpr const char* DepthOnly = "DEPTH_ONLY";
         static constexpr const char* EnableWorkGraph = "ENABLE_WORK_GRAPH";
         static constexpr const char* UseClusterFrustumPointCulling = "USE_CLUSTER_FRUSTUM_VS_POINT_SPHERE_CULLING";
         static constexpr const char* UseClusterFrustumSpotCulling = "USE_CLUSTER_FRUSTUM_VS_SPOT_SPHERE_CULLING";
@@ -142,6 +143,7 @@ namespace Syn
         static constexpr const char* TraditionalPreDepthVert = "Engine/Shaders/Passes/Shading/ForwardPlus/DepthPrepass/TraditionalPreDepth.vert";
 
         static constexpr const char* OpaqueForwardFrag = "Engine/Shaders/Passes/Shading/ForwardPlus/Lighting/OpaqueForward.frag";
+        static constexpr const char* OpaqueForwardVisibilityComp = "Engine/Shaders/Passes/Shading/ForwardPlus/Lighting/OpaqueForwardVisibility.comp";
 
         static constexpr const char* TransparentCompositeFrag = "Engine/Shaders/Passes/Shading/Wboit/TransparentComposite.frag";
         static constexpr const char* TransparentForwardFrag = "Engine/Shaders/Passes/Shading/Wboit/TransparentForward.frag";

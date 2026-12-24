@@ -37,7 +37,7 @@ vec3 SampleShadowAtlasPCF(
             for (int y = 0; y <= 1; ++y) {
                 vec2 offset = (vec2(x, y) - 0.5) * texelSize;
                 vec2 sampleUV = clamp(uv + offset, minUV, maxUV);
-                opaqueShadow += texture(shadowAtlas, vec3(sampleUV, currentDepth));
+                opaqueShadow += textureGrad(shadowAtlas, vec3(sampleUV, currentDepth), vec2(0.0), vec2(0.0));
             }
         }
         opaqueShadow /= 4.0;
@@ -45,7 +45,7 @@ vec3 SampleShadowAtlasPCF(
     else 
     {
         vec2 sampleUV = clamp(uv, minUV, maxUV);
-        opaqueShadow = texture(shadowAtlas, vec3(sampleUV, currentDepth));
+        opaqueShadow = textureGrad(shadowAtlas, vec3(sampleUV, currentDepth), vec2(0.0), vec2(0.0));
     }
 
     // Early out: if fully occluded by opaque geometry

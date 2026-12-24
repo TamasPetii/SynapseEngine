@@ -51,6 +51,7 @@ namespace Syn {
 
         Vk::ShaderProgramConfig config;
         config.useDescriptorBuffers = true;
+        config.defines = { ShaderDefines::DepthOnly };
         config.layoutOverride = [descriptorManager](uint32_t setIndex) {
             if (setIndex == 0) {
                 return descriptorManager->GetBindlessLayout();
@@ -79,18 +80,8 @@ namespace Syn {
                 .writeEnable = VK_TRUE,
                 .compareOp = VK_COMPARE_OP_LESS
             },
-            .blendStates = {
-                {
-                .enable = VK_FALSE,
-                .srcColorFactor = VK_BLEND_FACTOR_ONE,
-                .dstColorFactor = VK_BLEND_FACTOR_ZERO,
-                .colorBlendOp = VK_BLEND_OP_ADD,
-                .srcAlphaFactor = VK_BLEND_FACTOR_ONE,
-                .dstAlphaFactor = VK_BLEND_FACTOR_ZERO,
-                .alphaBlendOp = VK_BLEND_OP_ADD
-                }
-            },
-            .colorAttachmentCount = 2,
+            .blendStates = {},
+            .colorAttachmentCount = 0,
             .renderArea = std::nullopt
         };
     }
@@ -102,21 +93,6 @@ namespace Syn {
 
         _colorAttachments.clear();
 
-        std::vector<std::string> targets = {
-            RenderTargetNames::EntityIndex,
-            RenderTargetNames::Visibility
-        };
-
-        for (const auto& name : targets)
-        {
-            _colorAttachments.push_back(Vk::RenderUtils::CreateAttachment({
-                    .imageView = group->GetImage(name)->GetView(Vk::ImageViewNames::Default),
-                    .layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-                    .loadOp = VK_ATTACHMENT_LOAD_OP_LOAD,
-                    .storeOp = VK_ATTACHMENT_STORE_OP_STORE
-                }));
-        }
-
         _depthAttachment = Vk::RenderUtils::CreateAttachment({
                 .imageView = group->GetImage(RenderTargetNames::TransparentDepth)->GetView(Vk::ImageViewNames::Default),
                 .layout = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL,
@@ -126,7 +102,7 @@ namespace Syn {
 
         _renderInfo = Vk::RenderingInfoConfig{
             .renderArea = extent,
-            .colorAttachments = _colorAttachments,
+            .colorAttachments = {},
             .depthAttachment = &_depthAttachment.value(),
             .layerCount = 1
         };

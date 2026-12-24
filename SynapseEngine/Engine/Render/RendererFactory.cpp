@@ -340,16 +340,24 @@ namespace Syn
         rtManager->AddAttachment(RenderTargetGroupNames::Main, RenderTargetNames::SsaoAoIntermediate, volumetricAoIntermediateImageSpec);
 
         renderManager->SetResourceUpdateCallback(
-            [hasConfigured = false, lastPipeline = PipelineType::ForwardPlus, lastMsaa = 1u](RenderTargetManager* rtm, Scene* scene) mutable -> bool {
+            [hasConfigured = false, lastPipeline = PipelineType::ForwardPlus, lastOpaqueMode = ForwardPlusOpaqueShadingMode::DepthEquals, lastMsaa = 1u](RenderTargetManager* rtm, Scene* scene) mutable -> bool {
                 if (!scene || !scene->GetSettings()) {
                     return false;
                 }
 
                 auto& lighting = scene->GetSettings()->lighting;
                 PipelineType currentPipeline = lighting.pipelineType;
+                ForwardPlusOpaqueShadingMode currentOpaqueMode = lighting.forwardPlusOpaqueShadingMode;
                 uint32_t currentMsaa = 1u;
 
-                if (currentPipeline == PipelineType::ForwardPlus && lighting.msaaSamples > 1u) {
+                const bool allowMsaa = (currentPipeline == PipelineType::ForwardPlus
+                    && currentOpaqueMode == ForwardPlusOpaqueShadingMode::DepthEquals);
+
+                if (!allowMsaa && currentPipeline == PipelineType::ForwardPlus && lighting.msaaSamples != 1u) {
+                    lighting.msaaSamples = 1u;
+                }
+
+                if (allowMsaa && lighting.msaaSamples > 1u) {
                     const auto& limits = ServiceLocator::Get<Vk::Context>()->GetPhysicalDevice()->GetProperties().limits;
                     VkSampleCountFlags supported = limits.framebufferColorSampleCounts
                         & limits.framebufferDepthSampleCounts
@@ -367,14 +375,14 @@ namespace Syn
                     }
                 }
 
-                if (hasConfigured && currentPipeline == lastPipeline && currentMsaa == lastMsaa) {
+                if (hasConfigured && currentPipeline == lastPipeline && currentOpaqueMode == lastOpaqueMode && currentMsaa == lastMsaa) {
                     return false;
                 }
 
                 ServiceLocator::Get<Vk::Context>()->GetDevice()->WaitIdle();
 
                 const bool enableDeferredGBuffer = (currentPipeline == PipelineType::Deferred);
-                const bool enableMsaa = (!enableDeferredGBuffer && currentMsaa > 1u);
+                const bool enableMsaa = (allowMsaa && currentMsaa > 1u);
                 const VkSampleCountFlagBits sampleCount = enableMsaa
                     ? static_cast<VkSampleCountFlagBits>(currentMsaa)
                     : VK_SAMPLE_COUNT_1_BIT;
@@ -393,6 +401,7 @@ namespace Syn
 
                 hasConfigured = true;
                 lastPipeline = currentPipeline;
+                lastOpaqueMode = currentOpaqueMode;
                 lastMsaa = currentMsaa;
                 return changed;
             }
