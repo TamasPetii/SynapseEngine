@@ -86,7 +86,14 @@ namespace Syn::Vk {
                     blendEnables[i] = config.blendStates[i].enable ? VK_TRUE : VK_FALSE;
                 }
             }
-            vkCmdSetColorBlendEnableEXT(cmd, 0, config.colorAttachmentCount, blendEnables.data());            
+            vkCmdSetColorBlendEnableEXT(cmd, 0, config.colorAttachmentCount, blendEnables.data());
+        }
+        else {
+            const VkColorComponentFlags writeMask = 0;
+            vkCmdSetColorWriteMaskEXT(cmd, 0, 1, &writeMask);
+
+            const VkBool32 blendEnable = VK_FALSE;
+            vkCmdSetColorBlendEnableEXT(cmd, 0, 1, &blendEnable);
         }
 
 
@@ -116,6 +123,17 @@ namespace Syn::Vk {
                 }
             }
             vkCmdSetColorBlendEquationEXT(cmd, 0, config.colorAttachmentCount, equations.data());
+        }
+        else {
+            const VkColorBlendEquationEXT defaultEquation = {
+                VK_BLEND_FACTOR_ONE,
+                VK_BLEND_FACTOR_ZERO,
+                VK_BLEND_OP_ADD,
+                VK_BLEND_FACTOR_ONE,
+                VK_BLEND_FACTOR_ZERO,
+                VK_BLEND_OP_ADD
+            };
+            vkCmdSetColorBlendEquationEXT(cmd, 0, 1, &defaultEquation);
         }
 
         if (config.renderArea.has_value()) {
