@@ -16,9 +16,12 @@
 
 #pragma once
 #include "Window.h"
+#include "Chrome/WindowChrome.h"
 #include "Engine/SynMacro.h"
+#include <memory>
 
 struct GLFWwindow;
+struct GLFWcursor;
 
 namespace Syn {
 
@@ -46,13 +49,23 @@ namespace Syn {
         bool IsMaximized() const override;
         void RequestClose() override;
         void SetTitlebarHitTestCallback(std::function<bool(int, int)> callback) override;
+        WindowResizeEdge GetHoveredResizeEdge() const override;
 
-        bool IsTitlebarHit(int clientX, int clientY) const;
     private:
         void Init(const WindowConfig& config);
         void Shutdown();
+        NativeWindowHandle GetNativeWindowHandle() const;
+        void ApplyResizeCursor(WindowResizeEdge edge);
+        bool IsTitlebarHit(int clientX, int clientY) const;
+
     private:
         GLFWwindow* _window = nullptr;
+        std::unique_ptr<WindowChrome> _chrome;
         std::function<bool(int, int)> _titlebarHitTestCallback;
+
+        GLFWcursor* _cursorResizeNS = nullptr;
+        GLFWcursor* _cursorResizeEW = nullptr;
+        GLFWcursor* _cursorResizeNWSE = nullptr;
+        GLFWcursor* _cursorResizeNESW = nullptr;
     };
 }

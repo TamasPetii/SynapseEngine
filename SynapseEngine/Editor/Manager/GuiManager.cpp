@@ -245,6 +245,30 @@ namespace Syn {
 
         ImGui::End();
         ImGui::PopStyleVar();
+
+        if (_editorWindow) {
+            switch (_editorWindow->GetHoveredResizeEdge()) {
+                case WindowResizeEdge::Top:
+                case WindowResizeEdge::Bottom:
+                    ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeNS);
+                    break;
+                case WindowResizeEdge::Left:
+                case WindowResizeEdge::Right:
+                    ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeEW);
+                    break;
+                case WindowResizeEdge::TopLeft:
+                case WindowResizeEdge::BottomRight:
+                    ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeNWSE);
+                    break;
+                case WindowResizeEdge::TopRight:
+                case WindowResizeEdge::BottomLeft:
+                    ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeNESW);
+                    break;
+                case WindowResizeEdge::None:
+                default:
+                    break;
+            }
+        }
     }
 
     void GuiManager::EndFrame() {

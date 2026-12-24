@@ -21,6 +21,7 @@
 #include "Editor/Widgets/Core/UiDrawHelpers.h"
 #include "Editor/Widgets/Core/UiModifiers.h"
 #include <algorithm>
+#include <cmath>
 
 namespace Syn::UI
 {
