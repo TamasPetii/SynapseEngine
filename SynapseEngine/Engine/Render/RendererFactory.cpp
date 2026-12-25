@@ -47,6 +47,7 @@
 
 #include "Engine/Render/Passes/PostProcess/Outline/SelectionOutlinePass.h"
 #include "Engine/Render/Passes/Shading/Visibility/DebugVisibilityPass.h"
+#include "Engine/Render/Passes/Shading/Visibility/TransparentVisibilityPipeline.h"
 #include "Engine/Render/Passes/Shadow/ShadowFinalTransitionPass.h"
 
 #include "Engine/Vk/Image/ImageViewNames.h"
@@ -94,6 +95,7 @@ namespace Syn
         // Environment, Wireframe & Editor
         pipeline->AddPass(std::make_unique<EnvironmentPipeline>());
         pipeline->AddPass(std::make_unique<WireframePipeline>());
+        pipeline->AddPass(std::make_unique<TransparentVisibilityPipeline>());
         pipeline->AddPass(std::make_unique<BillboardPipeline>());
 
         // Transparent Shading (WBOIT)

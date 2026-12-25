@@ -265,6 +265,7 @@
     "debug": {
       "card": "Debug és vizualizáció",
       "camera": "Debug kamera be",
+      "transparent_picking": "Átlátszó kijelölés",
       "billboards": {
         "section": "Ikonok (Billboard)",
         "cameras": "Kamerák",

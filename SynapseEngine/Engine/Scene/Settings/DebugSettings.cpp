@@ -20,6 +20,7 @@ namespace Syn
 {
     DebugSettings::DebugSettings()
         : useDebugCamera(false)
+        , enableTransparentPicking(true)
         , enableDebugVisibility(false)
         , debugVisibilityMode(DebugVisibilityMode::AllCombined)
         , enableWireframeMeshAabb(false)

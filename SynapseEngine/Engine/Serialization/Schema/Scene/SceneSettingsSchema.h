@@ -156,6 +156,7 @@ namespace Syn
             auto& settings = const_cast<std::remove_const_t<U>&>(val);
 
             ar.Property("useDebugCamera", settings.useDebugCamera);
+            ar.Property("enableTransparentPicking", settings.enableTransparentPicking);
             ar.Property("enableDebugVisibility", settings.enableDebugVisibility);
             ar.Property("debugVisibilityMode", settings.debugVisibilityMode);
 

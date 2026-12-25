@@ -668,6 +668,11 @@ namespace Syn
                 .bind  = &debug.useDebugCamera,
             });
 
+            g.Checkbox({
+                .label = keys.settings.debug.transparent_picking,
+                .bind  = &debug.enableTransparentPicking,
+            });
+
             g.Separator();
 
             g.Section(keys.settings.debug.billboards.section, [&] {

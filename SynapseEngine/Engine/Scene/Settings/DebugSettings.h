@@ -39,6 +39,7 @@ namespace Syn
         DebugSettings();
 
         bool useDebugCamera;
+        bool enableTransparentPicking;
         bool enableDebugVisibility;
         DebugVisibilityMode debugVisibilityMode;
 

@@ -26,7 +26,7 @@
   },
 
   "sponza": {
-    "enabled": true,
+    "enabled": false,
     "path": "../External/glTF-Sample-Assets/Models/Sponza/glTF/Sponza.gltf",
     "_path": "C:/Users/User/Desktop/Models/EmeraldSquare_v4_1/EmeraldSquare_Day.fbx",
     "count": 1,
@@ -39,7 +39,7 @@
   },
 
   "new_sponza": {
-    "enabled": false,
+    "enabled": true,
     "main_path": "C:\\Users\\User\\Desktop\\Models\\Sponza_Pbr\\NewSponza_Main_glTF_003.gltf",
     "curtains_path": "C:\\Users\\User\\Desktop\\Models\\Sponza_Pbr_Curtains\\Sponza_Pbr_Curtains.gltf",
     "flowers_path": "C:\\Users\\User\\Desktop\\Models\\Sponza_Pbr_Flowers\\NewSponza_IvyGrowth_glTF.gltf",

@@ -1050,6 +1050,7 @@ namespace Syn
 
                 TextKey camera { "settings.debug.camera" };
                 TextKey card { "settings.debug.card" };
+                TextKey transparent_picking { "settings.debug.transparent_picking" };
             } debug{};
 
             struct PipelineKeys {
