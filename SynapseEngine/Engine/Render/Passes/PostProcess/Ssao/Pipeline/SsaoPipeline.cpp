@@ -25,10 +25,14 @@ namespace Syn {
         : RenderPipeline("SsaoPipeline", PassGroupNames::UndefinedPasses)
     {
         AddPass(std::make_unique<SsaoInitPass>());
+
+        //SSAO
         AddPass(std::make_unique<SsaoPass>());
-        AddPass(std::make_unique<HbaoPass>());
         AddPass(std::make_unique<SsaoBlurPass>(SsaoBlurAxis::Horizontal));
         AddPass(std::make_unique<SsaoBlurPass>(SsaoBlurAxis::Vertical));
+
+        //HBAO
+        AddPass(std::make_unique<HbaoPass>());
     }
 
     bool SsaoPipeline::ShouldExecute(const RenderContext& context) const {

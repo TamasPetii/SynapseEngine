@@ -244,12 +244,26 @@
     },
     "postprocess": {
       "card": "Post-Processing & Effects",
+      "tonemapping": {
+        "enable": "Enable Tone Mapping",
+        "algorithm": "Operator",
+        "algo": {
+          "aces": "ACES Filmic",
+          "agx": "AgX",
+          "pbr_neutral": "Khronos PBR Neutral",
+          "reinhard": "Reinhard",
+          "exponential": "Exponential"
+        },
+        "exposure": "Exposure",
+        "gamma": "Gamma"
+      },
       "bloom": {
         "enable": "Enable Bloom",
         "threshold": "Threshold",
-        "knee": "Knee",
-        "filter_radius": "Filter Radius",
-        "exposure": "Exposure",
+        "knee": "Soft Knee",
+        "max_mips": "Max Mip Levels",
+        "scatter": "Scatter",
+        "filter_radius": "Filter Radius (px)",
         "strength": "Strength"
       },
       "ssao": {

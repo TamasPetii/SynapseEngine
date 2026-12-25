@@ -25,17 +25,20 @@
 #include "Engine/Vk/Rendering/PushConstant.h"
 #include "Engine/Image/SamplerNames.h"
 #include "Engine/Vk/Image/ImageViewNames.h"
+#include <algorithm>
 
 #include "Engine/Shaders/Includes/PushConstants/BloomPrefilterPC.glsl"
 #include "Engine/Shaders/Includes/PushConstants/BloomDownSamplePC.glsl"
 #include "Engine/Shaders/Includes/PushConstants/BloomUpSamplePC.glsl"
 #include "Engine/Shaders/Includes/PushConstants/BloomCompositePC.glsl"
+#include "Engine/Shaders/Includes/PushConstants/ToneMappingPC.glsl"
 
 namespace Syn {
 
     bool MaterialPreviewBloomPass::ShouldExecute(const RenderContext& context) const {
-        return context.scene->GetSettings()->postProcess.enableBloom
-            && !context.scene->GetSettings()->debug.enableDebugVisibility;
+        const auto* settings = context.scene->GetSettings();
+        return (settings->postProcess.enableBloom || settings->postProcess.enableToneMapping)
+            && !settings->debug.enableDebugVisibility;
     }
 
     void MaterialPreviewBloomPass::Initialize() {
@@ -44,6 +47,7 @@ namespace Syn {
         _downsampleProgramId = sm->LoadProgramAsync("PrevBloomDown", { ShaderNames::BloomDownsample });
         _upsampleProgramId = sm->LoadProgramAsync("PrevBloomUp", { ShaderNames::BloomUpsample });
         _compositeProgramId = sm->LoadProgramAsync("PrevBloomComp", { ShaderNames::BloomComposite });
+        _toneMappingProgramId = sm->LoadProgramAsync("PrevToneMapping", { ShaderNames::ToneMapping });
     }
 
     void MaterialPreviewBloomPass::Execute(const RenderContext& context) {
@@ -66,7 +70,11 @@ namespace Syn {
             _compositeProgram = sm->GetResource(_compositeProgramId).get();
         }
 
-        if (!_prefilterProgram || !_downsampleProgram || !_upsampleProgram || !_compositeProgram)
+        if (!_toneMappingProgram && _toneMappingProgramId != UINT32_MAX) {
+            _toneMappingProgram = sm->GetResource(_toneMappingProgramId).get();
+        }
+
+        if (!_prefilterProgram || !_downsampleProgram || !_upsampleProgram || !_compositeProgram || !_toneMappingProgram)
             return;
 
         auto pm = ServiceLocator::Get<PreviewManager>();
@@ -122,60 +130,101 @@ namespace Syn {
             copyRegion.extent = { (uint32_t)scissor.extent.width, (uint32_t)scissor.extent.height, 1 };
             vkCmdCopyImage(context.cmd, atlas->Handle(), VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, scratchColor->Handle(), VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copyRegion);
 
-            // Bloom Prefilter
-            Vk::ImageBarrierInfo scratchToRead{};
-            scratchToRead.image = scratchColor->Handle();
-            scratchToRead.srcStage = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
-            scratchToRead.srcAccess = VK_ACCESS_2_TRANSFER_WRITE_BIT;
-            scratchToRead.dstStage = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
-            scratchToRead.dstAccess = VK_ACCESS_2_SHADER_READ_BIT;
-            scratchToRead.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
-            scratchToRead.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-            scratchToRead.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-            scratchToRead.baseMipLevel = 0;
-            scratchToRead.levelCount = 1;
-            scratchToRead.baseArrayLayer = 0;
-            scratchToRead.layerCount = 1;
-            Vk::ImageUtils::InsertBarrier(context.cmd, scratchToRead);
+            const bool enableBloom = context.scene->GetSettings()->postProcess.enableBloom;
+            const bool enableToneMapping = context.scene->GetSettings()->postProcess.enableToneMapping;
 
-            Vk::ImageBarrierInfo bloomSync{};
-            bloomSync.image = scratchBloom->Handle();
-            bloomSync.srcStage = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
-            bloomSync.srcAccess = VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_SHADER_WRITE_BIT;
-            bloomSync.dstStage = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
-            bloomSync.dstAccess = VK_ACCESS_2_SHADER_WRITE_BIT;
-            bloomSync.oldLayout = VK_IMAGE_LAYOUT_GENERAL;
-            bloomSync.newLayout = VK_IMAGE_LAYOUT_GENERAL;
-            bloomSync.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-            bloomSync.baseMipLevel = 0;
-            bloomSync.levelCount = 1;
-            bloomSync.baseArrayLayer = 0;
-            bloomSync.layerCount = 1;
-            Vk::ImageUtils::InsertBarrier(context.cmd, bloomSync);
+            if (enableBloom) {
+                // Bloom Prefilter
+                Vk::ImageBarrierInfo scratchToRead{};
+                scratchToRead.image = scratchColor->Handle();
+                scratchToRead.srcStage = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
+                scratchToRead.srcAccess = VK_ACCESS_2_TRANSFER_WRITE_BIT;
+                scratchToRead.dstStage = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
+                scratchToRead.dstAccess = VK_ACCESS_2_SHADER_READ_BIT;
+                scratchToRead.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+                scratchToRead.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+                scratchToRead.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+                scratchToRead.baseMipLevel = 0;
+                scratchToRead.levelCount = 1;
+                scratchToRead.baseArrayLayer = 0;
+                scratchToRead.layerCount = 1;
+                Vk::ImageUtils::InsertBarrier(context.cmd, scratchToRead);
 
-            DispatchPrefilter(context, scratchColor, scratchBloom);
+                Vk::ImageBarrierInfo bloomSync{};
+                bloomSync.image = scratchBloom->Handle();
+                bloomSync.srcStage = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
+                bloomSync.srcAccess = VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_SHADER_WRITE_BIT;
+                bloomSync.dstStage = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
+                bloomSync.dstAccess = VK_ACCESS_2_SHADER_WRITE_BIT;
+                bloomSync.oldLayout = VK_IMAGE_LAYOUT_GENERAL;
+                bloomSync.newLayout = VK_IMAGE_LAYOUT_GENERAL;
+                bloomSync.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+                bloomSync.baseMipLevel = 0;
+                bloomSync.levelCount = 1;
+                bloomSync.baseArrayLayer = 0;
+                bloomSync.layerCount = 1;
+                Vk::ImageUtils::InsertBarrier(context.cmd, bloomSync);
 
-            // Bloom down and up sample simulation
-            DispatchDownsample(context, scratchBloom);
-            DispatchUpsample(context, scratchBloom);
+                DispatchPrefilter(context, scratchColor, scratchBloom);
 
-            // Bloom scratch composite pass
-            Vk::ImageBarrierInfo scratchToGen{};
-            scratchToGen.image = scratchColor->Handle();
-            scratchToGen.srcStage = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
-            scratchToGen.srcAccess = VK_ACCESS_2_SHADER_READ_BIT;
-            scratchToGen.dstStage = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
-            scratchToGen.dstAccess = VK_ACCESS_2_SHADER_WRITE_BIT;
-            scratchToGen.oldLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-            scratchToGen.newLayout = VK_IMAGE_LAYOUT_GENERAL;
-            scratchToGen.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-            scratchToGen.baseMipLevel = 0;
-            scratchToGen.levelCount = 1;
-            scratchToGen.baseArrayLayer = 0;
-            scratchToGen.layerCount = 1;
-            Vk::ImageUtils::InsertBarrier(context.cmd, scratchToGen);
+                // Bloom down and up sample simulation
+                DispatchDownsample(context, scratchBloom);
+                DispatchUpsample(context, scratchBloom);
 
-            DispatchComposite(context, scratchColor, scratchBloom);
+                // Bloom scratch composite pass (linear HDR)
+                Vk::ImageBarrierInfo scratchToGen{};
+                scratchToGen.image = scratchColor->Handle();
+                scratchToGen.srcStage = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
+                scratchToGen.srcAccess = VK_ACCESS_2_SHADER_READ_BIT;
+                scratchToGen.dstStage = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
+                scratchToGen.dstAccess = VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_SHADER_WRITE_BIT;
+                scratchToGen.oldLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+                scratchToGen.newLayout = VK_IMAGE_LAYOUT_GENERAL;
+                scratchToGen.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+                scratchToGen.baseMipLevel = 0;
+                scratchToGen.levelCount = 1;
+                scratchToGen.baseArrayLayer = 0;
+                scratchToGen.layerCount = 1;
+                Vk::ImageUtils::InsertBarrier(context.cmd, scratchToGen);
+
+                DispatchComposite(context, scratchColor, scratchBloom);
+
+                if (enableToneMapping) {
+                    Vk::ImageBarrierInfo bloomToTone{};
+                    bloomToTone.image = scratchColor->Handle();
+                    bloomToTone.srcStage = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
+                    bloomToTone.srcAccess = VK_ACCESS_2_SHADER_WRITE_BIT;
+                    bloomToTone.dstStage = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
+                    bloomToTone.dstAccess = VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_SHADER_WRITE_BIT;
+                    bloomToTone.oldLayout = VK_IMAGE_LAYOUT_GENERAL;
+                    bloomToTone.newLayout = VK_IMAGE_LAYOUT_GENERAL;
+                    bloomToTone.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+                    bloomToTone.baseMipLevel = 0;
+                    bloomToTone.levelCount = 1;
+                    bloomToTone.baseArrayLayer = 0;
+                    bloomToTone.layerCount = 1;
+                    Vk::ImageUtils::InsertBarrier(context.cmd, bloomToTone);
+                }
+            } else {
+                Vk::ImageBarrierInfo scratchToGen{};
+                scratchToGen.image = scratchColor->Handle();
+                scratchToGen.srcStage = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
+                scratchToGen.srcAccess = VK_ACCESS_2_TRANSFER_WRITE_BIT;
+                scratchToGen.dstStage = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
+                scratchToGen.dstAccess = VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_SHADER_WRITE_BIT;
+                scratchToGen.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+                scratchToGen.newLayout = VK_IMAGE_LAYOUT_GENERAL;
+                scratchToGen.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+                scratchToGen.baseMipLevel = 0;
+                scratchToGen.levelCount = 1;
+                scratchToGen.baseArrayLayer = 0;
+                scratchToGen.layerCount = 1;
+                Vk::ImageUtils::InsertBarrier(context.cmd, scratchToGen);
+            }
+
+            if (enableToneMapping) {
+                DispatchToneMapping(context, scratchColor);
+            }
 
             // Copy Scratch to Atlas Region
             Vk::ImageBarrierInfo scratchToSrc{};
@@ -274,14 +323,27 @@ namespace Syn {
     }
 
     void MaterialPreviewBloomPass::DispatchDownsample(const RenderContext& context, Vk::Image* bloomImage) {
+        uint32_t mipLevels = bloomImage->GetConfig().mipLevels;
+        if (mipLevels <= 1u) return;
+
+        uint32_t maxMip = std::min(
+            mipLevels - 1u,
+            static_cast<uint32_t>(std::max(1, context.scene->GetSettings()->postProcess.bloomMaxMipLevels))
+        );
+
         _downsampleProgram->Bind(context.cmd);
 
         auto sampler = ServiceLocator::Get<ImageManager>()->GetSampler(SamplerNames::LinearClampEdge);
         Vk::PushDescriptorWriter pushWriter;
-        glm::vec2 currentInSize = glm::vec2(bloomImage->GetExtent().width, bloomImage->GetExtent().height);
+        uint32_t baseWidth = bloomImage->GetExtent().width;
+        uint32_t baseHeight = bloomImage->GetExtent().height;
 
-        for (uint32_t i = 1; i < bloomImage->GetConfig().mipLevels; ++i) {
-            glm::vec2 currentOutSize = glm::vec2(std::max(1.0f, std::floor(currentInSize.x / 2.0f)), std::max(1.0f, std::floor(currentInSize.y / 2.0f)));
+        for (uint32_t i = 1; i <= maxMip; ++i) {
+            uint32_t inW = std::max(1u, baseWidth >> (i - 1u));
+            uint32_t inH = std::max(1u, baseHeight >> (i - 1u));
+            uint32_t outW = std::max(1u, baseWidth >> i);
+            uint32_t outH = std::max(1u, baseHeight >> i);
+
             std::string parentMip = std::string(Vk::ImageViewNames::Default) + std::string(Vk::ImageViewNames::Mip) + std::to_string(i - 1);
             std::string currentMip = std::string(Vk::ImageViewNames::Default) + std::string(Vk::ImageViewNames::Mip) + std::to_string(i);
 
@@ -304,12 +366,13 @@ namespace Syn {
             pushWriter.AddStorageImage(1, bloomImage->GetView(currentMip), VK_IMAGE_LAYOUT_GENERAL);
             pushWriter.Push(context.cmd, _downsampleProgram->GetLayout(), 2, VK_PIPELINE_BIND_POINT_COMPUTE);
 
-            Vk::PushConstant<BloomDownSamplePC> pc;
-            pc->texelSize = 1.0f / currentInSize;
+            Vk::PushConstant<BloomDownSamplePC> pc{};
+            pc->texelSize = 1.0f / glm::vec2(static_cast<float>(inW), static_cast<float>(inH));
+            pc->isFirstMip = (i == 1u) ? 1u : 0u;
             pc.Push(context.cmd, _downsampleProgram->GetLayout());
 
-            uint32_t groupCountX = ComputeGroupSize::CalculateDispatchCount((uint32_t)currentOutSize.x, ComputeGroupSize::Image8D);
-            uint32_t groupCountY = ComputeGroupSize::CalculateDispatchCount((uint32_t)currentOutSize.y, ComputeGroupSize::Image8D);
+            uint32_t groupCountX = ComputeGroupSize::CalculateDispatchCount(outW, ComputeGroupSize::Image8D);
+            uint32_t groupCountY = ComputeGroupSize::CalculateDispatchCount(outH, ComputeGroupSize::Image8D);
             vkCmdDispatch(context.cmd, groupCountX, groupCountY, 1);
 
             Vk::ImageBarrierInfo readBarrier{};
@@ -326,21 +389,31 @@ namespace Syn {
             readBarrier.baseArrayLayer = 0;
             readBarrier.layerCount = 1;
             Vk::ImageUtils::InsertBarrier(context.cmd, readBarrier);
-
-            currentInSize = currentOutSize;
         }
     }
 
     void MaterialPreviewBloomPass::DispatchUpsample(const RenderContext& context, Vk::Image* bloomImage) {
+        uint32_t mipLevels = bloomImage->GetConfig().mipLevels;
+        if (mipLevels <= 1u) return;
+
+        const auto& post = context.scene->GetSettings()->postProcess;
+        uint32_t maxMip = std::min(
+            mipLevels - 1u,
+            static_cast<uint32_t>(std::max(1, post.bloomMaxMipLevels))
+        );
+
         _upsampleProgram->Bind(context.cmd);
 
         auto sampler = ServiceLocator::Get<ImageManager>()->GetSampler(SamplerNames::LinearClampEdge);
         Vk::PushDescriptorWriter pushWriter;
-        glm::vec2 baseSize = glm::vec2(bloomImage->GetExtent().width, bloomImage->GetExtent().height);
+        uint32_t baseWidth = bloomImage->GetExtent().width;
+        uint32_t baseHeight = bloomImage->GetExtent().height;
 
-        for (int32_t i = bloomImage->GetConfig().mipLevels - 1; i > 0; --i) {
-            glm::vec2 sourceSize = glm::vec2(std::max(1.0f, (float)std::floor(baseSize.x / std::pow(2.0f, i))), std::max(1.0f, (float)std::floor(baseSize.y / std::pow(2.0f, i))));
-            glm::vec2 targetSize = glm::vec2(std::max(1.0f, (float)std::floor(baseSize.x / std::pow(2.0f, i - 1))), std::max(1.0f, (float)std::floor(baseSize.y / std::pow(2.0f, i - 1))));
+        for (uint32_t i = maxMip; i > 0u; --i) {
+            uint32_t srcW = std::max(1u, baseWidth >> i);
+            uint32_t srcH = std::max(1u, baseHeight >> i);
+            uint32_t dstW = std::max(1u, baseWidth >> (i - 1u));
+            uint32_t dstH = std::max(1u, baseHeight >> (i - 1u));
 
             std::string sourceMip = std::string(Vk::ImageViewNames::Default) + std::string(Vk::ImageViewNames::Mip) + std::to_string(i);
             std::string targetMip = std::string(Vk::ImageViewNames::Default) + std::string(Vk::ImageViewNames::Mip) + std::to_string(i - 1);
@@ -349,13 +422,14 @@ namespace Syn {
             pushWriter.AddStorageImage(1, bloomImage->GetView(targetMip), VK_IMAGE_LAYOUT_GENERAL);
             pushWriter.Push(context.cmd, _upsampleProgram->GetLayout(), 2, VK_PIPELINE_BIND_POINT_COMPUTE);
 
-            Vk::PushConstant<BloomUpSamplePC> pc;
-            pc->texelSize = 1.0f / sourceSize;
-            pc->filterRadius = context.scene->GetSettings()->postProcess.bloomFilterRadius;
+            Vk::PushConstant<BloomUpSamplePC> pc{};
+            pc->texelSize = 1.0f / glm::vec2(static_cast<float>(srcW), static_cast<float>(srcH));
+            pc->filterRadius = post.bloomFilterRadius;
+            pc->scatter = post.bloomScatter;
             pc.Push(context.cmd, _upsampleProgram->GetLayout());
 
-            uint32_t groupCountX = ComputeGroupSize::CalculateDispatchCount((uint32_t)targetSize.x, ComputeGroupSize::Image8D);
-            uint32_t groupCountY = ComputeGroupSize::CalculateDispatchCount((uint32_t)targetSize.y, ComputeGroupSize::Image8D);
+            uint32_t groupCountX = ComputeGroupSize::CalculateDispatchCount(dstW, ComputeGroupSize::Image8D);
+            uint32_t groupCountY = ComputeGroupSize::CalculateDispatchCount(dstH, ComputeGroupSize::Image8D);
             vkCmdDispatch(context.cmd, groupCountX, groupCountY, 1);
 
             Vk::ImageBarrierInfo barrier{};
@@ -377,17 +451,35 @@ namespace Syn {
 
     void MaterialPreviewBloomPass::DispatchComposite(const RenderContext& context, Vk::Image* colorImage, Vk::Image* bloomImage) {
         _compositeProgram->Bind(context.cmd);
-        
+
         auto sampler = ServiceLocator::Get<ImageManager>()->GetSampler(SamplerNames::LinearClampEdge);
         Vk::PushDescriptorWriter writer;
         writer.AddCombinedImageSampler(0, bloomImage->GetView(std::string(Vk::ImageViewNames::Default) + std::string(Vk::ImageViewNames::Mip) + "0"), sampler->Handle(), VK_IMAGE_LAYOUT_GENERAL);
         writer.AddStorageImage(1, colorImage->GetView(Vk::ImageViewNames::Default), VK_IMAGE_LAYOUT_GENERAL);
         writer.Push(context.cmd, _compositeProgram->GetLayout(), 2, VK_PIPELINE_BIND_POINT_COMPUTE);
 
-        Vk::PushConstant<BloomCompositePC> pc;
-        pc->exposure = context.scene->GetSettings()->postProcess.bloomExposure;
+        Vk::PushConstant<BloomCompositePC> pc{};
         pc->bloomStrength = context.scene->GetSettings()->postProcess.bloomStrength;
         pc.Push(context.cmd, _compositeProgram->GetLayout());
+
+        uint32_t gx = ComputeGroupSize::CalculateDispatchCount(colorImage->GetExtent().width, ComputeGroupSize::Image8D);
+        uint32_t gy = ComputeGroupSize::CalculateDispatchCount(colorImage->GetExtent().height, ComputeGroupSize::Image8D);
+        vkCmdDispatch(context.cmd, gx, gy, 1);
+    }
+
+    void MaterialPreviewBloomPass::DispatchToneMapping(const RenderContext& context, Vk::Image* colorImage) {
+        _toneMappingProgram->Bind(context.cmd);
+
+        Vk::PushDescriptorWriter writer;
+        writer.AddStorageImage(0, colorImage->GetView(Vk::ImageViewNames::Default), VK_IMAGE_LAYOUT_GENERAL);
+        writer.Push(context.cmd, _toneMappingProgram->GetLayout(), 2, VK_PIPELINE_BIND_POINT_COMPUTE);
+
+        const auto& post = context.scene->GetSettings()->postProcess;
+        Vk::PushConstant<ToneMappingPC> pc{};
+        pc->algorithm = static_cast<uint32_t>(post.toneMappingAlgorithm);
+        pc->exposure = post.exposure;
+        pc->gamma = post.gamma;
+        pc.Push(context.cmd, _toneMappingProgram->GetLayout());
 
         uint32_t gx = ComputeGroupSize::CalculateDispatchCount(colorImage->GetExtent().width, ComputeGroupSize::Image8D);
         uint32_t gy = ComputeGroupSize::CalculateDispatchCount(colorImage->GetExtent().height, ComputeGroupSize::Image8D);

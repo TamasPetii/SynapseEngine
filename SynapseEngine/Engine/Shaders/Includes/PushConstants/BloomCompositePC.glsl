@@ -20,7 +20,6 @@
 #include "../SharedGpuTypes.glsl"
 
 struct BloomCompositePC {
-    float exposure;
     float bloomStrength;
 };
 

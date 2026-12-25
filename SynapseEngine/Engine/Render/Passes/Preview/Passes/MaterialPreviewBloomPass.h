@@ -35,15 +35,18 @@ namespace Syn {
         void DispatchDownsample(const RenderContext& context, Vk::Image* bloomImage);
         void DispatchUpsample(const RenderContext& context, Vk::Image* bloomImage);
         void DispatchComposite(const RenderContext& context, Vk::Image* colorImage, Vk::Image* bloomImage);
+        void DispatchToneMapping(const RenderContext& context, Vk::Image* colorImage);
 
         uint32_t _prefilterProgramId = UINT32_MAX;
         uint32_t _downsampleProgramId = UINT32_MAX;
         uint32_t _upsampleProgramId = UINT32_MAX;
         uint32_t _compositeProgramId = UINT32_MAX;
+        uint32_t _toneMappingProgramId = UINT32_MAX;
 
-        Vk::ShaderProgram* _prefilterProgram;
-        Vk::ShaderProgram* _downsampleProgram;
-        Vk::ShaderProgram* _upsampleProgram;
-        Vk::ShaderProgram* _compositeProgram;
+        Vk::ShaderProgram* _prefilterProgram = nullptr;
+        Vk::ShaderProgram* _downsampleProgram = nullptr;
+        Vk::ShaderProgram* _upsampleProgram = nullptr;
+        Vk::ShaderProgram* _compositeProgram = nullptr;
+        Vk::ShaderProgram* _toneMappingProgram = nullptr;
     };
 }

@@ -21,6 +21,7 @@
 
 struct BloomDownSamplePC {
     vec2 texelSize;
+    uint isFirstMip;
 };
 
 #endif

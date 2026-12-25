@@ -66,27 +66,31 @@ namespace Syn {
         auto bloom = rtGroup->GetImage(RenderTargetNames::Bloom);
 
         uint32_t mipLevels = bloom->GetConfig().mipLevels;
-        glm::vec2 baseSize = glm::vec2(rtGroup->GetWidth(), rtGroup->GetHeight());
+        if (mipLevels <= 1u) return;
+
+        const auto& post = context.scene->GetSettings()->postProcess;
+        uint32_t maxMip = std::min(
+            mipLevels - 1u,
+            static_cast<uint32_t>(std::max(1, post.bloomMaxMipLevels))
+        );
+
+        uint32_t baseWidth = rtGroup->GetWidth();
+        uint32_t baseHeight = rtGroup->GetHeight();
 
         Vk::PushDescriptorWriter pushWriter;
 
-        for (int32_t i = mipLevels - 1; i > 0; --i) {
-            glm::vec2 sourceSize = glm::vec2(
-                std::max(1.0f, (float)std::floor(baseSize.x / std::pow(2.0f, i))),
-                std::max(1.0f, (float)std::floor(baseSize.y / std::pow(2.0f, i)))
-            );
+        for (uint32_t i = maxMip; i > 0u; --i) {
+            uint32_t srcW = std::max(1u, baseWidth >> i);
+            uint32_t srcH = std::max(1u, baseHeight >> i);
+            uint32_t dstW = std::max(1u, baseWidth >> (i - 1u));
+            uint32_t dstH = std::max(1u, baseHeight >> (i - 1u));
 
-            glm::vec2 targetSize = glm::vec2(
-                std::max(1.0f, (float)std::floor(baseSize.x / std::pow(2.0f, i - 1))),
-                std::max(1.0f, (float)std::floor(baseSize.y / std::pow(2.0f, i - 1)))
-            );
-
-            std::string sourceMipName = 
+            std::string sourceMipName =
                 std::string(Vk::ImageViewNames::Default) +
                 std::string(Vk::ImageViewNames::Mip) +
                 std::to_string(i);
 
-            std::string targetMipName = 
+            std::string targetMipName =
                 std::string(Vk::ImageViewNames::Default) +
                 std::string(Vk::ImageViewNames::Mip) +
                 std::to_string(i - 1);
@@ -106,13 +110,14 @@ namespace Syn {
 
             pushWriter.Push(context.cmd, _shaderProgram->GetLayout(), 2, VK_PIPELINE_BIND_POINT_COMPUTE);
 
-            Vk::PushConstant<BloomUpSamplePC> pc;
-            pc->texelSize = 1.0f / sourceSize;
-            pc->filterRadius = context.scene->GetSettings()->postProcess.bloomFilterRadius;
+            Vk::PushConstant<BloomUpSamplePC> pc{};
+            pc->texelSize = 1.0f / glm::vec2(static_cast<float>(srcW), static_cast<float>(srcH));
+            pc->filterRadius = post.bloomFilterRadius;
+            pc->scatter = post.bloomScatter;
             pc.Push(context.cmd, _shaderProgram->GetLayout());
 
-            uint32_t groupCountX = ComputeGroupSize::CalculateDispatchCount((uint32_t)targetSize.x, ComputeGroupSize::Image8D);
-            uint32_t groupCountY = ComputeGroupSize::CalculateDispatchCount((uint32_t)targetSize.y, ComputeGroupSize::Image8D);
+            uint32_t groupCountX = ComputeGroupSize::CalculateDispatchCount(dstW, ComputeGroupSize::Image8D);
+            uint32_t groupCountY = ComputeGroupSize::CalculateDispatchCount(dstH, ComputeGroupSize::Image8D);
 
             vkCmdDispatch(context.cmd, groupCountX, groupCountY, 1);
 

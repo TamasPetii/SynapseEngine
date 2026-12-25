@@ -159,7 +159,10 @@
   "materials": {
     "use_unique_materials": false,
     "shared_material_count": 1000,
-    "random_transparency": true
+    "random_transparency": true,
+    "emissive_chance": 0.25,
+    "min_emissive_intensity": 8.0,
+    "max_emissive_intensity": 18.0
   },
 
   "static_geometry": {

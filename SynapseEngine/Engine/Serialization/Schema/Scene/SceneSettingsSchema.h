@@ -125,12 +125,19 @@ namespace Syn
             ScopedArchiveObject obj(ar, name);
             auto& settings = const_cast<std::remove_const_t<U>&>(val);
 
+            // Tone Mapping
+            ar.Property("enableToneMapping", settings.enableToneMapping);
+            ar.Property("toneMappingAlgorithm", settings.toneMappingAlgorithm);
+            ar.Property("exposure", settings.exposure);
+            ar.Property("gamma", settings.gamma);
+
             // Bloom
             ar.Property("enableBloom", settings.enableBloom);
             ar.Property("bloomThreshold", settings.bloomThreshold);
             ar.Property("bloomKnee", settings.bloomKnee);
+            ar.Property("bloomMaxMipLevels", settings.bloomMaxMipLevels);
+            ar.Property("bloomScatter", settings.bloomScatter);
             ar.Property("bloomFilterRadius", settings.bloomFilterRadius);
-            ar.Property("bloomExposure", settings.bloomExposure);
             ar.Property("bloomStrength", settings.bloomStrength);
 
             // Ambient Occlusion

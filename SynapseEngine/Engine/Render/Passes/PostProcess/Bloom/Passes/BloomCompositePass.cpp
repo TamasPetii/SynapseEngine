@@ -93,8 +93,7 @@ namespace Syn {
     }
 
     void BloomCompositePass::PushConstants(const RenderContext& context) {
-        Vk::PushConstant<BloomCompositePC> pc;
-        pc->exposure = context.scene->GetSettings()->postProcess.bloomExposure;
+        Vk::PushConstant<BloomCompositePC> pc{};
         pc->bloomStrength = context.scene->GetSettings()->postProcess.bloomStrength;
         pc.Push(context.cmd, _shaderProgram->GetLayout());
     }

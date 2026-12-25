@@ -15,6 +15,10 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #version 460
+#extension GL_GOOGLE_include_directive : require
+
+#include "../../../Includes/Core.glsl"
+
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 
 layout(set = 2, binding = 0) uniform sampler2D inImage;
@@ -26,20 +30,17 @@ layout(push_constant) uniform PushConstants {
     BloomCompositePC pc;
 };
 
-void main()
-{
-	ivec2 imgSize = imageSize(outImage);
-	ivec2 id = ivec2(gl_GlobalInvocationID.xy);
-	if (id.x >= imgSize.x || id.y >= imgSize.y) return;
+void main() {
+    ivec2 imgSize = imageSize(outImage);
+    ivec2 id = ivec2(gl_GlobalInvocationID.xy);
+    if (id.x >= imgSize.x || id.y >= imgSize.y) return;
 
-	vec2 uv = (vec2(id) + vec2(0.5)) / vec2(imgSize);
+    vec2 uv = (vec2(id) + vec2(0.5)) / vec2(imgSize);
 
-	vec3 sceneColor = imageLoad(outImage, id).rgb;
-	vec3 bloomColor = texture(inImage, uv).rgb;
+    vec4 scene = imageLoad(outImage, id);
+    vec3 bloomColor = textureLod(inImage, uv, 0.0).rgb;
 
-	vec3 finalColor = sceneColor + (bloomColor * pc.bloomStrength);
-	finalColor = vec3(1.0) - exp(-finalColor * pc.exposure);
-	finalColor = pow(finalColor, vec3(1.0 / 2.2));
-
-	imageStore(outImage, id, vec4(finalColor, 1.0));
+    // Pure linear HDR bloom accumulation; exposure, tone mapping, and gamma run in ToneMappingPass
+    vec3 finalColor = scene.rgb + bloomColor * pc.bloomStrength;
+    imageStore(outImage, id, vec4(finalColor, scene.a));
 }

@@ -1189,9 +1189,10 @@ namespace Syn
             struct PostprocessKeys {
                 struct BloomKeys {
                     TextKey enable { "settings.postprocess.bloom.enable" };
-                    TextKey exposure { "settings.postprocess.bloom.exposure" };
                     TextKey filter_radius { "settings.postprocess.bloom.filter_radius" };
                     TextKey knee { "settings.postprocess.bloom.knee" };
+                    TextKey max_mips { "settings.postprocess.bloom.max_mips" };
+                    TextKey scatter { "settings.postprocess.bloom.scatter" };
                     TextKey strength { "settings.postprocess.bloom.strength" };
                     TextKey threshold { "settings.postprocess.bloom.threshold" };
                 } bloom{};
@@ -1216,6 +1217,21 @@ namespace Syn
                     TextKey radius { "settings.postprocess.ssao.radius" };
                     TextKey sample_count { "settings.postprocess.ssao.sample_count" };
                 } ssao{};
+
+                struct TonemappingKeys {
+                    struct AlgoKeys {
+                        TextKey aces { "settings.postprocess.tonemapping.algo.aces" };
+                        TextKey agx { "settings.postprocess.tonemapping.algo.agx" };
+                        TextKey exponential { "settings.postprocess.tonemapping.algo.exponential" };
+                        TextKey pbr_neutral { "settings.postprocess.tonemapping.algo.pbr_neutral" };
+                        TextKey reinhard { "settings.postprocess.tonemapping.algo.reinhard" };
+                    } algo{};
+
+                    TextKey algorithm { "settings.postprocess.tonemapping.algorithm" };
+                    TextKey enable { "settings.postprocess.tonemapping.enable" };
+                    TextKey exposure { "settings.postprocess.tonemapping.exposure" };
+                    TextKey gamma { "settings.postprocess.tonemapping.gamma" };
+                } tonemapping{};
 
                 TextKey card { "settings.postprocess.card" };
             } postprocess{};

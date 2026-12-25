@@ -43,6 +43,7 @@ namespace Syn
         static constexpr const char* BloomUpsample = "Engine/Shaders/Passes/PostProcess/Bloom/BloomUpsample.comp";
         static constexpr const char* BloomDownsample = "Engine/Shaders/Passes/PostProcess/Bloom/BloomDownsample.comp";
         static constexpr const char* BloomComposite = "Engine/Shaders/Passes/PostProcess/Bloom/BloomComposite.comp";
+        static constexpr const char* ToneMapping = "Engine/Shaders/Passes/PostProcess/ToneMapping/ToneMapping.comp";
 
         static constexpr const char* SkyVert = "Engine/Shaders/Passes/PostProcess/Sky/Sky.vert";
         static constexpr const char* SkySphereFrag = "Engine/Shaders/Passes/PostProcess/Sky/SkySphere.frag";

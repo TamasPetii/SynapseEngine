@@ -19,6 +19,15 @@
 
 namespace Syn
 {
+    enum SYN_API ToneMappingAlgorithm
+    {
+        ACES,
+        AgX,
+        PbrNeutral,
+        Reinhard,
+        Exponential
+    };
+
     enum SYN_API AmbientOcclusionAlgorithm
     {
         SSAO,
@@ -29,12 +38,19 @@ namespace Syn
     {
         PostProcessSettings();
 
+        // Tone Mapping Parameters
+        bool enableToneMapping;
+        ToneMappingAlgorithm toneMappingAlgorithm;
+        float exposure;
+        float gamma;
+
         // Bloom Parameters
         bool enableBloom;
         float bloomThreshold;
         float bloomKnee;
+        int bloomMaxMipLevels;
+        float bloomScatter;
         float bloomFilterRadius;
-        float bloomExposure;
         float bloomStrength;
 
         // Ambient Occlusion Parameters (Shared)

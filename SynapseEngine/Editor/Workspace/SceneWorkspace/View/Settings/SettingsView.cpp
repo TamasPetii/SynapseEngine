@@ -531,11 +531,54 @@ namespace Syn
     void SettingsView::DrawPostProcessingCard(SceneSettings& settings, bool& changed) {
         auto& post = settings.postProcess;
 
+        static const std::array<UI::SelectOption<ToneMappingAlgorithm>, 5> toneMapOptions{{
+            { ToneMappingAlgorithm::ACES,        keys.settings.postprocess.tonemapping.algo.aces        },
+            { ToneMappingAlgorithm::AgX,         keys.settings.postprocess.tonemapping.algo.agx         },
+            { ToneMappingAlgorithm::PbrNeutral,  keys.settings.postprocess.tonemapping.algo.pbr_neutral },
+            { ToneMappingAlgorithm::Reinhard,    keys.settings.postprocess.tonemapping.algo.reinhard    },
+            { ToneMappingAlgorithm::Exponential, keys.settings.postprocess.tonemapping.algo.exponential },
+        }};
+
         UI::PropertyCard({
             .title   = keys.settings.postprocess.card,
             .icon    = UI::Icon::Magic,
             .changed = &changed,
         }, [&](UI::PropertyScope& g) {
+            g.Checkbox({
+                .label = keys.settings.postprocess.tonemapping.enable,
+                .bind  = &post.enableToneMapping,
+            });
+
+            if (post.enableToneMapping) {
+                g.Indent([&] {
+                    g.Select<ToneMappingAlgorithm>({
+                        .label   = keys.settings.postprocess.tonemapping.algorithm,
+                        .bind    = &post.toneMappingAlgorithm,
+                        .options = toneMapOptions,
+                    });
+
+                    g.DragFloat({
+                        .label  = keys.settings.postprocess.tonemapping.exposure,
+                        .bind   = &post.exposure,
+                        .speed  = 0.01f,
+                        .min    = 0.05f,
+                        .max    = 10.0f,
+                        .format = "%.3f",
+                    });
+
+                    g.DragFloat({
+                        .label  = keys.settings.postprocess.tonemapping.gamma,
+                        .bind   = &post.gamma,
+                        .speed  = 0.01f,
+                        .min    = 1.0f,
+                        .max    = 3.0f,
+                        .format = "%.2f",
+                    });
+                });
+            }
+
+            g.Separator();
+
             g.Checkbox({
                 .label = keys.settings.postprocess.bloom.enable,
                 .bind  = &post.enableBloom,
@@ -561,22 +604,30 @@ namespace Syn
                         .format = "%.3f",
                     });
 
-                    g.DragFloat({
-                        .label  = keys.settings.postprocess.bloom.filter_radius,
-                        .bind   = &post.bloomFilterRadius,
-                        .speed  = 0.001f,
-                        .min    = 0.0f,
-                        .max    = 0.1f,
-                        .format = "%.4f",
+                    g.DragInt({
+                        .label = keys.settings.postprocess.bloom.max_mips,
+                        .bind  = &post.bloomMaxMipLevels,
+                        .speed = 1.0f,
+                        .min   = 1,
+                        .max   = 10,
                     });
 
                     g.DragFloat({
-                        .label  = keys.settings.postprocess.bloom.exposure,
-                        .bind   = &post.bloomExposure,
+                        .label  = keys.settings.postprocess.bloom.scatter,
+                        .bind   = &post.bloomScatter,
                         .speed  = 0.01f,
-                        .min    = 0.1f,
-                        .max    = 10.0f,
+                        .min    = 0.0f,
+                        .max    = 1.0f,
                         .format = "%.3f",
+                    });
+
+                    g.DragFloat({
+                        .label  = keys.settings.postprocess.bloom.filter_radius,
+                        .bind   = &post.bloomFilterRadius,
+                        .speed  = 0.02f,
+                        .min    = 0.25f,
+                        .max    = 3.0f,
+                        .format = "%.2f",
                     });
 
                     g.DragFloat({
@@ -584,7 +635,7 @@ namespace Syn
                         .bind   = &post.bloomStrength,
                         .speed  = 0.01f,
                         .min    = 0.0f,
-                        .max    = 5.0f,
+                        .max    = 2.0f,
                         .format = "%.3f",
                     });
                 });

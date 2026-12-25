@@ -42,6 +42,7 @@
 #include "Engine/Render/Passes/Billboard/Pipeline/BillboardPipeline.h"
 #include "Engine/Render/Passes/Shading/Wboit/Pipeline/TransparentWboitPipeline.h"
 #include "Engine/Render/Passes/PostProcess/Bloom/Pipeline/BloomPipeline.h"
+#include "Engine/Render/Passes/PostProcess/ToneMapping/ToneMappingPass.h"
 #include "Engine/Render/Passes/Preview/Pipeline/EditorPreviewPipeline.h"
 #include "Engine/Render/Passes/Present/Pipeline/PresentationPipeline.h"
 
@@ -103,6 +104,7 @@ namespace Syn
 
         // Post-Process & Debug 
         pipeline->AddPass(std::make_unique<BloomPipeline>());
+        pipeline->AddPass(std::make_unique<ToneMappingPass>());
         pipeline->AddPass(std::make_unique<SelectionOutlinePass>());
         pipeline->AddPass(std::make_unique<DebugVisibilityPass>());
         pipeline->AddPass(std::make_unique<EditorPreviewPipeline>());

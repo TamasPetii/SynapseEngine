@@ -244,12 +244,26 @@
     },
     "postprocess": {
       "card": "Utófeldolgozás és effektek",
+      "tonemapping": {
+        "enable": "Tone Mapping bekapcsolása",
+        "algorithm": "Operátor",
+        "algo": {
+          "aces": "ACES Filmic",
+          "agx": "AgX",
+          "pbr_neutral": "Khronos PBR Neutral",
+          "reinhard": "Reinhard",
+          "exponential": "Exponenciális"
+        },
+        "exposure": "Expozíció",
+        "gamma": "Gamma"
+      },
       "bloom": {
         "enable": "Bloom bekapcsolása",
         "threshold": "Küszöb",
-        "knee": "Átmenet",
-        "filter_radius": "Szűrő sugár",
-        "exposure": "Expozíció",
+        "knee": "Lágy átmenet",
+        "max_mips": "Max. Mip szintek",
+        "scatter": "Szórás (Scatter)",
+        "filter_radius": "Szűrő sugár (px)",
         "strength": "Erősség"
       },
       "ssao": {

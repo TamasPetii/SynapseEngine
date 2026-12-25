@@ -21,7 +21,8 @@
 
 struct BloomUpSamplePC {
     vec2 texelSize;
-	float filterRadius;
+    float filterRadius;
+    float scatter;
 };
 
 #endif

@@ -66,22 +66,30 @@ namespace Syn {
         auto bloom = rtGroup->GetImage(RenderTargetNames::Bloom);
 
         uint32_t mipLevels = bloom->GetConfig().mipLevels;
-        glm::vec2 currentInSize = glm::vec2(rtGroup->GetWidth(), rtGroup->GetHeight());
+        if (mipLevels <= 1u) return;
+
+        uint32_t maxMip = std::min(
+            mipLevels - 1u,
+            static_cast<uint32_t>(std::max(1, context.scene->GetSettings()->postProcess.bloomMaxMipLevels))
+        );
+
+        uint32_t baseWidth = rtGroup->GetWidth();
+        uint32_t baseHeight = rtGroup->GetHeight();
 
         Vk::PushDescriptorWriter pushWriter;
 
-        for (uint32_t i = 1; i < mipLevels; ++i) {
-            glm::vec2 currentOutSize = glm::vec2(
-                std::max(1.0f, std::floor(currentInSize.x / 2.0f)),
-                std::max(1.0f, std::floor(currentInSize.y / 2.0f))
-            );
+        for (uint32_t i = 1; i <= maxMip; ++i) {
+            uint32_t inW = std::max(1u, baseWidth >> (i - 1u));
+            uint32_t inH = std::max(1u, baseHeight >> (i - 1u));
+            uint32_t outW = std::max(1u, baseWidth >> i);
+            uint32_t outH = std::max(1u, baseHeight >> i);
 
-            std::string parentMipName = 
+            std::string parentMipName =
                 std::string(Vk::ImageViewNames::Default) +
                 std::string(Vk::ImageViewNames::Mip) +
                 std::to_string(i - 1);
 
-            std::string currentMipName = 
+            std::string currentMipName =
                 std::string(Vk::ImageViewNames::Default) +
                 std::string(Vk::ImageViewNames::Mip) +
                 std::to_string(i);
@@ -101,12 +109,13 @@ namespace Syn {
 
             pushWriter.Push(context.cmd, _shaderProgram->GetLayout(), 2, VK_PIPELINE_BIND_POINT_COMPUTE);
 
-            Vk::PushConstant<BloomDownSamplePC> pc;
-            pc->texelSize = 1.0f / currentInSize;
+            Vk::PushConstant<BloomDownSamplePC> pc{};
+            pc->texelSize = 1.0f / glm::vec2(static_cast<float>(inW), static_cast<float>(inH));
+            pc->isFirstMip = (i == 1u) ? 1u : 0u;
             pc.Push(context.cmd, _shaderProgram->GetLayout());
 
-            uint32_t groupCountX = ComputeGroupSize::CalculateDispatchCount((uint32_t)currentOutSize.x, ComputeGroupSize::Image8D);
-            uint32_t groupCountY = ComputeGroupSize::CalculateDispatchCount((uint32_t)currentOutSize.y, ComputeGroupSize::Image8D);
+            uint32_t groupCountX = ComputeGroupSize::CalculateDispatchCount(outW, ComputeGroupSize::Image8D);
+            uint32_t groupCountY = ComputeGroupSize::CalculateDispatchCount(outH, ComputeGroupSize::Image8D);
 
             vkCmdDispatch(context.cmd, groupCountX, groupCountY, 1);
 
@@ -125,8 +134,6 @@ namespace Syn {
             barrier.layerCount = 1;
 
             Vk::ImageUtils::InsertBarrier(context.cmd, barrier);
-
-            currentInSize = currentOutSize;
         }
     }
 }

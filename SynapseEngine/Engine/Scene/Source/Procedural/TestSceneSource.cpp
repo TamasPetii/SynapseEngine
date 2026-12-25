@@ -49,6 +49,7 @@
 #include "Engine/Video/VideoManager.h"
 #include "Engine/Environment/EnvironmentManager.h"
  
+#include <algorithm>
 #include <random>
 #include <fstream>
 #include <string>
@@ -326,6 +327,20 @@ namespace Syn
         bool useUniqueMaterials = config.value("/materials/use_unique_materials"_json_pointer, false);
         int sharedMatCount = config.value("/materials/shared_material_count"_json_pointer, 25);
         bool randomTransparency = config.value("/materials/random_transparency"_json_pointer, true);
+        float emissiveChance = config.value("/materials/emissive_chance"_json_pointer, 0.12f);
+        float minEmissiveIntensity = config.value("/materials/min_emissive_intensity"_json_pointer, 8.0f);
+        float maxEmissiveIntensity = config.value("/materials/max_emissive_intensity"_json_pointer, 18.0f);
+
+        auto ApplyEmissive = [&](MaterialInfo& matInfo, float r, float g, float b) {
+            if (RandFloat(0.0f, 1.0f) < emissiveChance) {
+                float maxCh = std::max({ r, g, b, 0.001f });
+                matInfo.emissiveFactor = glm::vec3(r, g, b) / maxCh; // Vivid full-brightness neon hue
+                matInfo.emissiveIntensity = RandFloat(minEmissiveIntensity, maxEmissiveIntensity);
+            } else {
+                matInfo.emissiveFactor = glm::vec3(0.0f);
+                matInfo.emissiveIntensity = 0.0f;
+            }
+        };
 
         std::vector<uint32_t> sharedMaterialIds;
         if (!useUniqueMaterials) {
@@ -338,8 +353,7 @@ namespace Syn
                 matInfo.color = glm::vec4(r, g, b, RandFloat(0.1f, 1.0f));
                 matInfo.doubleSided = RandIndex(2) == 1;
                 matInfo.isTransparent = randomTransparency && RandIndex(2) == 1;
-                matInfo.emissiveFactor = glm::vec3(r, g, b);
-                matInfo.emissiveIntensity = RandFloat(0.0f, 2.0f);
+                ApplyEmissive(matInfo, r, g, b);
                 matInfo.metallicFactor = RandFloat(0.0f, 1.0f);
                 matInfo.roughnessFactor = RandFloat(0.0f, 1.0f);
                 matInfo.aoStrength = RandFloat(0.0f, 1.0f);
@@ -357,7 +371,7 @@ namespace Syn
                 float b = RandFloat(0.0f, 1.0f);
                 MaterialInfo matInfo{};
                 matInfo.color = glm::vec4(r, g, b, 1.0f);
-                matInfo.emissiveFactor = glm::vec3(r, g, b);
+                ApplyEmissive(matInfo, r, g, b);
                 matInfo.metallicFactor = RandFloat(0.0f, 1.0f);
                 matInfo.roughnessFactor = RandFloat(0.0f, 1.0f);
                 overrideComp.materials.push_back(materialManager->LoadMaterialSync("UniqueMat_" + std::to_string(uniqueMaterialCounter++), matInfo));
