@@ -1197,6 +1197,11 @@ namespace Syn
                 } bloom{};
 
                 struct SsaoKeys {
+                    struct AlgoKeys {
+                        TextKey ssao { "settings.postprocess.ssao.algo.ssao" };
+                    } algo{};
+
+                    TextKey algorithm { "settings.postprocess.ssao.algorithm" };
                     TextKey apply_lights { "settings.postprocess.ssao.apply_lights" };
                     TextKey bias { "settings.postprocess.ssao.bias" };
                     TextKey depth_sharpness { "settings.postprocess.ssao.depth_sharpness" };

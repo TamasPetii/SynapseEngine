@@ -36,7 +36,7 @@ namespace Syn
         , msaaSamples(1)
         , ambientStrength(0.05f)
         , emissiveStrength(1.00f)
-        , enableReverseZ(false)
+        , enableReverseZ(true)
         , enableEmissiveAo(true)
         , enablePointLights(true)
         , enableSpotLights(true)

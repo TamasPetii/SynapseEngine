@@ -598,7 +598,17 @@ namespace Syn
             });
 
             if (post.enableSsao) {
+                static const std::array<UI::SelectOption<AmbientOcclusionAlgorithm>, 1> aoAlgoOptions{{
+                    { AmbientOcclusionAlgorithm::SSAO, keys.settings.postprocess.ssao.algo.ssao },
+                }};
+
                 g.Indent([&] {
+                    g.Select<AmbientOcclusionAlgorithm>({
+                        .label   = keys.settings.postprocess.ssao.algorithm,
+                        .bind    = &post.aoAlgorithm,
+                        .options = aoAlgoOptions,
+                    });
+
                     g.Checkbox({
                         .label = keys.settings.postprocess.ssao.apply_lights,
                         .bind  = &post.enableSsaoLight,
@@ -608,26 +618,17 @@ namespace Syn
                         .label  = keys.settings.postprocess.ssao.radius,
                         .bind   = &post.aoRadius,
                         .speed  = 0.01f,
-                        .min    = 0.0f,
-                        .max    = 100.0f,
+                        .min    = 0.05f,
+                        .max    = 10.0f,
                         .format = "%.3f",
                     });
 
                     g.DragFloat({
                         .label  = keys.settings.postprocess.ssao.intensity,
                         .bind   = &post.aoIntensity,
-                        .speed  = 0.1f,
+                        .speed  = 0.05f,
                         .min    = 0.0f,
-                        .max    = 100.0f,
-                        .format = "%.3f",
-                    });
-
-                    g.DragFloat({
-                        .label  = keys.settings.postprocess.ssao.max_distance,
-                        .bind   = &post.maxOcclusionDistance,
-                        .speed  = 0.1f,
-                        .min    = 0.0f,
-                        .max    = 100.0f,
+                        .max    = 10.0f,
                         .format = "%.3f",
                     });
 
@@ -636,26 +637,37 @@ namespace Syn
                         .bind   = &post.depthSharpness,
                         .speed  = 0.05f,
                         .min    = 0.0f,
-                        .max    = 100.0f,
+                        .max    = 20.0f,
                         .format = "%.3f",
                     });
 
-                    g.DragFloat({
-                        .label  = keys.settings.postprocess.ssao.bias,
-                        .bind   = &post.bias,
-                        .speed  = 0.001f,
-                        .min    = 0.0f,
-                        .max    = 100.0f,
-                        .format = "%.4f",
-                    });
+                    if (post.aoAlgorithm == AmbientOcclusionAlgorithm::SSAO) {
+                        g.DragFloat({
+                            .label  = keys.settings.postprocess.ssao.max_distance,
+                            .bind   = &post.maxOcclusionDistance,
+                            .speed  = 0.1f,
+                            .min    = 0.1f,
+                            .max    = 100.0f,
+                            .format = "%.3f",
+                        });
 
-                    g.DragInt({
-                        .label = keys.settings.postprocess.ssao.sample_count,
-                        .bind  = &post.sampleCount,
-                        .speed = 1.0f,
-                        .min   = 1,
-                        .max   = 100,
-                    });
+                        g.DragFloat({
+                            .label  = keys.settings.postprocess.ssao.bias,
+                            .bind   = &post.bias,
+                            .speed  = 0.001f,
+                            .min    = 0.0f,
+                            .max    = 1.0f,
+                            .format = "%.4f",
+                        });
+
+                        g.DragInt({
+                            .label = keys.settings.postprocess.ssao.sample_count,
+                            .bind  = &post.sampleCount,
+                            .speed = 1.0f,
+                            .min   = 1,
+                            .max   = 64,
+                        });
+                    }
                 });
             }
         });

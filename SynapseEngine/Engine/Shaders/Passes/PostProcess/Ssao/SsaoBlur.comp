@@ -21,35 +21,82 @@
 
 #include "../../../Includes/Core.glsl"
 #include "../../../Includes/Common/FrameGlobalContext.glsl"
+#include "../../../Includes/Common/Camera.glsl"
 
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 
 layout(set = 2, binding = 0) uniform sampler2D inAoImage;
-layout(set = 2, binding = 1, r16f) uniform writeonly image2D outAoImage;
+layout(set = 2, binding = 1) uniform sampler2D inHizPyramid;
+layout(set = 2, binding = 2, r16f) uniform writeonly image2D outAoImage;
 
 #include "../../../Includes/PushConstants/SsaoBlurPC.glsl"
 
 layout(push_constant) uniform PushConstants {
-   SsaoBlurPC pc;
+    SsaoBlurPC pc;
 };
+
+// 9-tap separable Gaussian weights (index 0 = center, 1..4 = +/- pixel offsets)
+const float GaussianWeights[5] = float[](0.227027, 0.1945946, 0.1216216, 0.054054, 0.016216);
 
 void main() {
     FrameGlobalContext ctx = GET_FRAME_CONTEXT(pc.frameGlobalContextBufferAddr);
+
     ivec2 pos = ivec2(gl_GlobalInvocationID.xy);
     if (pos.x >= int(ctx.screenWidth) || pos.y >= int(ctx.screenHeight)) return;
 
-    vec2 texelSize = 1.0 / vec2(ctx.screenWidth, ctx.screenHeight);
-    vec2 uv = (vec2(pos) + vec2(0.5)) * texelSize;
+    vec2 invScreenSize = 1.0 / vec2(ctx.screenWidth, ctx.screenHeight);
+    vec2 uv = (vec2(pos) + vec2(0.5)) * invScreenSize;
 
-    float result = 0.0;
-    for (int x = -2; x < 2; ++x) {
-        for (int y = -2; y < 2; ++y) {
-            vec2 offset = vec2(float(x), float(y)) * texelSize;
-            result += textureLod(inAoImage, uv + offset, 0).r;
+    // 1. Skip skybox / background pixels
+    float centerDepthNorm = texelFetch(inHizPyramid, pos, 0).x;
+    if (centerDepthNorm >= 0.999) {
+        imageStore(outAoImage, pos, vec4(1.0, 0.0, 0.0, 0.0));
+        return;
+    }
+
+    uint cameraIdx = GET_SPARSE_INDEX(ctx.cameraSparseMapBufferAddr, ctx.mainCameraEntity);
+    CameraComponent camera = GET_CAMERA(ctx.cameraBufferAddr, cameraIdx);
+
+    // 2. Seed accumulator with center sample and distance-proportional depth tolerance
+    float centerAo = textureLod(inAoImage, uv, 0.0).r;
+    float centerViewZ = mix(camera.params.x, camera.params.y, centerDepthNorm);
+
+    float result = centerAo * GaussianWeights[0];
+    float weightSum = GaussianWeights[0];
+
+    vec2 offsetDir = pc.blurDirection * invScreenSize;
+    float tolerance = max(centerViewZ * 0.05, 0.01);
+
+    // 3. Symmetric 1D depth-aware bilateral blur along blurDirection (H pass: (1,0), V pass: (0,1))
+    // Neighbors with large linear depth jumps receive exponentially smaller weight to keep edges sharp.
+    for (int i = 1; i < 5; ++i) {
+        vec2 delta = offsetDir * float(i);
+
+        vec2 uvP = uv + delta;
+        if (uvP.x >= 0.0 && uvP.x <= 1.0 && uvP.y >= 0.0 && uvP.y <= 1.0) {
+            float depthNormP = textureLod(inHizPyramid, uvP, 0.0).x;
+            if (depthNormP < 0.999) {
+                float aoP = textureLod(inAoImage, uvP, 0.0).r;
+                float viewZP = mix(camera.params.x, camera.params.y, depthNormP);
+                float weightP = GaussianWeights[i] * exp(-(abs(viewZP - centerViewZ) * pc.depthSharpness) / tolerance);
+                result += aoP * weightP;
+                weightSum += weightP;
+            }
+        }
+
+        vec2 uvN = uv - delta;
+        if (uvN.x >= 0.0 && uvN.x <= 1.0 && uvN.y >= 0.0 && uvN.y <= 1.0) {
+            float depthNormN = textureLod(inHizPyramid, uvN, 0.0).x;
+            if (depthNormN < 0.999) {
+                float aoN = textureLod(inAoImage, uvN, 0.0).r;
+                float viewZN = mix(camera.params.x, camera.params.y, depthNormN);
+                float weightN = GaussianWeights[i] * exp(-(abs(viewZN - centerViewZ) * pc.depthSharpness) / tolerance);
+                result += aoN * weightN;
+                weightSum += weightN;
+            }
         }
     }
-    
-    float blurredAo = result / 16.0;
 
-    imageStore(outAoImage, pos, vec4(blurredAo, 0.0, 0.0, 0.0));
+    // 4. Normalize by total accepted weight to preserve brightness near borders and depth edges
+    imageStore(outAoImage, pos, vec4(result / weightSum, 0.0, 0.0, 0.0));
 }

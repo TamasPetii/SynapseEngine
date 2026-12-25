@@ -253,7 +253,11 @@
         "strength": "Strength"
       },
       "ssao": {
-        "enable": "Enable DP-HVO (SSAO)",
+        "enable": "Enable Ambient Occlusion",
+        "algorithm": "Algorithm",
+        "algo": {
+          "ssao": "SSAO (Hemisphere)"
+        },
         "apply_lights": "Apply to Lights",
         "radius": "Radius",
         "intensity": "Intensity",

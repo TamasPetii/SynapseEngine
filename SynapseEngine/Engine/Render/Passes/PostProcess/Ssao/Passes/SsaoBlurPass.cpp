@@ -29,7 +29,7 @@
 
 namespace Syn {
 
-#include "Engine/Shaders/Includes/PushConstants/SsaoBlurPC.glsl"
+    #include "Engine/Shaders/Includes/PushConstants/SsaoBlurPC.glsl"
 
     bool SsaoBlurPass::ShouldExecute(const RenderContext& context) const {
         auto settings = context.scene->GetSettings();
@@ -41,7 +41,7 @@ namespace Syn {
 
         _shaderProgramId = shaderManager->LoadProgramAsync("SsaoBlurProgram", {
             ShaderNames::SsaoBlurComp
-            });
+        });
     }
 
     void SsaoBlurPass::PrepareFrame(const RenderContext& context) {
@@ -50,27 +50,35 @@ namespace Syn {
         auto ssaoAo = currGroup->GetImage(RenderTargetNames::SsaoAo);
         auto ssaoAoInt = currGroup->GetImage(RenderTargetNames::SsaoAoIntermediate);
 
+        // Horizontal: SsaoAo -> SsaoAoIntermediate
+        // Vertical:   SsaoAoIntermediate -> SsaoAo
+        auto* srcImg = (_axis == SsaoBlurAxis::Horizontal) ? ssaoAo : ssaoAoInt;
+        auto* dstImg = (_axis == SsaoBlurAxis::Horizontal) ? ssaoAoInt : ssaoAo;
+
         _imageTransitions.push_back({
-            ssaoAoInt,
+            srcImg,
             VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
-            VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
-            VK_ACCESS_SHADER_READ_BIT,
+            VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
+            VK_ACCESS_2_SHADER_READ_BIT,
             false
         });
 
         _imageTransitions.push_back({
-            ssaoAo,
+            dstImg,
             VK_IMAGE_LAYOUT_GENERAL,
-            VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
-            VK_ACCESS_SHADER_WRITE_BIT,
+            VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
+            VK_ACCESS_2_SHADER_WRITE_BIT,
             false
         });
     }
 
-    void SsaoBlurPass::PushConstants(const RenderContext& context)
-    {
+    void SsaoBlurPass::PushConstants(const RenderContext& context) {
+        auto settings = context.scene->GetSettings();
+
         Vk::PushConstant<SsaoBlurPC> pc{};
         pc->frameGlobalContextBufferAddr = context.scene->GetSceneDrawData()->frameContextBuffer.GetAddress(context.frameIndex);
+        pc->blurDirection = (_axis == SsaoBlurAxis::Horizontal) ? glm::vec2(1.0f, 0.0f) : glm::vec2(0.0f, 1.0f);
+        pc->depthSharpness = settings->postProcess.depthSharpness;
         pc.Push(context.cmd, _shaderProgram->GetLayout());
     }
 
@@ -80,21 +88,31 @@ namespace Syn {
 
         auto depthPyramid = rtGroup->GetImage(RenderTargetNames::DepthPyramid);
         auto ssaoAo = rtGroup->GetImage(RenderTargetNames::SsaoAo);
-        auto ssaoAoIntermediate = rtGroup->GetImage(RenderTargetNames::SsaoAoIntermediate);
+        auto ssaoAoInt = rtGroup->GetImage(RenderTargetNames::SsaoAoIntermediate);
         auto sampler = imageManager->GetSampler(SamplerNames::LinearClampEdge);
+
+        auto* srcImg = (_axis == SsaoBlurAxis::Horizontal) ? ssaoAo : ssaoAoInt;
+        auto* dstImg = (_axis == SsaoBlurAxis::Horizontal) ? ssaoAoInt : ssaoAo;
 
         Vk::PushDescriptorWriter pushWriter;
 
         pushWriter.AddCombinedImageSampler(
             0,
-            ssaoAoIntermediate->GetView(Vk::ImageViewNames::Default),
+            srcImg->GetView(Vk::ImageViewNames::Default),
+            sampler->Handle(),
+            VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
+        );
+
+        pushWriter.AddCombinedImageSampler(
+            1,
+            depthPyramid->GetView(Vk::ImageViewNames::Default),
             sampler->Handle(),
             VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
         );
 
         pushWriter.AddStorageImage(
-            1,
-            ssaoAo->GetView(Vk::ImageViewNames::Default),
+            2,
+            dstImg->GetView(Vk::ImageViewNames::Default),
             VK_IMAGE_LAYOUT_GENERAL
         );
 
@@ -103,7 +121,6 @@ namespace Syn {
 
     void SsaoBlurPass::Dispatch(const RenderContext& context) {
         auto rtGroup = context.renderTargetManager->GetGroup(RenderTargetGroupNames::Main, context.frameIndex);
-        auto imageManager = ServiceLocator::Get<ImageManager>();
         auto ssaoAo = rtGroup->GetImage(RenderTargetNames::SsaoAo);
 
         uint32_t width = rtGroup->GetWidth();
@@ -113,11 +130,13 @@ namespace Syn {
 
         vkCmdDispatch(context.cmd, groupCountX, groupCountY, 1);
 
-        ssaoAo->TransitionLayout(
-            context.cmd,
-            VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
-            VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
-            VK_ACCESS_2_SHADER_READ_BIT
-        );
+        if (_axis == SsaoBlurAxis::Vertical) {
+            ssaoAo->TransitionLayout(
+                context.cmd,
+                VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
+                VK_ACCESS_2_SHADER_READ_BIT
+            );
+        }
     }
 }

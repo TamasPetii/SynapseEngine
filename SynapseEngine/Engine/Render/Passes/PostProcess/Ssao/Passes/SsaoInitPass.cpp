@@ -15,6 +15,7 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #include "SsaoInitPass.h"
+#include "Engine/Scene/Scene.h"
 #include "Engine/Vk/Image/ImageViewNames.h"
 
 namespace Syn {
@@ -23,32 +24,46 @@ namespace Syn {
         auto group = context.renderTargetManager->GetGroup(RenderTargetGroupNames::Main, context.frameIndex);
         if (!group) return;
 
+        auto settings = context.scene->GetSettings();
+        const bool runSsao = settings->postProcess.enableSsao && !settings->debug.useDebugCamera;
+
         auto depthPyramid = group->GetImage(RenderTargetNames::DepthPyramid);
         auto ssaoAo = group->GetImage(RenderTargetNames::SsaoAo);
-        auto ssaoAoInt = group->GetImage(RenderTargetNames::SsaoAoIntermediate); 
+        auto ssaoAoInt = group->GetImage(RenderTargetNames::SsaoAoIntermediate);
+
+        if (!runSsao) {
+            _imageTransitions.push_back({
+                ssaoAo,
+                VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
+                VK_ACCESS_2_SHADER_READ_BIT,
+                false
+            });
+            return;
+        }
 
         _imageTransitions.push_back({
             depthPyramid,
             VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
-            VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
-            VK_ACCESS_SHADER_READ_BIT,
+            VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
+            VK_ACCESS_2_SHADER_READ_BIT,
             false
-            });
+        });
 
         _imageTransitions.push_back({
             ssaoAo,
             VK_IMAGE_LAYOUT_GENERAL,
-            VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
-            VK_ACCESS_SHADER_WRITE_BIT,
+            VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
+            VK_ACCESS_2_SHADER_WRITE_BIT,
             true
-            });
+        });
 
         _imageTransitions.push_back({
             ssaoAoInt,
             VK_IMAGE_LAYOUT_GENERAL,
-            VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
-            VK_ACCESS_SHADER_WRITE_BIT,
+            VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
+            VK_ACCESS_2_SHADER_WRITE_BIT,
             true
-            });
+        });
     }
 }

@@ -253,7 +253,11 @@
         "strength": "Erősség"
       },
       "ssao": {
-        "enable": "DP-HVO (SSAO) be",
+        "enable": "Környezeti okklúzió (AO) be",
+        "algorithm": "Algoritmus",
+        "algo": {
+          "ssao": "SSAO (Félgömb)"
+        },
         "apply_lights": "Fényekre alkalmazás",
         "radius": "Sugár",
         "intensity": "Intenzitás",

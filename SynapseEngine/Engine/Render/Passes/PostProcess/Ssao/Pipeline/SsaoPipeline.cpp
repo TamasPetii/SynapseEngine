@@ -25,7 +25,8 @@ namespace Syn {
     {
         AddPass(std::make_unique<SsaoInitPass>());
         AddPass(std::make_unique<SsaoPass>());
-        AddPass(std::make_unique<SsaoBlurPass>());
+        AddPass(std::make_unique<SsaoBlurPass>(SsaoBlurAxis::Horizontal));
+        AddPass(std::make_unique<SsaoBlurPass>(SsaoBlurAxis::Vertical));
     }
 
     bool SsaoPipeline::ShouldExecute(const RenderContext& context) const {

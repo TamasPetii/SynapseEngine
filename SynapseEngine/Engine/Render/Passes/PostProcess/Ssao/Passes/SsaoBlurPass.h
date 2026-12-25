@@ -19,9 +19,18 @@
 #include "Engine/Render/Passes/ComputePass.h"
 
 namespace Syn {
+    enum class SYN_API SsaoBlurAxis {
+        Horizontal,
+        Vertical
+    };
+
     class SYN_API SsaoBlurPass : public ComputePass {
     public:
-        std::string GetName() const override { return "SsaoBlurPass"; }
+        explicit SsaoBlurPass(SsaoBlurAxis axis) : _axis(axis) {}
+
+        std::string GetName() const override {
+            return _axis == SsaoBlurAxis::Horizontal ? "SsaoBlurPass_H" : "SsaoBlurPass_V";
+        }
         std::string GetGroup() const override { return PassGroupNames::SsaoPasses; }
 
         void Initialize() override;
@@ -31,5 +40,7 @@ namespace Syn {
         void PushConstants(const RenderContext& context) override;
         void BindDescriptors(const RenderContext& context) override;
         void Dispatch(const RenderContext& context) override;
+    private:
+        SsaoBlurAxis _axis;
     };
 }

@@ -37,7 +37,9 @@ namespace Syn {
     bool SsaoPass::ShouldExecute(const RenderContext& context) const
     {
         auto settings = context.scene->GetSettings();
-        return settings->postProcess.enableSsao && !settings->debug.useDebugCamera;
+        return settings->postProcess.enableSsao
+            && settings->postProcess.aoAlgorithm == AmbientOcclusionAlgorithm::SSAO
+            && !settings->debug.useDebugCamera;
     }
 
     void SsaoPass::Initialize() {
@@ -57,7 +59,7 @@ namespace Syn {
 
         auto noiseTexture = imageManager->GetResource(ImageNames::SsaoNoiseTexture);
         auto depthPyramid = currGroup->GetImage(RenderTargetNames::DepthPyramid);
-        auto ssaoAoIntermediate = currGroup->GetImage(RenderTargetNames::SsaoAoIntermediate);
+        auto ssaoAo = currGroup->GetImage(RenderTargetNames::SsaoAo);
         auto sampler = imageManager->GetSampler(SamplerNames::LinearClampEdge);
 		auto samplerRepeat = imageManager->GetSampler(SamplerNames::LinearRepeat);
 
@@ -79,7 +81,7 @@ namespace Syn {
 
         pushWriter.AddStorageImage(
             2,
-            ssaoAoIntermediate->GetView(Vk::ImageViewNames::Default),
+            ssaoAo->GetView(Vk::ImageViewNames::Default),
             VK_IMAGE_LAYOUT_GENERAL
         );
 

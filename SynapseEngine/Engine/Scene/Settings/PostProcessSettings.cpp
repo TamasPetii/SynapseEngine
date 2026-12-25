@@ -27,11 +27,12 @@ namespace Syn
         , bloomStrength(1.0f)
         , enableSsao(false)
         , enableSsaoLight(false)
+        , aoAlgorithm(AmbientOcclusionAlgorithm::SSAO)
         , aoRadius(0.95f)
-        , aoIntensity(5.0f)
+        , aoIntensity(2.5f)
         , maxOcclusionDistance(10.0f)
-        , depthSharpness(0.0f)
+        , depthSharpness(2.0f)
         , bias(0.05f)
-        , sampleCount(64)
+        , sampleCount(32)
     {}
 }

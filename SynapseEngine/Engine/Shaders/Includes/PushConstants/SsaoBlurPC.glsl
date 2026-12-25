@@ -21,6 +21,8 @@
 
 struct SsaoBlurPC {
     uint64_t frameGlobalContextBufferAddr;
+    vec2 blurDirection;
+    float depthSharpness;
 };
 
 #endif

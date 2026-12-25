@@ -136,6 +136,7 @@ namespace Syn
             // SSAO
             ar.Property("enableSsao", settings.enableSsao);
             ar.Property("enableSsaoLight", settings.enableSsaoLight);
+            ar.Property("aoAlgorithm", settings.aoAlgorithm);
             ar.Property("aoRadius", settings.aoRadius);
             ar.Property("aoIntensity", settings.aoIntensity);
             ar.Property("maxOcclusionDistance", settings.maxOcclusionDistance);

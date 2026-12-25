@@ -77,7 +77,18 @@ vec3 ReconstructViewPosition(vec2 uv, float depth, mat4 projInv) {
 }
 
 // Reconstructs view-space position from DepthPyramid's normalized linear Z (0.0 = near, 1.0 = far).
+// Uses direct projection unprojection for perspective cameras (exact & fast in both Standard-Z and Reverse-Z).
 vec3 GetViewPosFromLinearZ(vec2 uv, float linearZ, CameraComponent camera, uint enableReverseZ) {
+    if (camera.projVulkan[3][3] == 0.0) {
+        float linearDist = mix(camera.params.x, camera.params.y, linearZ);
+        vec2 ndc = uv * 2.0 - 1.0;
+        return vec3(
+            ndc.x * linearDist / camera.projVulkan[0][0],
+            ndc.y * linearDist / camera.projVulkan[1][1],
+            -linearDist
+        );
+    }
+
     float hwDepth = ConvertLinearNormalizedToDepth(linearZ, camera.params.x, camera.params.y, enableReverseZ);
     vec3 worldPos = ReconstructWorldPosition(uv, hwDepth, camera.viewProjVulkanInv);
     return (camera.view * vec4(worldPos, 1.0)).xyz;

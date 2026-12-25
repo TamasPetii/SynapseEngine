@@ -18,7 +18,6 @@
 #extension GL_GOOGLE_include_directive : require
 #extension GL_EXT_buffer_reference2 : require
 #extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
-#extension GL_KHR_shader_subgroup_quad : require
 
 #include "../../../Includes/Core.glsl"
 #include "../../../Includes/Common/FrameGlobalContext.glsl"
@@ -35,7 +34,7 @@ layout(set = 2, binding = 2, r16f) uniform writeonly image2D outAoImage;
 #include "../../../Includes/PushConstants/SsaoPC.glsl"
 
 layout(push_constant) uniform PushConstants {
-   SsaoPC pc;
+    SsaoPC pc;
 };
 
 void main() {
@@ -44,64 +43,96 @@ void main() {
     ivec2 pos = ivec2(gl_GlobalInvocationID.xy);
     if (pos.x >= int(ctx.screenWidth) || pos.y >= int(ctx.screenHeight)) return;
 
-    vec2 uv = (vec2(pos) + vec2(0.5)) / vec2(ctx.screenWidth, ctx.screenHeight);
-    
+    vec2 invScreenSize = 1.0 / vec2(ctx.screenWidth, ctx.screenHeight);
+    vec2 uv = (vec2(pos) + vec2(0.5)) * invScreenSize;
+
     uint cameraIdx = GET_SPARSE_INDEX(ctx.cameraSparseMapBufferAddr, ctx.mainCameraEntity);
     CameraComponent camera = GET_CAMERA(ctx.cameraBufferAddr, cameraIdx);
 
-    float baseDepthNorm = textureLod(inHizPyramid, uv, 0).x; 
-    
-    // Skip skybox/background
+    // 1. Sample normalized linear depth [0=near, 1=far] and reconstruct view-space position
+    float baseDepthNorm = texelFetch(inHizPyramid, pos, 0).x;
+
+    // Skip skybox / background (no geometry to occlude)
     if (baseDepthNorm >= 0.999) {
         imageStore(outAoImage, pos, vec4(1.0, 0.0, 0.0, 0.0));
         return;
     }
 
     vec3 viewPos = GetViewPosFromLinearZ(uv, baseDepthNorm, camera, ctx.enableReverseZ);
-    vec2 offsetU = vec2(1.0 / float(ctx.screenWidth), 0.0);
-    vec2 offsetV = vec2(0.0, 1.0 / float(ctx.screenHeight));
-    
-    // Reconstruct view-space normal from depth gradients
-    vec3 viewPosRight = GetViewPosFromLinearZ(uv + offsetU, textureLodOffset(inHizPyramid, uv, 0.0, ivec2(1, 0)).x, camera, ctx.enableReverseZ);
-    vec3 viewPosDown  = GetViewPosFromLinearZ(uv + offsetV, textureLodOffset(inHizPyramid, uv, 0.0, ivec2(0, 1)).x, camera, ctx.enableReverseZ);
-    vec3 viewNormal   = normalize(cross(viewPosRight - viewPos, viewPos - viewPosDown));
 
+    // 2. Edge-preserving 4-tap view-space normal reconstruction
+    // Picks the closer-depth neighbor on each axis to stay on the same surface and avoid silhouette halos.
+    ivec2 maxCoord = ivec2(ctx.screenWidth, ctx.screenHeight) - ivec2(1);
+    float zL = texelFetch(inHizPyramid, max(pos - ivec2(1, 0), ivec2(0)), 0).x;
+    float zR = texelFetch(inHizPyramid, min(pos + ivec2(1, 0), maxCoord), 0).x;
+    float zU = texelFetch(inHizPyramid, max(pos - ivec2(0, 1), ivec2(0)), 0).x;
+    float zD = texelFetch(inHizPyramid, min(pos + ivec2(0, 1), maxCoord), 0).x;
+
+    vec2 offsetU = vec2(invScreenSize.x, 0.0);
+    vec2 offsetV = vec2(0.0, invScreenSize.y);
+
+    // Right-handed tangent vectors: dPdx points right, dPdy points up (Vulkan UV.y grows downward)
+    vec3 dPdx = (abs(zR - baseDepthNorm) < abs(zL - baseDepthNorm))
+        ? (GetViewPosFromLinearZ(uv + offsetU, zR, camera, ctx.enableReverseZ) - viewPos)
+        : (viewPos - GetViewPosFromLinearZ(uv - offsetU, zL, camera, ctx.enableReverseZ));
+
+    vec3 dPdy = (abs(zD - baseDepthNorm) < abs(zU - baseDepthNorm))
+        ? (viewPos - GetViewPosFromLinearZ(uv + offsetV, zD, camera, ctx.enableReverseZ))
+        : (GetViewPosFromLinearZ(uv - offsetV, zU, camera, ctx.enableReverseZ) - viewPos);
+
+    vec3 crossN = cross(dPdx, dPdy);
+    float crossLenSq = dot(crossN, crossN);
+    vec3 viewNormal = (crossLenSq > 1e-12) ? (crossN * inversesqrt(crossLenSq)) : vec3(0.0, 0.0, 1.0);
+
+    // 3. Build a randomly rotated TBN basis (Gram-Schmidt) to orient the hemisphere kernel along viewNormal
     vec2 noiseScale = vec2(ctx.screenWidth / pc.noiseTextureWidth, ctx.screenHeight / pc.noiseTextureHeight);
-    vec3 randomVec = normalize(texture(inNoiseTexture, uv * noiseScale).xyz * 2.0 - 1.0);
+    vec3 randomVec = normalize(textureLod(inNoiseTexture, uv * noiseScale, 0.0).xyz * 2.0 - 1.0);
 
-    vec3 tangent = normalize(randomVec - viewNormal * dot(randomVec, viewNormal));
+    vec3 tangent = randomVec - viewNormal * dot(randomVec, viewNormal);
+    float tanLenSq = dot(tangent, tangent);
+    if (tanLenSq < 1e-6) {
+        vec3 fallback = abs(viewNormal.z) < 0.999 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
+        tangent = normalize(cross(fallback, viewNormal));
+    } else {
+        tangent *= inversesqrt(tanLenSq);
+    }
     vec3 bitangent = cross(viewNormal, tangent);
     const mat3 TBN = mat3(tangent, bitangent, viewNormal);
 
+    // 4. Adaptive bias: increases at grazing angles and far distances to prevent self-occlusion acne
     vec3 viewDir = normalize(-viewPos);
     float nDotV = max(dot(viewNormal, viewDir), 0.0);
     float distanceScale = clamp(abs(viewPos.z) * 0.05, 1.0, 5.0);
     float smartBias = pc.bias * mix(4.0, 1.0, nDotV) * distanceScale;
 
+    // 5. Hemisphere sampling loop: project 3D samples to screen and compare against scene depth
+    int sampleCount = clamp(int(pc.sampleCount), 1, 64);
     float occlusion = 0.0;
-    for(int i = 0; i < int(pc.sampleCount); ++i) {
-        vec3 samplePos = TBN * GET_SSAO_KERNEL_DATA(ctx.ssaoKernelBufferAddr, i).xyz; 
-        samplePos = viewPos + samplePos * pc.aoRadius;
+
+    for (int i = 0; i < sampleCount; ++i) {
+        vec3 samplePos = viewPos + (TBN * GET_SSAO_KERNEL_DATA(ctx.ssaoKernelBufferAddr, i).xyz) * pc.aoRadius;
 
         vec4 offset = camera.projVulkan * vec4(samplePos, 1.0);
-        offset.xyz /= offset.w;
-        offset.xyz = offset.xyz * 0.5 + 0.5;
+        if (offset.w <= 0.0) continue; // Behind camera
 
-        float sampleDepth = GetViewPosFromLinearZ(offset.xy, textureLod(inHizPyramid, offset.xy, 0).x, camera, ctx.enableReverseZ).z;
-        float rangeCheck = smoothstep(0.0, 1.0, pc.aoRadius / abs(viewPos.z - sampleDepth));
+        vec2 sampleUv = (offset.xy / offset.w) * 0.5 + 0.5;
+        if (sampleUv.x < 0.0 || sampleUv.x > 1.0 || sampleUv.y < 0.0 || sampleUv.y > 1.0) continue;
 
-        if (sampleDepth >= samplePos.z + smartBias && abs(viewPos.z - sampleDepth) < pc.maxOcclusionDistance) {
-            occlusion += 1.0 * rangeCheck;
+        float sampleDepthNorm = textureLod(inHizPyramid, sampleUv, 0.0).x;
+        if (sampleDepthNorm >= 0.999) continue; // Sky cannot occlude
+
+        // View-space Z is negative in front of the camera -> larger Z means closer to the camera.
+        // rangeCheck attenuates distant foreground blockers outside aoRadius to avoid dark halos.
+        float sampleDepth = -mix(camera.params.x, camera.params.y, sampleDepthNorm);
+        float depthDiff = abs(viewPos.z - sampleDepth);
+        float rangeCheck = smoothstep(0.0, 1.0, pc.aoRadius / (depthDiff + 1e-5));
+
+        if (sampleDepth >= samplePos.z + smartBias && depthDiff < pc.maxOcclusionDistance) {
+            occlusion += rangeCheck;
         }
     }
-    float finalAo = clamp(1.0 - (occlusion / float(pc.sampleCount)) * pc.aoIntensity, 0.0, 1.0);
 
-    /*
-    float ao_horizontal = subgroupQuadSwapHorizontal(finalAo);
-    float ao_vertical   = subgroupQuadSwapVertical(finalAo);
-    float ao_diagonal   = subgroupQuadSwapDiagonal(finalAo);
-    float blurredAo = (finalAo + ao_horizontal + ao_vertical + ao_diagonal) * 0.25;
-    */
-
+    // 6. Convert occluded ratio into visibility factor [0=occluded, 1=open]
+    float finalAo = clamp(1.0 - (occlusion / float(sampleCount)) * pc.aoIntensity, 0.0, 1.0);
     imageStore(outAoImage, pos, vec4(finalAo, 0.0, 0.0, 0.0));
 }
