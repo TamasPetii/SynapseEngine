@@ -1198,6 +1198,7 @@ namespace Syn
 
                 struct SsaoKeys {
                     struct AlgoKeys {
+                        TextKey hbao { "settings.postprocess.ssao.algo.hbao" };
                         TextKey ssao { "settings.postprocess.ssao.algo.ssao" };
                     } algo{};
 
@@ -1206,6 +1207,10 @@ namespace Syn
                     TextKey bias { "settings.postprocess.ssao.bias" };
                     TextKey depth_sharpness { "settings.postprocess.ssao.depth_sharpness" };
                     TextKey enable { "settings.postprocess.ssao.enable" };
+                    TextKey hbao_bias { "settings.postprocess.ssao.hbao_bias" };
+                    TextKey hbao_directions { "settings.postprocess.ssao.hbao_directions" };
+                    TextKey hbao_max_radius_px { "settings.postprocess.ssao.hbao_max_radius_px" };
+                    TextKey hbao_steps { "settings.postprocess.ssao.hbao_steps" };
                     TextKey intensity { "settings.postprocess.ssao.intensity" };
                     TextKey max_distance { "settings.postprocess.ssao.max_distance" };
                     TextKey radius { "settings.postprocess.ssao.radius" };

@@ -25,9 +25,9 @@ namespace Syn {
         if (!group) return;
 
         auto settings = context.scene->GetSettings();
-        const bool runSsao = settings->postProcess.enableSsao && !settings->debug.useDebugCamera;
+        const bool runSsao = settings->postProcess.enableSsao;
 
-        auto depthPyramid = group->GetImage(RenderTargetNames::DepthPyramid);
+        auto opaqueDepth = group->GetImage(RenderTargetNames::OpaqueDepth);
         auto ssaoAo = group->GetImage(RenderTargetNames::SsaoAo);
         auto ssaoAoInt = group->GetImage(RenderTargetNames::SsaoAoIntermediate);
 
@@ -43,7 +43,7 @@ namespace Syn {
         }
 
         _imageTransitions.push_back({
-            depthPyramid,
+            opaqueDepth,
             VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
             VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
             VK_ACCESS_2_SHADER_READ_BIT,

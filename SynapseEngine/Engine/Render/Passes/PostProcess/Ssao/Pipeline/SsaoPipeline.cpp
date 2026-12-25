@@ -17,6 +17,7 @@
 #include "SsaoPipeline.h"
 #include "Engine/Render/Passes/PostProcess/Ssao/Passes/SsaoInitPass.h"
 #include "Engine/Render/Passes/PostProcess/Ssao/Passes/SsaoPass.h"
+#include "Engine/Render/Passes/PostProcess/Ssao/Passes/HbaoPass.h"
 #include "Engine/Render/Passes/PostProcess/Ssao/Passes/SsaoBlurPass.h"
 
 namespace Syn {
@@ -25,6 +26,7 @@ namespace Syn {
     {
         AddPass(std::make_unique<SsaoInitPass>());
         AddPass(std::make_unique<SsaoPass>());
+        AddPass(std::make_unique<HbaoPass>());
         AddPass(std::make_unique<SsaoBlurPass>(SsaoBlurAxis::Horizontal));
         AddPass(std::make_unique<SsaoBlurPass>(SsaoBlurAxis::Vertical));
     }

@@ -598,8 +598,9 @@ namespace Syn
             });
 
             if (post.enableSsao) {
-                static const std::array<UI::SelectOption<AmbientOcclusionAlgorithm>, 1> aoAlgoOptions{{
+                static const std::array<UI::SelectOption<AmbientOcclusionAlgorithm>, 2> aoAlgoOptions{{
                     { AmbientOcclusionAlgorithm::SSAO, keys.settings.postprocess.ssao.algo.ssao },
+                    { AmbientOcclusionAlgorithm::HBAO, keys.settings.postprocess.ssao.algo.hbao },
                 }};
 
                 g.Indent([&] {
@@ -666,6 +667,40 @@ namespace Syn
                             .speed = 1.0f,
                             .min   = 1,
                             .max   = 64,
+                        });
+                    } else if (post.aoAlgorithm == AmbientOcclusionAlgorithm::HBAO) {
+                        g.DragInt({
+                            .label = keys.settings.postprocess.ssao.hbao_directions,
+                            .bind  = &post.hbaoDirections,
+                            .speed = 1.0f,
+                            .min   = 2,
+                            .max   = 16,
+                        });
+
+                        g.DragInt({
+                            .label = keys.settings.postprocess.ssao.hbao_steps,
+                            .bind  = &post.hbaoSteps,
+                            .speed = 1.0f,
+                            .min   = 1,
+                            .max   = 16,
+                        });
+
+                        g.DragFloat({
+                            .label  = keys.settings.postprocess.ssao.hbao_bias,
+                            .bind   = &post.hbaoBias,
+                            .speed  = 0.005f,
+                            .min    = 0.0f,
+                            .max    = 0.5f,
+                            .format = "%.3f",
+                        });
+
+                        g.DragFloat({
+                            .label  = keys.settings.postprocess.ssao.hbao_max_radius_px,
+                            .bind   = &post.hbaoMaxRadiusPixels,
+                            .speed  = 1.0f,
+                            .min    = 8.0f,
+                            .max    = 256.0f,
+                            .format = "%.0f",
                         });
                     }
                 });

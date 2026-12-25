@@ -33,7 +33,7 @@ namespace Syn {
 
     bool SsaoBlurPass::ShouldExecute(const RenderContext& context) const {
         auto settings = context.scene->GetSettings();
-        return settings->postProcess.enableSsao && !settings->debug.useDebugCamera;
+        return settings->postProcess.enableSsao;
     }
 
     void SsaoBlurPass::Initialize() {
@@ -86,10 +86,11 @@ namespace Syn {
         auto rtGroup = context.renderTargetManager->GetGroup(RenderTargetGroupNames::Main, context.frameIndex);
         auto imageManager = ServiceLocator::Get<ImageManager>();
 
-        auto depthPyramid = rtGroup->GetImage(RenderTargetNames::DepthPyramid);
+        auto opaqueDepth = rtGroup->GetImage(RenderTargetNames::OpaqueDepth);
         auto ssaoAo = rtGroup->GetImage(RenderTargetNames::SsaoAo);
         auto ssaoAoInt = rtGroup->GetImage(RenderTargetNames::SsaoAoIntermediate);
-        auto sampler = imageManager->GetSampler(SamplerNames::LinearClampEdge);
+        auto linearSampler = imageManager->GetSampler(SamplerNames::LinearClampEdge);
+        auto nearestSampler = imageManager->GetSampler(SamplerNames::NearestClampEdge);
 
         auto* srcImg = (_axis == SsaoBlurAxis::Horizontal) ? ssaoAo : ssaoAoInt;
         auto* dstImg = (_axis == SsaoBlurAxis::Horizontal) ? ssaoAoInt : ssaoAo;
@@ -99,14 +100,14 @@ namespace Syn {
         pushWriter.AddCombinedImageSampler(
             0,
             srcImg->GetView(Vk::ImageViewNames::Default),
-            sampler->Handle(),
+            linearSampler->Handle(),
             VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
         );
 
         pushWriter.AddCombinedImageSampler(
             1,
-            depthPyramid->GetView(Vk::ImageViewNames::Default),
-            sampler->Handle(),
+            opaqueDepth->GetView(Vk::ImageViewNames::Default),
+            nearestSampler->Handle(),
             VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
         );
 

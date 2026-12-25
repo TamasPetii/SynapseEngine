@@ -98,4 +98,42 @@ vec3 GetViewPosFromLinearZ(vec2 uv, float linearZ, CameraComponent camera) {
     return GetViewPosFromLinearZ(uv, linearZ, camera, 0u);
 }
 
+// Edge-preserving 4-tap view-space normal reconstruction from hardware depth (OpaqueDepth).
+// Picks the closer-depth neighbor on each axis to stay on the same surface and avoid silhouette halos.
+vec3 ReconstructViewNormal4Tap(
+    sampler2D depthTex,
+    ivec2 pos,
+    vec2 uv,
+    float baseDepthNorm,
+    vec3 viewPos,
+    vec2 invScreenSize,
+    ivec2 maxCoord,
+    CameraComponent camera,
+    uint enableReverseZ
+) {
+    float nearPlane = camera.params.x;
+    float farPlane = camera.params.y;
+
+    float zL = ConvertDepthToLinearNormalized(texelFetch(depthTex, max(pos - ivec2(1, 0), ivec2(0)), 0).x, nearPlane, farPlane, enableReverseZ);
+    float zR = ConvertDepthToLinearNormalized(texelFetch(depthTex, min(pos + ivec2(1, 0), maxCoord), 0).x, nearPlane, farPlane, enableReverseZ);
+    float zU = ConvertDepthToLinearNormalized(texelFetch(depthTex, max(pos - ivec2(0, 1), ivec2(0)), 0).x, nearPlane, farPlane, enableReverseZ);
+    float zD = ConvertDepthToLinearNormalized(texelFetch(depthTex, min(pos + ivec2(0, 1), maxCoord), 0).x, nearPlane, farPlane, enableReverseZ);
+
+    vec2 offsetU = vec2(invScreenSize.x, 0.0);
+    vec2 offsetV = vec2(0.0, invScreenSize.y);
+
+    // Right-handed tangent vectors: dPdx points right, dPdy points up (Vulkan UV.y grows downward)
+    vec3 dPdx = (abs(zR - baseDepthNorm) < abs(zL - baseDepthNorm))
+        ? (GetViewPosFromLinearZ(uv + offsetU, zR, camera, enableReverseZ) - viewPos)
+        : (viewPos - GetViewPosFromLinearZ(uv - offsetU, zL, camera, enableReverseZ));
+
+    vec3 dPdy = (abs(zD - baseDepthNorm) < abs(zU - baseDepthNorm))
+        ? (viewPos - GetViewPosFromLinearZ(uv + offsetV, zD, camera, enableReverseZ))
+        : (GetViewPosFromLinearZ(uv - offsetV, zU, camera, enableReverseZ) - viewPos);
+
+    vec3 crossN = cross(dPdx, dPdy);
+    float crossLenSq = dot(crossN, crossN);
+    return (crossLenSq > 1e-12) ? (crossN * inversesqrt(crossLenSq)) : vec3(0.0, 0.0, 1.0);
+}
+
 #endif

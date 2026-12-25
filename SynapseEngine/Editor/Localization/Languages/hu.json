@@ -256,7 +256,8 @@
         "enable": "Környezeti okklúzió (AO) be",
         "algorithm": "Algoritmus",
         "algo": {
-          "ssao": "SSAO (Félgömb)"
+          "ssao": "SSAO (Félgömb)",
+          "hbao": "HBAO (Horizont alapú)"
         },
         "apply_lights": "Fényekre alkalmazás",
         "radius": "Sugár",
@@ -264,7 +265,11 @@
         "max_distance": "Max távolság",
         "depth_sharpness": "Mélység élesség",
         "bias": "Eltolás",
-        "sample_count": "Mintaszám"
+        "sample_count": "Mintaszám",
+        "hbao_directions": "Irányok száma",
+        "hbao_steps": "Lépések / irány",
+        "hbao_bias": "Szögeltolás (Bias)",
+        "hbao_max_radius_px": "Max. képernyősugár (px)"
       }
     },
     "debug": {

@@ -133,7 +133,7 @@ namespace Syn
             ar.Property("bloomExposure", settings.bloomExposure);
             ar.Property("bloomStrength", settings.bloomStrength);
 
-            // SSAO
+            // Ambient Occlusion
             ar.Property("enableSsao", settings.enableSsao);
             ar.Property("enableSsaoLight", settings.enableSsaoLight);
             ar.Property("aoAlgorithm", settings.aoAlgorithm);
@@ -143,6 +143,10 @@ namespace Syn
             ar.Property("depthSharpness", settings.depthSharpness);
             ar.Property("bias", settings.bias);
             ar.Property("sampleCount", settings.sampleCount);
+            ar.Property("hbaoDirections", settings.hbaoDirections);
+            ar.Property("hbaoSteps", settings.hbaoSteps);
+            ar.Property("hbaoBias", settings.hbaoBias);
+            ar.Property("hbaoMaxRadiusPixels", settings.hbaoMaxRadiusPixels);
         }
     };
 

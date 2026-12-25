@@ -256,7 +256,8 @@
         "enable": "Enable Ambient Occlusion",
         "algorithm": "Algorithm",
         "algo": {
-          "ssao": "SSAO (Hemisphere)"
+          "ssao": "SSAO (Hemisphere)",
+          "hbao": "HBAO (Horizon-Based)"
         },
         "apply_lights": "Apply to Lights",
         "radius": "Radius",
@@ -264,7 +265,11 @@
         "max_distance": "Max Distance",
         "depth_sharpness": "Depth Sharpness",
         "bias": "Bias",
-        "sample_count": "Sample Count"
+        "sample_count": "Sample Count",
+        "hbao_directions": "Directions",
+        "hbao_steps": "Steps per Direction",
+        "hbao_bias": "Angle Bias",
+        "hbao_max_radius_px": "Max Screen Radius (px)"
       }
     },
     "debug": {

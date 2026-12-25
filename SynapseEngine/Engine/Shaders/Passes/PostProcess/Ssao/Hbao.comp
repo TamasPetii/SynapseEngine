@@ -1,0 +1,138 @@
+// Copyright (C) 2026 Tamás Péter
+// This file is part of SynapseEngine.
+//
+// SynapseEngine is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// SynapseEngine is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
+
+#version 460
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_buffer_reference2 : require
+#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
+
+#include "../../../Includes/Core.glsl"
+#include "../../../Includes/Common/FrameGlobalContext.glsl"
+#include "../../../Includes/Common/Camera.glsl"
+#include "../../../Includes/Utils/DepthMath.glsl"
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+layout(set = 2, binding = 0) uniform sampler2D inDepthTexture;
+layout(set = 2, binding = 1, r16f) uniform writeonly image2D outAoImage;
+
+#include "../../../Includes/PushConstants/HbaoPC.glsl"
+
+layout(push_constant) uniform PushConstants {
+    HbaoPC pc;
+};
+
+// Interleaved Gradient Noise (Jimenez) for clean per-pixel rotation & ray-march jitter without tiling artifacts
+float InterleavedGradientNoise(vec2 pixelPos) {
+    return fract(52.9829189 * fract(dot(pixelPos, vec2(0.06711056, 0.00583715))));
+}
+
+void main() {
+    FrameGlobalContext ctx = GET_FRAME_CONTEXT(pc.frameGlobalContextBufferAddr);
+
+    ivec2 pos = ivec2(gl_GlobalInvocationID.xy);
+    if (pos.x >= int(ctx.screenWidth) || pos.y >= int(ctx.screenHeight)) return;
+
+    vec2 invScreenSize = 1.0 / vec2(ctx.screenWidth, ctx.screenHeight);
+    vec2 uv = (vec2(pos) + vec2(0.5)) * invScreenSize;
+
+    uint cameraIdx = GET_SPARSE_INDEX(ctx.cameraSparseMapBufferAddr, ctx.activeCameraEntity);
+    CameraComponent camera = GET_CAMERA(ctx.cameraBufferAddr, cameraIdx);
+
+    // 1. Sample hardware depth and linearize to normalized [0=near, 1=far]
+    float rawDepth = texelFetch(inDepthTexture, pos, 0).x;
+    float baseDepthNorm = ConvertDepthToLinearNormalized(rawDepth, camera.params.x, camera.params.y, ctx.enableReverseZ);
+
+    // Skip skybox / background
+    if (baseDepthNorm >= 0.999) {
+        imageStore(outAoImage, pos, vec4(1.0, 0.0, 0.0, 0.0));
+        return;
+    }
+
+    vec3 viewPos = GetViewPosFromLinearZ(uv, baseDepthNorm, camera, ctx.enableReverseZ);
+
+    // 2. Edge-preserving 4-tap view-space normal reconstruction
+    ivec2 maxCoord = ivec2(ctx.screenWidth, ctx.screenHeight) - ivec2(1);
+    vec3 viewNormal = ReconstructViewNormal4Tap(
+        inDepthTexture, pos, uv, baseDepthNorm, viewPos, invScreenSize, maxCoord, camera, ctx.enableReverseZ
+    );
+
+    // 3. Project world-space aoRadius into screen-space pixels (clamped to keep cache locality up close)
+    float linearDist = max(-viewPos.z, 1e-4);
+    float radiusPixels = 0.5 * (pc.aoRadius * abs(camera.projVulkan[1][1]) / linearDist) * float(ctx.screenHeight);
+    radiusPixels = min(radiusPixels, pc.maxRadiusPixels);
+
+    if (radiusPixels < 1.0) {
+        imageStore(outAoImage, pos, vec4(1.0, 0.0, 0.0, 0.0));
+        return;
+    }
+
+    int numDirections = clamp(int(pc.numDirections), 1, 16);
+    int numSteps = clamp(int(pc.numSteps), 1, 16);
+    float stepSizePx = max(radiusPixels / float(numSteps), 1.0);
+    float invRadiusSq = 1.0 / max(pc.aoRadius * pc.aoRadius, EPSILON);
+
+    // 4. Per-pixel compass rotation & ray-march start jitter (converts banding into high-frequency noise for blur)
+    float angleStep = (2.0 * PI) / float(numDirections);
+    float randAngle = InterleavedGradientNoise(vec2(pos)) * angleStep;
+    float randStep = InterleavedGradientNoise(vec2(pos) + vec2(5.588238, 17.31942));
+
+    // 5. Horizon ray marching across 2D screen-space compass directions
+    // Tracks the highest elevation sin(H) = dot(viewNormal, V) / |V| per ray and integrates only newly
+    // visible horizon slices (sinH - maxSinH) weighted by quadratic 3D distance falloff.
+    float totalOcclusion = 0.0;
+
+    for (int d = 0; d < numDirections; ++d) {
+        float angle = randAngle + float(d) * angleStep;
+        vec2 dirPx = vec2(cos(angle), sin(angle));
+
+        float maxSinH = pc.angleBias;
+        float dirOcclusion = 0.0;
+
+        for (int s = 0; s < numSteps; ++s) {
+            float marchPx = max(1.0, (float(s) + randStep) * stepSizePx);
+            ivec2 samplePos = ivec2(round(vec2(pos) + dirPx * marchPx));
+
+            if (samplePos.x < 0 || samplePos.x > maxCoord.x || samplePos.y < 0 || samplePos.y > maxCoord.y) {
+                break;
+            }
+
+            float sampleRawDepth = texelFetch(inDepthTexture, samplePos, 0).x;
+            float sampleDepthNorm = ConvertDepthToLinearNormalized(sampleRawDepth, camera.params.x, camera.params.y, ctx.enableReverseZ);
+            if (sampleDepthNorm >= 0.999) continue;
+
+            vec2 sampleUv = (vec2(samplePos) + vec2(0.5)) * invScreenSize;
+            vec3 sampleViewPos = GetViewPosFromLinearZ(sampleUv, sampleDepthNorm, camera, ctx.enableReverseZ);
+
+            vec3 V = sampleViewPos - viewPos;
+            float distSq = dot(V, V);
+            float falloff = 1.0 - distSq * invRadiusSq;
+            if (falloff <= 0.0) continue;
+
+            float sinH = dot(viewNormal, V) * inversesqrt(distSq + 1e-6);
+            if (sinH > maxSinH) {
+                dirOcclusion += (sinH - maxSinH) * falloff;
+                maxSinH = sinH;
+            }
+        }
+
+        totalOcclusion += dirOcclusion;
+    }
+
+    // 6. Average occlusion over directions and convert to visibility [0=occluded, 1=open]
+    float finalAo = SATURATE(1.0 - (totalOcclusion / float(numDirections)) * pc.aoIntensity);
+    imageStore(outAoImage, pos, vec4(finalAo, 0.0, 0.0, 0.0));
+}

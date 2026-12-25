@@ -22,11 +22,12 @@
 #include "../../../Includes/Core.glsl"
 #include "../../../Includes/Common/FrameGlobalContext.glsl"
 #include "../../../Includes/Common/Camera.glsl"
+#include "../../../Includes/Utils/DepthMath.glsl"
 
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 
 layout(set = 2, binding = 0) uniform sampler2D inAoImage;
-layout(set = 2, binding = 1) uniform sampler2D inHizPyramid;
+layout(set = 2, binding = 1) uniform sampler2D inDepthTexture;
 layout(set = 2, binding = 2, r16f) uniform writeonly image2D outAoImage;
 
 #include "../../../Includes/PushConstants/SsaoBlurPC.glsl"
@@ -47,15 +48,16 @@ void main() {
     vec2 invScreenSize = 1.0 / vec2(ctx.screenWidth, ctx.screenHeight);
     vec2 uv = (vec2(pos) + vec2(0.5)) * invScreenSize;
 
+    uint cameraIdx = GET_SPARSE_INDEX(ctx.cameraSparseMapBufferAddr, ctx.activeCameraEntity);
+    CameraComponent camera = GET_CAMERA(ctx.cameraBufferAddr, cameraIdx);
+
     // 1. Skip skybox / background pixels
-    float centerDepthNorm = texelFetch(inHizPyramid, pos, 0).x;
+    float centerRawDepth = texelFetch(inDepthTexture, pos, 0).x;
+    float centerDepthNorm = ConvertDepthToLinearNormalized(centerRawDepth, camera.params.x, camera.params.y, ctx.enableReverseZ);
     if (centerDepthNorm >= 0.999) {
         imageStore(outAoImage, pos, vec4(1.0, 0.0, 0.0, 0.0));
         return;
     }
-
-    uint cameraIdx = GET_SPARSE_INDEX(ctx.cameraSparseMapBufferAddr, ctx.mainCameraEntity);
-    CameraComponent camera = GET_CAMERA(ctx.cameraBufferAddr, cameraIdx);
 
     // 2. Seed accumulator with center sample and distance-proportional depth tolerance
     float centerAo = textureLod(inAoImage, uv, 0.0).r;
@@ -74,7 +76,8 @@ void main() {
 
         vec2 uvP = uv + delta;
         if (uvP.x >= 0.0 && uvP.x <= 1.0 && uvP.y >= 0.0 && uvP.y <= 1.0) {
-            float depthNormP = textureLod(inHizPyramid, uvP, 0.0).x;
+            float rawDepthP = textureLod(inDepthTexture, uvP, 0.0).x;
+            float depthNormP = ConvertDepthToLinearNormalized(rawDepthP, camera.params.x, camera.params.y, ctx.enableReverseZ);
             if (depthNormP < 0.999) {
                 float aoP = textureLod(inAoImage, uvP, 0.0).r;
                 float viewZP = mix(camera.params.x, camera.params.y, depthNormP);
@@ -86,7 +89,8 @@ void main() {
 
         vec2 uvN = uv - delta;
         if (uvN.x >= 0.0 && uvN.x <= 1.0 && uvN.y >= 0.0 && uvN.y <= 1.0) {
-            float depthNormN = textureLod(inHizPyramid, uvN, 0.0).x;
+            float rawDepthN = textureLod(inDepthTexture, uvN, 0.0).x;
+            float depthNormN = ConvertDepthToLinearNormalized(rawDepthN, camera.params.x, camera.params.y, ctx.enableReverseZ);
             if (depthNormN < 0.999) {
                 float aoN = textureLod(inAoImage, uvN, 0.0).r;
                 float viewZN = mix(camera.params.x, camera.params.y, depthNormN);

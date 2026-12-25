@@ -30,9 +30,13 @@ namespace Syn
         , aoAlgorithm(AmbientOcclusionAlgorithm::SSAO)
         , aoRadius(0.95f)
         , aoIntensity(2.5f)
-        , maxOcclusionDistance(10.0f)
         , depthSharpness(2.0f)
+        , maxOcclusionDistance(10.0f)
         , bias(0.05f)
         , sampleCount(32)
+        , hbaoDirections(8)
+        , hbaoSteps(4)
+        , hbaoBias(0.15f)
+        , hbaoMaxRadiusPixels(96.0f)
     {}
 }

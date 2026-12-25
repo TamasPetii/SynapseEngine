@@ -38,8 +38,7 @@ namespace Syn {
     {
         auto settings = context.scene->GetSettings();
         return settings->postProcess.enableSsao
-            && settings->postProcess.aoAlgorithm == AmbientOcclusionAlgorithm::SSAO
-            && !settings->debug.useDebugCamera;
+            && settings->postProcess.aoAlgorithm == AmbientOcclusionAlgorithm::SSAO;
     }
 
     void SsaoPass::Initialize() {
@@ -58,17 +57,17 @@ namespace Syn {
         auto imageManager = ServiceLocator::Get<ImageManager>();
 
         auto noiseTexture = imageManager->GetResource(ImageNames::SsaoNoiseTexture);
-        auto depthPyramid = currGroup->GetImage(RenderTargetNames::DepthPyramid);
+        auto opaqueDepth = currGroup->GetImage(RenderTargetNames::OpaqueDepth);
         auto ssaoAo = currGroup->GetImage(RenderTargetNames::SsaoAo);
-        auto sampler = imageManager->GetSampler(SamplerNames::LinearClampEdge);
+        auto depthSampler = imageManager->GetSampler(SamplerNames::NearestClampEdge);
 		auto samplerRepeat = imageManager->GetSampler(SamplerNames::LinearRepeat);
 
         Vk::PushDescriptorWriter pushWriter;
 
         pushWriter.AddCombinedImageSampler(
             0,
-            depthPyramid->GetView(Vk::ImageViewNames::Default),
-            sampler->Handle(),
+            opaqueDepth->GetView(Vk::ImageViewNames::Default),
+            depthSampler->Handle(),
             VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
         );
 

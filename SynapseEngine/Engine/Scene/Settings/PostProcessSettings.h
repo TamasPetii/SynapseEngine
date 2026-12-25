@@ -21,7 +21,8 @@ namespace Syn
 {
     enum SYN_API AmbientOcclusionAlgorithm
     {
-        SSAO
+        SSAO,
+        HBAO
     };
 
     struct SYN_API PostProcessSettings
@@ -36,15 +37,23 @@ namespace Syn
         float bloomExposure;
         float bloomStrength;
 
-        // Ambient Occlusion Parameters
+        // Ambient Occlusion Parameters (Shared)
         bool enableSsao;
         bool enableSsaoLight;
         AmbientOcclusionAlgorithm aoAlgorithm;
         float aoRadius;
         float aoIntensity;
-        float maxOcclusionDistance;
         float depthSharpness;
+
+        // SSAO Parameters
+        float maxOcclusionDistance;
         float bias;
         int sampleCount;
+
+        // HBAO Parameters
+        int hbaoDirections;
+        int hbaoSteps;
+        float hbaoBias;
+        float hbaoMaxRadiusPixels;
     };
 }
