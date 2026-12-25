@@ -16,21 +16,18 @@
 
 #pragma once
 #include "Engine/SynApi.h"
-#include "Engine/Render/Passes/GraphicsPass.h"
+#include "BillboardPassBase.h"
 
 namespace Syn {
-    class SYN_API PointLightBillboardPass : public GraphicsPass {
+    class SYN_API PointLightBillboardPass : public BillboardPassBase {
     public:
-        std::string GetName() const override { return "PointLightBillboardPass"; }
-        std::string GetGroup() const override { return PassGroupNames::BillboardPasses; }
+        explicit PointLightBillboardPass(BillboardPassMode mode = BillboardPassMode::Color) : BillboardPassBase(mode) {}
+        std::string GetName() const override { return MakePassName("PointLightBillboardPass"); }
         void Initialize() override;
     protected:
         bool ShouldExecute(const RenderContext& context) const override;
         void PrepareFrame(const RenderContext& context) override;
-        void BindDescriptors(const RenderContext& context) override;
         void PushConstants(const RenderContext& context) override;
         void Draw(const RenderContext& context) override;
-    private:
-        uint32_t _iconTexture;
     };
 }

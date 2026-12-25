@@ -43,121 +43,34 @@ namespace Syn {
     }
 
     void SpotLightBillboardPass::Initialize() {
-        auto shaderManager = ServiceLocator::Get<ShaderManager>();
-
-        Vk::ShaderProgramConfig config;
-        config.useDescriptorBuffers = false;
-
-        _shaderProgramId = shaderManager->LoadProgramAsync(
-            "SpotLightBillboardProgram",
-            {
-                ShaderNames::BillboardVert,
-                ShaderNames::BillboardFrag
-            },
-            config
-        );
-
-        _graphicsState = {
-            .raster = {
-                .topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST,
-                .cullMode = VK_CULL_MODE_NONE,
-                .polygonMode = VK_POLYGON_MODE_FILL
-            },
-            .depth = {
-                .testEnable = VK_TRUE,
-                .writeEnable = VK_TRUE,
-                .compareOp = VK_COMPARE_OP_LESS
-            },
-            .blendStates = {
-                {
-                    .enable = VK_TRUE,
-                    .srcColorFactor = VK_BLEND_FACTOR_SRC_ALPHA,
-                    .dstColorFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA,
-                    .colorBlendOp = VK_BLEND_OP_ADD,
-                    .srcAlphaFactor = VK_BLEND_FACTOR_ONE,
-                    .dstAlphaFactor = VK_BLEND_FACTOR_ZERO,
-                    .alphaBlendOp = VK_BLEND_OP_ADD
-                },
-                {
-                    .enable = VK_FALSE
-                }
-            },
-            .colorAttachmentCount = 2
-        };
-
-        _iconTexture = ServiceLocator::Get<ImageManager>()->LoadImageSync(PathUtils::GetAbsolutePathString("Assets/Engine/Icons/SpotLightIcon.png"));
+        InitializeBillboard("SpotLightBillboardProgram", "Assets/Engine/Icons/SpotLightIcon.png");
     }
 
     void SpotLightBillboardPass::PrepareFrame(const RenderContext& context) {
-        auto group = context.renderTargetManager->GetGroup(RenderTargetGroupNames::Main, context.frameIndex);
-        VkExtent2D extent = { group->GetWidth(), group->GetHeight() };
+        PrepareBillboardFrame(context);
 
-        _graphicsState.renderArea = extent;
+        if (_mode == BillboardPassMode::Color) {
+            auto drawData = context.scene->GetSceneDrawData();
+            uint32_t fIdx = context.frameIndex;
 
-        _colorAttachments.push_back(Vk::RenderUtils::CreateAttachment({
-            .imageView = group->GetImage(RenderTargetNames::Main)->GetView(Vk::ImageViewNames::Default),
-            .layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-            .loadOp = VK_ATTACHMENT_LOAD_OP_LOAD,
-            .storeOp = VK_ATTACHMENT_STORE_OP_STORE
-            }));
+            Vk::BufferCopyInfo copyRegion{};
+            copyRegion.srcBuffer = drawData->SpotLights.indirectBuffer.GetHandle(fIdx);
+            copyRegion.dstBuffer = drawData->SpotLights.billboardSingleCmdBuffer.GetHandle(fIdx);
+            copyRegion.srcOffset = offsetof(VkDrawIndirectCommand, instanceCount);
+            copyRegion.dstOffset = offsetof(VkDrawIndirectCommand, instanceCount);
+            copyRegion.size = sizeof(uint32_t);
 
-        _colorAttachments.push_back(Vk::RenderUtils::CreateAttachment({
-            .imageView = group->GetImage(RenderTargetNames::EntityIndex)->GetView(Vk::ImageViewNames::Default),
-            .layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-            .loadOp = VK_ATTACHMENT_LOAD_OP_LOAD,
-            .storeOp = VK_ATTACHMENT_STORE_OP_STORE
-            }));
+            Vk::BufferUtils::CopyBuffer(context.cmd, copyRegion);
 
-        _depthAttachment = Vk::RenderUtils::CreateAttachment({
-            .imageView = group->GetImage(RenderTargetNames::TransparentDepth)->GetView(Vk::ImageViewNames::Default),
-            .layout = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL,
-            .loadOp = VK_ATTACHMENT_LOAD_OP_LOAD,
-            .storeOp = VK_ATTACHMENT_STORE_OP_STORE
-            });
+            Vk::BufferBarrierInfo memBarrier{};
+            memBarrier.buffer = drawData->SpotLights.billboardSingleCmdBuffer.GetHandle(fIdx);
+            memBarrier.srcStage = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
+            memBarrier.srcAccess = VK_ACCESS_2_TRANSFER_WRITE_BIT;
+            memBarrier.dstStage = VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT;
+            memBarrier.dstAccess = VK_ACCESS_2_INDIRECT_COMMAND_READ_BIT;
 
-        _renderInfo = Vk::RenderingInfoConfig{
-            .renderArea = extent,
-            .colorAttachments = _colorAttachments,
-            .depthAttachment = &_depthAttachment.value(),
-            .layerCount = 1
-        };
-
-        auto drawData = context.scene->GetSceneDrawData();
-        uint32_t fIdx = context.frameIndex;
-
-        Vk::BufferCopyInfo copyRegion{};
-        copyRegion.srcBuffer = drawData->SpotLights.indirectBuffer.GetHandle(fIdx);
-        copyRegion.dstBuffer = drawData->SpotLights.billboardSingleCmdBuffer.GetHandle(fIdx);
-        copyRegion.srcOffset = offsetof(VkDrawIndirectCommand, instanceCount);
-        copyRegion.dstOffset = offsetof(VkDrawIndirectCommand, instanceCount);
-        copyRegion.size = sizeof(uint32_t);
-
-        Vk::BufferUtils::CopyBuffer(context.cmd, copyRegion);
-
-        Vk::BufferBarrierInfo memBarrier{};
-        memBarrier.buffer = drawData->SpotLights.billboardSingleCmdBuffer.GetHandle(fIdx);
-        memBarrier.srcStage = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
-        memBarrier.srcAccess = VK_ACCESS_2_TRANSFER_WRITE_BIT;
-        memBarrier.dstStage = VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT;
-        memBarrier.dstAccess = VK_ACCESS_2_INDIRECT_COMMAND_READ_BIT;
-
-        Vk::BufferUtils::InsertBarrier(context.cmd, memBarrier);
-    }
-
-    void SpotLightBillboardPass::BindDescriptors(const RenderContext& context) {
-        auto imageManager = ServiceLocator::Get<ImageManager>();
-        auto texture = imageManager->GetResource(_iconTexture);
-        auto sampler = imageManager->GetSampler(SamplerNames::LinearClampEdge)->Handle();
-
-        Vk::PushDescriptorWriter pushWriter;
-        pushWriter.AddCombinedImageSampler(
-            0,
-            texture->image->GetView(Vk::ImageViewNames::Default),
-            sampler,
-            VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
-        );
-
-        pushWriter.Push(context.cmd, _shaderProgram->GetLayout(), 2, VK_PIPELINE_BIND_POINT_GRAPHICS);
+            Vk::BufferUtils::InsertBarrier(context.cmd, memBarrier);
+        }
     }
 
     void SpotLightBillboardPass::PushConstants(const RenderContext& context) {

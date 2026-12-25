@@ -44,100 +44,11 @@ namespace Syn {
 
     void AudioListenerBillboardPass::Initialize()
     {
-        auto shaderManager = ServiceLocator::Get<ShaderManager>();
-
-        Vk::ShaderProgramConfig config;
-        config.useDescriptorBuffers = false;
-
-        _shaderProgramId = shaderManager->LoadProgramAsync(
-            "AudioListenerBillboardProgram",
-            {
-                ShaderNames::BillboardVert,
-                ShaderNames::BillboardFrag
-            },
-            config
-        );
-
-        _graphicsState = {
-            .raster = {
-                .topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST,
-                .cullMode = VK_CULL_MODE_NONE,
-                .polygonMode = VK_POLYGON_MODE_FILL
-            },
-            .depth = {
-                .testEnable = VK_TRUE,
-                .writeEnable = VK_TRUE,
-                .compareOp = VK_COMPARE_OP_LESS
-            },
-            .blendStates = {
-                {
-                    .enable = VK_TRUE,
-                    .srcColorFactor = VK_BLEND_FACTOR_SRC_ALPHA,
-                    .dstColorFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA,
-                    .colorBlendOp = VK_BLEND_OP_ADD,
-                    .srcAlphaFactor = VK_BLEND_FACTOR_ONE,
-                    .dstAlphaFactor = VK_BLEND_FACTOR_ZERO,
-                    .alphaBlendOp = VK_BLEND_OP_ADD
-                },
-                {
-                    .enable = VK_FALSE
-                }
-            },
-            .colorAttachmentCount = 2
-        };
-
-        _iconTexture = ServiceLocator::Get<ImageManager>()->LoadImageSync(PathUtils::GetAbsolutePathString("Assets/Engine/Icons/AudioListenerIcon.png"));
+        InitializeBillboard("AudioListenerBillboardProgram", "Assets/Engine/Icons/AudioListenerIcon.png");
     }
 
     void AudioListenerBillboardPass::PrepareFrame(const RenderContext& context) {
-        auto group = context.renderTargetManager->GetGroup(RenderTargetGroupNames::Main, context.frameIndex);
-        VkExtent2D extent = { group->GetWidth(), group->GetHeight() };
-
-        _graphicsState.renderArea = extent;
-
-        _colorAttachments.push_back(Vk::RenderUtils::CreateAttachment({
-            .imageView = group->GetImage(RenderTargetNames::Main)->GetView(Vk::ImageViewNames::Default),
-            .layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-            .loadOp = VK_ATTACHMENT_LOAD_OP_LOAD,
-            .storeOp = VK_ATTACHMENT_STORE_OP_STORE
-            }));
-
-        _colorAttachments.push_back(Vk::RenderUtils::CreateAttachment({
-            .imageView = group->GetImage(RenderTargetNames::EntityIndex)->GetView(Vk::ImageViewNames::Default),
-            .layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-            .loadOp = VK_ATTACHMENT_LOAD_OP_LOAD,
-            .storeOp = VK_ATTACHMENT_STORE_OP_STORE
-            }));
-
-        _depthAttachment = Vk::RenderUtils::CreateAttachment({
-            .imageView = group->GetImage(RenderTargetNames::TransparentDepth)->GetView(Vk::ImageViewNames::Default),
-            .layout = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL,
-            .loadOp = VK_ATTACHMENT_LOAD_OP_LOAD,
-            .storeOp = VK_ATTACHMENT_STORE_OP_STORE
-            });
-
-        _renderInfo = Vk::RenderingInfoConfig{
-            .renderArea = extent,
-            .colorAttachments = _colorAttachments,
-            .depthAttachment = &_depthAttachment.value(),
-            .layerCount = 1
-        };
-    }
-
-    void AudioListenerBillboardPass::BindDescriptors(const RenderContext& context) {
-        auto imageManager = ServiceLocator::Get<ImageManager>();
-        auto texture = imageManager->GetResource(_iconTexture);
-        auto sampler = imageManager->GetSampler(SamplerNames::LinearClampEdge)->Handle();
-
-        Vk::PushDescriptorWriter pushWriter;
-        pushWriter.AddCombinedImageSampler(
-            0,
-            texture->image->GetView(Vk::ImageViewNames::Default),
-            sampler,
-            VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
-        );
-
-        pushWriter.Push(context.cmd, _shaderProgram->GetLayout(), 2, VK_PIPELINE_BIND_POINT_GRAPHICS);
+        PrepareBillboardFrame(context);
     }
 
     void AudioListenerBillboardPass::PushConstants(const RenderContext& context) {

@@ -23,6 +23,7 @@ namespace Syn
     {
         static constexpr const char* EnableAlphaTest = "ENABLE_ALPHA_TEST";
         static constexpr const char* DepthOnly = "DEPTH_ONLY";
+        static constexpr const char* BillboardEntityOnly = "BILLBOARD_ENTITY_ONLY";
         static constexpr const char* EnableWorkGraph = "ENABLE_WORK_GRAPH";
         static constexpr const char* UseClusterFrustumPointCulling = "USE_CLUSTER_FRUSTUM_VS_POINT_SPHERE_CULLING";
         static constexpr const char* UseClusterFrustumSpotCulling = "USE_CLUSTER_FRUSTUM_VS_SPOT_SPHERE_CULLING";

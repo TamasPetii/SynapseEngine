@@ -28,12 +28,22 @@ namespace Syn {
         : RenderPipeline("BillboardPipeline", PassGroupNames::UndefinedPasses)
     {
         AddPass(std::make_unique<BillboardTransitionPass>());
-        AddPass(std::make_unique<CameraBillboardPass>());
-        AddPass(std::make_unique<DirectionLightBillboardPass>());
-        AddPass(std::make_unique<PointLightBillboardPass>());
-        AddPass(std::make_unique<SpotLightBillboardPass>());
-        AddPass(std::make_unique<AudioSourceBillboardPass>());
-        AddPass(std::make_unique<AudioListenerBillboardPass>());
+
+        // 1. Color passes (OpaqueDepth -> visible through transparent surfaces)
+        AddPass(std::make_unique<CameraBillboardPass>(BillboardPassMode::Color));
+        AddPass(std::make_unique<DirectionLightBillboardPass>(BillboardPassMode::Color));
+        AddPass(std::make_unique<PointLightBillboardPass>(BillboardPassMode::Color));
+        AddPass(std::make_unique<SpotLightBillboardPass>(BillboardPassMode::Color));
+        AddPass(std::make_unique<AudioSourceBillboardPass>(BillboardPassMode::Color));
+        AddPass(std::make_unique<AudioListenerBillboardPass>(BillboardPassMode::Color));
+
+        // 2. Entity picking passes (TransparentDepth when enableTransparentPicking, else OpaqueDepth EQUAL)
+        AddPass(std::make_unique<CameraBillboardPass>(BillboardPassMode::Entity));
+        AddPass(std::make_unique<DirectionLightBillboardPass>(BillboardPassMode::Entity));
+        AddPass(std::make_unique<PointLightBillboardPass>(BillboardPassMode::Entity));
+        AddPass(std::make_unique<SpotLightBillboardPass>(BillboardPassMode::Entity));
+        AddPass(std::make_unique<AudioSourceBillboardPass>(BillboardPassMode::Entity));
+        AddPass(std::make_unique<AudioListenerBillboardPass>(BillboardPassMode::Entity));
     }
 
     bool BillboardPipeline::ShouldExecute(const RenderContext& context) const {

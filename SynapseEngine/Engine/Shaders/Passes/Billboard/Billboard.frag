@@ -20,8 +20,11 @@
 layout(location = 0) in vec2 inUV;
 layout(location = 1) in flat uint inEntityId;
 
+#ifdef BILLBOARD_ENTITY_ONLY
+layout(location = 0) out uint outEntityId;
+#else
 layout(location = 0) out vec4 outColor;
-layout(location = 1) out uint outEntityId;
+#endif
 
 layout(set = 2, binding = 0) uniform sampler2D iconTexture;
 
@@ -29,6 +32,9 @@ void main() {
     vec4 texColor = texture(iconTexture, inUV);
     if (texColor.a < 0.1) discard;
 
-    outColor = texColor;
+#ifdef BILLBOARD_ENTITY_ONLY
     outEntityId = inEntityId;
+#else
+    outColor = texColor;
+#endif
 }

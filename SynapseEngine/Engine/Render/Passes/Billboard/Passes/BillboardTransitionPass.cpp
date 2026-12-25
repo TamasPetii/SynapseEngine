@@ -43,15 +43,22 @@ namespace Syn {
             }
         }
 
-        if (auto depthImg = group->GetImage(RenderTargetNames::TransparentDepth)) {
-            if (depthImg->GetLayout() != VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL) {
-                _imageTransitions.push_back({
-                    .image = depthImg,
-                    .newLayout = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL,
-                    .dstStage = VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
-                    .dstAccess = VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT,
-                    .discardContent = false
-                    });
+        std::vector<std::string> depthTargets = {
+            RenderTargetNames::OpaqueDepth,
+            RenderTargetNames::TransparentDepth
+        };
+
+        for (const auto& target : depthTargets) {
+            if (auto depthImg = group->GetImage(target)) {
+                if (depthImg->GetLayout() != VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL) {
+                    _imageTransitions.push_back({
+                        .image = depthImg,
+                        .newLayout = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL,
+                        .dstStage = VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
+                        .dstAccess = VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT,
+                        .discardContent = false
+                        });
+                }
             }
         }
 
