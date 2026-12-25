@@ -206,6 +206,10 @@ struct FrameGlobalContext {
     uint enableSpotLights;
     uint enableDirectionalLights;
 
+    // Main camera depth convention (0 = Standard-Z [near=0, far=1], 1 = Reverse-Z [near=1, far=0]).
+    // Applies to main camera projVulkan/viewProjVulkan and main scene depth buffers; shadow maps stay Standard-Z.
+    uint enableReverseZ;
+
     uint globalIndirectCommandCount;
     uint globalTraditionalCommandsCount;
     uint globalMeshletCommandsCount;

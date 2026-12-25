@@ -102,6 +102,7 @@ namespace Syn
             ar.Property("emissiveStrength", settings.emissiveStrength);
 
             // Lighting Features Toggles (Shared)
+            ar.Property("enableReverseZ", settings.enableReverseZ);
             ar.Property("enableEmissiveAo", settings.enableEmissiveAo);
             ar.Property("enablePointLights", settings.enablePointLights);
             ar.Property("enableSpotLights", settings.enableSpotLights);

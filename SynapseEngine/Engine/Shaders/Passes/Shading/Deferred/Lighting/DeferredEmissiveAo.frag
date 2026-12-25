@@ -44,13 +44,15 @@ layout(push_constant) uniform PushConstants {
 
 void main()
 {
+    FrameGlobalContext ctx = GET_FRAME_CONTEXT(pc.frameGlobalContextBufferAddr);
+
     float depth = texture(depthTexture, inUV).r;
+    float emptyDepth = (ctx.enableReverseZ == 1u) ? 0.0 : 1.0;
     
-    if (depth == 1.0) {
+    if (depth == emptyDepth) {
         discard;
     }
 
-    FrameGlobalContext ctx = GET_FRAME_CONTEXT(pc.frameGlobalContextBufferAddr);
     CameraComponent camera = GET_CAMERA(ctx.cameraBufferAddr, inCameraIndex);
 
     vec3 position = ReconstructWorldPosition(inUV, depth, camera.viewProjVulkanInv);

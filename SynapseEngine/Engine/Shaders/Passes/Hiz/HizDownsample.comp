@@ -36,6 +36,8 @@ void main() {
     vec4 depthsX = textureGather(inImage, uv, 0);
     vec4 depthsY = textureGather(inImage, uv, 1);
 
+    // DepthPyramid always stores normalized linear depth [0.0 = near, 1.0 = far] (converted in Mip 0
+    // for both Standard-Z and Reverse-Z), so channel X is always max (farthest) and Y is always min (nearest).
     float maxDepth = max(max(depthsX.x, depthsX.y), max(depthsX.z, depthsX.w));
     float minDepth = min(min(depthsY.x, depthsY.y), min(depthsY.z, depthsY.w));
 

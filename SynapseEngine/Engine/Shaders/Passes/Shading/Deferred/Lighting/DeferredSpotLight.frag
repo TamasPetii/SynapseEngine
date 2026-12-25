@@ -53,6 +53,10 @@ void main()
 
     vec2 uv = gl_FragCoord.xy / vec2(ctx.screenWidth, ctx.screenHeight);
     float depth = texture(depthTexture, uv).r;
+    float emptyDepth = (ctx.enableReverseZ == 1u) ? 0.0 : 1.0;
+    if (depth == emptyDepth) {
+        discard;
+    }
 
     CameraComponent camera = GET_CAMERA(ctx.cameraBufferAddr, inCameraIndex);
     vec3 position = ReconstructWorldPosition(uv, depth, camera.viewProjVulkanInv);

@@ -84,6 +84,7 @@
       "render_resolution": "Render felbontás",
       "viewport_scaling": "Nézet skálázása",
       "architecture": "Pipeline architektúra",
+      "reverse_z": "Reverse-Z mélység",
       "deferred": "Deferred",
       "forward_plus": "Forward+",
       "msaa": "MSAA minták",

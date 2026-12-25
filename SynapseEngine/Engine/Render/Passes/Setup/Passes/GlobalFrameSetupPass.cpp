@@ -301,6 +301,7 @@ namespace Syn {
         ctx.enablePointLights = settings->lighting.enablePointLights ? 1 : 0;
         ctx.enableSpotLights = settings->lighting.enableSpotLights ? 1 : 0;
         ctx.enableDirectionalLights = settings->lighting.enableDirectionalLights ? 1 : 0;
+        ctx.enableReverseZ = settings->lighting.enableReverseZ ? 1u : 0u;
 
         ctx.globalIndirectCommandCount = drawData->Models.activeTraditionalCount + drawData->Models.activeMeshletCount;
         ctx.globalTraditionalCommandsCount = drawData->Models.activeTraditionalCount;

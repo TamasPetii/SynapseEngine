@@ -52,8 +52,12 @@ void main() {
     uint cameraDenseIndex = GET_SPARSE_INDEX(ctx.cameraSparseMapBufferAddr, ctx.activeCameraEntity);
     CameraComponent camera = GET_CAMERA(ctx.cameraBufferAddr, cameraDenseIndex);
 
-    vec3 ndcPos = vec3(inUV * 2.0 - 1.0, 1.0); 
-    vec3 ndcNear = vec3(ndcPos.xy, 0.000001);
+    // Unproject screen-space ray endpoints matching the active depth convention:
+    // Standard-Z: near ~ 0.0, far = 1.0; Reverse-Z: near ~ 1.0, far ~ 0.0.
+    float nearZ = (ctx.enableReverseZ == 1u) ? 0.999999 : 0.000001;
+    float farZ  = (ctx.enableReverseZ == 1u) ? 0.000001 : 1.0;
+    vec3 ndcPos = vec3(inUV * 2.0 - 1.0, farZ);
+    vec3 ndcNear = vec3(ndcPos.xy, nearZ);
 
     vec4 worldFar4 = camera.viewProjVulkanInv * vec4(ndcPos, 1.0);
     vec4 worldNear4 = camera.viewProjVulkanInv * vec4(ndcNear, 1.0);
@@ -141,7 +145,7 @@ void main() {
     if ((hits[sortIdx[0]].valid ? hits[sortIdx[0]].t : -1.0) < (hits[sortIdx[1]].valid ? hits[sortIdx[1]].t : -1.0)) { int tmp = sortIdx[0]; sortIdx[0] = sortIdx[1]; sortIdx[1] = tmp; }
 
     vec4 accumulatedColor = vec4(0.0);
-    float closestDepth = 1.0;
+    float closestDepth = (ctx.enableReverseZ == 1u) ? 0.0 : 1.0;
     bool hashit = false;
 
     for(int i = 0; i < 3; ++i) {

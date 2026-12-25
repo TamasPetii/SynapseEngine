@@ -48,7 +48,8 @@ void main() {
 
     float nearPlane = camera.params.x;
     float farPlane = camera.params.y;
-    float linearDepth = ConvertDepthToLinearNormalized(rawDepth, nearPlane, farPlane);
+    // Always outputs normalized linear depth [0.0 = near, 1.0 = far] for both Standard-Z and Reverse-Z.
+    float linearDepth = ConvertDepthToLinearNormalized(rawDepth, nearPlane, farPlane, ctx.enableReverseZ);
 
     imageStore(outImage, pos, vec4(linearDepth, linearDepth, 0.0, 0.0));
 }

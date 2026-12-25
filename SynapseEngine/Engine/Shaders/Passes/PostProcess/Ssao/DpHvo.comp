@@ -61,13 +61,13 @@ void main() {
         return;
     }
 
-    vec3 viewPos = GetViewPosFromLinearZ(uv, baseDepthNorm, camera);
+    vec3 viewPos = GetViewPosFromLinearZ(uv, baseDepthNorm, camera, ctx.enableReverseZ);
     vec2 offsetU = vec2(1.0 / float(ctx.screenWidth), 0.0);
     vec2 offsetV = vec2(0.0, 1.0 / float(ctx.screenHeight));
     
     // Reconstruct view-space normal from depth gradients
-    vec3 viewPosRight = GetViewPosFromLinearZ(uv + offsetU, textureOffset(inHizPyramid, uv, ivec2(1, 0)).x, camera);
-    vec3 viewPosDown  = GetViewPosFromLinearZ(uv + offsetV, textureOffset(inHizPyramid, uv, ivec2(0, 1)).x, camera);
+    vec3 viewPosRight = GetViewPosFromLinearZ(uv + offsetU, textureOffset(inHizPyramid, uv, ivec2(1, 0)).x, camera, ctx.enableReverseZ);
+    vec3 viewPosDown  = GetViewPosFromLinearZ(uv + offsetV, textureOffset(inHizPyramid, uv, ivec2(0, 1)).x, camera, ctx.enableReverseZ);
     vec3 viewNormal   = normalize(cross(viewPosRight - viewPos, viewPos - viewPosDown));
 
     vec3 viewDir = normalize(-viewPos); 
@@ -116,7 +116,7 @@ void main() {
         if (depthDiff > adaptiveBias && depthDiff < pc.maxOcclusionDistance) {
             float intersection = max(0.0, 1.0 - (abs(depthDiff) / deltaZ));
             
-            vec3 samplePos = GetViewPosFromLinearZ(sampleUv, cellDepthNorm.x, camera);
+            vec3 samplePos = GetViewPosFromLinearZ(sampleUv, cellDepthNorm.x, camera, ctx.enableReverseZ);
             vec3 dirToSample = normalize(samplePos - viewPos);
             float nDotL = max(dot(viewNormal, dirToSample), 0.0);
 

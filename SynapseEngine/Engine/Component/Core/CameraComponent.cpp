@@ -15,6 +15,7 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #include "CameraComponent.h"
+#include <glm/gtc/matrix_transform.hpp>
 #include <cstring>
 
 namespace Syn
@@ -48,7 +49,7 @@ namespace Syn
 		viewProjInv = glm::mat4(1.f);
 	}
 
-	CameraComponentGPU::CameraComponentGPU(const CameraComponent& component) :
+	CameraComponentGPU::CameraComponentGPU(const CameraComponent& component, bool enableReverseZ) :
 		view(component.view),
 		viewInv(component.viewInv),
 		proj(component.proj),
@@ -58,7 +59,27 @@ namespace Syn
 		eye(component.position, 0.f),
 		params(component.nearPlane, component.farPlane, component.fov, component.width / component.height)
 	{
-		this->projVulkan = component.proj;
+		if (enableReverseZ)
+		{
+			if (component.isOrthographic)
+			{
+				float aspectRatio = component.width / component.height;
+				float halfH = component.orthoSize * 0.5f;
+				float halfW = halfH * aspectRatio;
+				// Finite Reverse-Z ortho: near -> 1.0, far -> 0.0
+				this->projVulkan = glm::ortho(-halfW, halfW, -halfH, halfH, component.farPlane, -component.farPlane);
+			}
+			else
+			{
+				// Finite Reverse-Z perspective (GLM_FORCE_DEPTH_ZERO_TO_ONE): swap near & far -> near=1.0, far=0.0
+				this->projVulkan = glm::perspective(glm::radians(component.fov), component.width / component.height, component.farPlane, component.nearPlane);
+			}
+		}
+		else
+		{
+			this->projVulkan = component.proj;
+		}
+
 		this->projVulkan[1][1] *= -1;
 
 		this->projVulkanInv = glm::inverse(this->projVulkan);

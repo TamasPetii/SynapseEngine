@@ -199,14 +199,16 @@ namespace Syn
         if (!visibleBuffer.buffer) return;
         auto visibleBufferHandler = static_cast<uint32_t*>(visibleBuffer.buffer->Map());
 
-        auto processUpload = [cameraPool, bufferHandler, componentBuffer, visibleBuffer, visibleBufferHandler](EntityID entity) {
+        const bool enableReverseZ = scene->GetSettings()->lighting.enableReverseZ;
+
+        auto processUpload = [cameraPool, bufferHandler, componentBuffer, visibleBuffer, visibleBufferHandler, enableReverseZ](EntityID entity) {
             auto& cameraComponent = cameraPool->Get(entity);
             auto cameraIndex = cameraPool->GetMapping().Get(entity);
 
             if (componentBuffer.versions[cameraIndex] != cameraComponent.version)
             {
                 componentBuffer.versions[cameraIndex] = cameraComponent.version;
-                bufferHandler[cameraIndex] = CameraComponentGPU(cameraComponent);
+                bufferHandler[cameraIndex] = CameraComponentGPU(cameraComponent, enableReverseZ);
             }
 
             if (visibleBuffer.versions[cameraIndex] != cameraComponent.version)

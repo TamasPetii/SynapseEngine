@@ -20,16 +20,20 @@
 struct CameraComponent {
     mat4 view;
     mat4 viewInv;
+    // Standard-Z non-Y-flipped projection/viewProj (unchanged regardless of ctx.enableReverseZ)
     mat4 proj;
     mat4 projInv;
+    // Active Vulkan Y-flipped projection: Standard-Z [near=0, far=1] when ctx.enableReverseZ == 0,
+    // Reverse-Z [near=1, far=0] when ctx.enableReverseZ == 1.
     mat4 projVulkan;
     mat4 projVulkanInv;
     mat4 viewProj;
     mat4 viewProjInv;
+    // Active Vulkan viewProj / viewProjInv matching projVulkan (Standard-Z or Reverse-Z).
     mat4 viewProjVulkan;
     mat4 viewProjVulkanInv;
     vec4 eye;
-    vec4 params; // (near, far, padding, padding)
+    vec4 params; // (near, far, fov, aspect)
     vec4 frustum[6];
 };
 

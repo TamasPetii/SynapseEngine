@@ -128,6 +128,7 @@ namespace Syn
         float emissiveStrength;
 
         // Lighting Features Toggles (Shared: Deferred & Forward+)
+        bool enableReverseZ;
         bool enableEmissiveAo;
         bool enablePointLights;
         bool enableSpotLights;

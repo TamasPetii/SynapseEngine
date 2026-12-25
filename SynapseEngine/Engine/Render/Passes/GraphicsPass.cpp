@@ -17,6 +17,8 @@
 #include "GraphicsPass.h"
 #include "Engine/ServiceLocator.h"
 #include "Engine/Shader/ShaderManager.h"
+#include "Engine/Render/RenderNames.h"
+#include "Engine/Vk/Image/ImageViewNames.h"
 
 namespace Syn {
     void GraphicsPass::Execute(const RenderContext& context)
@@ -44,7 +46,34 @@ namespace Syn {
         }
 
         if (_shaderProgram) {
-            Vk::RenderUtils::SetGraphicsState(context.cmd, _graphicsState);
+            Vk::GraphicsPipelineConfig effectiveState = _graphicsState;
+            // When Reverse-Z is active, automatically invert depth compareOp (LESS <-> GREATER,
+            // LESS_OR_EQUAL <-> GREATER_OR_EQUAL; EQUAL/ALWAYS unchanged) for passes rendering
+            // against Main scene depth attachments (Shadow & Preview depth buffers stay Standard-Z).
+            if (effectiveState.depth.testEnable
+                && _renderInfo.has_value()
+                && _renderInfo->depthAttachment != nullptr
+                && context.scene
+                && context.scene->GetSettings()->lighting.enableReverseZ
+                && context.renderTargetManager)
+            {
+                if (auto mainGroup = context.renderTargetManager->GetGroup(RenderTargetGroupNames::Main, context.frameIndex)) {
+                    VkImageView activeDepthView = _renderInfo->depthAttachment->imageView;
+                    auto matchesMainDepth = [&](const std::string& targetName) -> bool {
+                        auto img = mainGroup->GetImage(targetName);
+                        return img && img->GetView(Vk::ImageViewNames::Default) == activeDepthView;
+                    };
+
+                    if (matchesMainDepth(RenderTargetNames::OpaqueDepth)
+                        || matchesMainDepth(RenderTargetNames::OpaqueDepthMSAA)
+                        || matchesMainDepth(RenderTargetNames::TransparentDepth))
+                    {
+                        effectiveState.depth.compareOp = Vk::RenderUtils::FlipDepthCompareOp(effectiveState.depth.compareOp);
+                    }
+                }
+            }
+
+            Vk::RenderUtils::SetGraphicsState(context.cmd, effectiveState);
             _shaderProgram->Bind(context.cmd);
 
             BindDescriptors(context);

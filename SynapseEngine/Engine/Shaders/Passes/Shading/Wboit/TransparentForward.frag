@@ -257,9 +257,10 @@ void main()
         totalRadiance += SimulateBloom(finalEmissive, 1.0, ctx.emissiveStrength);
     }
 
-    // 8. Write WBOIT Accumulation
+    // 8. Write WBOIT Accumulation (convert Reverse-Z [1=near, 0=far] back to [0=near, 1=far] for weight)
     vec3 premultipliedColor = totalRadiance * albedoAlpha.a;
-    float weight = calculateWboitWeight(gl_FragCoord.z, albedoAlpha.a);
+    float wboitZ = (ctx.enableReverseZ == 1u) ? (1.0 - gl_FragCoord.z) : gl_FragCoord.z;
+    float weight = calculateWboitWeight(wboitZ, albedoAlpha.a);
 
     outAccum = vec4(premultipliedColor, albedoAlpha.a) * weight;
     outReveal = albedoAlpha.a;

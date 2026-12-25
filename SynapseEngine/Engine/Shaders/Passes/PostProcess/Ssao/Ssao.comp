@@ -57,13 +57,13 @@ void main() {
         return;
     }
 
-    vec3 viewPos = GetViewPosFromLinearZ(uv, baseDepthNorm, camera);
+    vec3 viewPos = GetViewPosFromLinearZ(uv, baseDepthNorm, camera, ctx.enableReverseZ);
     vec2 offsetU = vec2(1.0 / float(ctx.screenWidth), 0.0);
     vec2 offsetV = vec2(0.0, 1.0 / float(ctx.screenHeight));
     
     // Reconstruct view-space normal from depth gradients
-    vec3 viewPosRight = GetViewPosFromLinearZ(uv + offsetU, textureLodOffset(inHizPyramid, uv, 0.0, ivec2(1, 0)).x, camera);
-    vec3 viewPosDown  = GetViewPosFromLinearZ(uv + offsetV, textureLodOffset(inHizPyramid, uv, 0.0, ivec2(0, 1)).x, camera);
+    vec3 viewPosRight = GetViewPosFromLinearZ(uv + offsetU, textureLodOffset(inHizPyramid, uv, 0.0, ivec2(1, 0)).x, camera, ctx.enableReverseZ);
+    vec3 viewPosDown  = GetViewPosFromLinearZ(uv + offsetV, textureLodOffset(inHizPyramid, uv, 0.0, ivec2(0, 1)).x, camera, ctx.enableReverseZ);
     vec3 viewNormal   = normalize(cross(viewPosRight - viewPos, viewPos - viewPosDown));
 
     vec2 noiseScale = vec2(ctx.screenWidth / pc.noiseTextureWidth, ctx.screenHeight / pc.noiseTextureHeight);
@@ -87,7 +87,7 @@ void main() {
         offset.xyz /= offset.w;
         offset.xyz = offset.xyz * 0.5 + 0.5;
 
-        float sampleDepth = GetViewPosFromLinearZ(offset.xy, textureLod(inHizPyramid, offset.xy, 0).x, camera).z;
+        float sampleDepth = GetViewPosFromLinearZ(offset.xy, textureLod(inHizPyramid, offset.xy, 0).x, camera, ctx.enableReverseZ).z;
         float rangeCheck = smoothstep(0.0, 1.0, pc.aoRadius / abs(viewPos.z - sampleDepth));
 
         if (sampleDepth >= samplePos.z + smartBias && abs(viewPos.z - sampleDepth) < pc.maxOcclusionDistance) {

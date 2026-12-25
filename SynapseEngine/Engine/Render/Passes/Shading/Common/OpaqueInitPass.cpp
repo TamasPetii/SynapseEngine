@@ -33,6 +33,9 @@ namespace Syn {
             bool isDepth = false;
         };
 
+        // Far plane depth clear: Standard-Z clears to 1.0, Reverse-Z clears to 0.0.
+        const float depthClear = (context.scene && context.scene->GetSettings()->lighting.enableReverseZ) ? 0.0f : 1.0f;
+
         std::vector<TargetClearInfo> baseTargets = {
             { RenderTargetNames::Main, VkClearValue{.color = {.float32 = {0.0f, 0.0f, 0.0f, 1.0f}}} },
             { RenderTargetNames::ColorMetallic, VkClearValue{.color = {.float32 = {0.0f, 0.0f, 0.0f, 0.0f}}} },
@@ -40,14 +43,14 @@ namespace Syn {
             { RenderTargetNames::EmissiveAo, VkClearValue{.color = {.float32 = {0.0f, 0.0f, 0.0f, 0.0f}}} },
             { RenderTargetNames::EntityIndex, VkClearValue{.color = {.uint32 = {0xFFFFFFFF, 0, 0, 0}}} },
             { RenderTargetNames::Visibility, VkClearValue{.color = {.uint32 = {0xFFFFFFFF, 0, 0, 0}}} },
-            { RenderTargetNames::OpaqueDepth, VkClearValue{.depthStencil = {1.0f, 0}}, true }
+            { RenderTargetNames::OpaqueDepth, VkClearValue{.depthStencil = {depthClear, 0}}, true }
         };
 
         std::vector<TargetClearInfo> msaaTargets = {
             { RenderTargetNames::MainMSAA, VkClearValue{.color = {.float32 = {0.0f, 0.0f, 0.0f, 1.0f}}} },
             { RenderTargetNames::EntityIndexMSAA, VkClearValue{.color = {.uint32 = {0xFFFFFFFF, 0, 0, 0}}} },
             { RenderTargetNames::VisibilityMSAA, VkClearValue{.color = {.uint32 = {0xFFFFFFFF, 0, 0, 0}}} },
-            { RenderTargetNames::OpaqueDepthMSAA, VkClearValue{.depthStencil = {1.0f, 0}}, true }
+            { RenderTargetNames::OpaqueDepthMSAA, VkClearValue{.depthStencil = {depthClear, 0}}, true }
         };
 
         auto processTargets = [&](const std::span<TargetClearInfo> targets) {

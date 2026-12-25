@@ -15,10 +15,25 @@
 // along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
 
 #version 460
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_buffer_reference2 : require
+#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
+
+#include "../../../Includes/Core.glsl"
+#include "../../../Includes/Common/FrameGlobalContext.glsl"
+
+// Both SkyboxPC and SkySpherePC place frameGlobalContextBufferAddr at offset 0.
+layout(push_constant) uniform PushConstants {
+    uint64_t frameGlobalContextBufferAddr;
+} pc;
 
 layout(location = 0) out vec2 outUV;
 
 void main() {
+    FrameGlobalContext ctx = GET_FRAME_CONTEXT(pc.frameGlobalContextBufferAddr);
+    // Place sky fullscreen triangle at the far plane: 1.0 in Standard-Z, 0.0 in Reverse-Z.
+    float farZ = (ctx.enableReverseZ == 1u) ? 0.0 : 1.0;
+
     outUV = vec2((gl_VertexIndex << 1) & 2, gl_VertexIndex & 2);
-    gl_Position = vec4(outUV * 2.0 - 1.0, 1.0, 1.0);
+    gl_Position = vec4(outUV * 2.0 - 1.0, farZ, 1.0);
 }

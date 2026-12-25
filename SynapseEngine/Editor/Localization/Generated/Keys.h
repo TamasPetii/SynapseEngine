@@ -1182,6 +1182,7 @@ namespace Syn
                 TextKey msaa_1x { "settings.pipeline.msaa_1x" };
                 TextKey output_section { "settings.pipeline.output_section" };
                 TextKey render_resolution { "settings.pipeline.render_resolution" };
+                TextKey reverse_z { "settings.pipeline.reverse_z" };
                 TextKey viewport_scaling { "settings.pipeline.viewport_scaling" };
             } pipeline{};
 

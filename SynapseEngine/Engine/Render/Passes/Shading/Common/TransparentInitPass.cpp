@@ -34,10 +34,13 @@ namespace Syn {
             bool isDepth = false;
         };
 
+        // Far plane depth clear: Standard-Z clears to 1.0, Reverse-Z clears to 0.0.
+        const float depthClear = (context.scene && context.scene->GetSettings()->lighting.enableReverseZ) ? 0.0f : 1.0f;
+
         std::vector<TargetClearInfo> baseTargets = {
             { RenderTargetNames::TransparentAccum, VkClearValue{.color = {.float32 = {0.0f, 0.0f, 0.0f, 0.0f}}} },
             { RenderTargetNames::TransparentReveal, VkClearValue{.color = {.float32 = {1.0f, 1.0f, 1.0f, 1.0f}}} },
-            { RenderTargetNames::TransparentDepth, VkClearValue{.depthStencil = {1.0f, 0}}, true }
+            { RenderTargetNames::TransparentDepth, VkClearValue{.depthStencil = {depthClear, 0}}, true }
         };
 
         std::vector<TargetClearInfo> msaaTargets = {

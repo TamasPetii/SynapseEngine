@@ -172,20 +172,27 @@ namespace Syn
                 });
 
                 if (lighting.pipelineType == PipelineType::ForwardPlus) {
-                    g.Select<ForwardPlusOpaqueShadingMode>({
-                        .label   = keys.settings.pipeline.fwplus.opaque_shading,
-                        .bind    = &lighting.forwardPlusOpaqueShadingMode,
-                        .options = opaqueShadingModeOptions,
-                    });
-
-                    if (lighting.forwardPlusOpaqueShadingMode == ForwardPlusOpaqueShadingMode::DepthEquals) {
-                        g.Select<uint32_t>({
-                            .label   = keys.settings.pipeline.msaa,
-                            .bind    = &lighting.msaaSamples,
-                            .options = msaaOptions,
+                    g.Indent([&] {
+                        g.Select<ForwardPlusOpaqueShadingMode>({
+                            .label   = keys.settings.pipeline.fwplus.opaque_shading,
+                            .bind    = &lighting.forwardPlusOpaqueShadingMode,
+                            .options = opaqueShadingModeOptions,
                         });
-                    }
+
+                        if (lighting.forwardPlusOpaqueShadingMode == ForwardPlusOpaqueShadingMode::DepthEquals) {
+                            g.Select<uint32_t>({
+                                .label   = keys.settings.pipeline.msaa,
+                                .bind    = &lighting.msaaSamples,
+                                .options = msaaOptions,
+                            });
+                        }
+                    });
                 }
+
+                g.Checkbox({
+                    .label = keys.settings.pipeline.reverse_z,
+                    .bind  = &lighting.enableReverseZ,
+                });
             });
 
             g.Separator();

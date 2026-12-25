@@ -84,6 +84,7 @@
       "render_resolution": "Render Resolution",
       "viewport_scaling": "Viewport Scaling",
       "architecture": "Pipeline Architecture",
+      "reverse_z": "Reverse-Z Depth",
       "deferred": "Deferred",
       "forward_plus": "Forward+",
       "msaa": "MSAA Samples",

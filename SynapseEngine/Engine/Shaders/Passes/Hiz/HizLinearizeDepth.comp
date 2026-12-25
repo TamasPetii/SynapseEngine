@@ -50,8 +50,10 @@ void main() {
 
     float nearPlane = camera.params.x;
     float farPlane = camera.params.y;
-    float linearOpaueDepth = ConvertDepthToLinearNormalized(opaqueDepth, nearPlane, farPlane);
-    float linearOpaueTransparentDepth = ConvertDepthToLinearNormalized(opaqueTransparentDepth, nearPlane, farPlane);
+    // Always linearize into normalized [0.0 = near, 1.0 = far] regardless of Standard-Z / Reverse-Z,
+    // so DepthPyramid (x = max/far, y = min/near), HizDownsample, Occlusion, and Forward+ remain unified.
+    float linearOpaqueDepth = ConvertDepthToLinearNormalized(opaqueDepth, nearPlane, farPlane, ctx.enableReverseZ);
+    float linearOpaqueTransparentDepth = ConvertDepthToLinearNormalized(opaqueTransparentDepth, nearPlane, farPlane, ctx.enableReverseZ);
 
-    imageStore(outImage, pos, vec4(vec2(linearOpaueDepth, linearOpaueTransparentDepth), 0.0, 0.0));
+    imageStore(outImage, pos, vec4(vec2(linearOpaqueDepth, linearOpaqueTransparentDepth), 0.0, 0.0));
 }

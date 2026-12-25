@@ -50,6 +50,7 @@ namespace Syn
 
 		glm::mat4 view;
 		glm::mat4 viewInv;
+		// Standard-Z non-Y-flipped projection/viewProj (used by CPU frustum extraction & ImGuizmo).
 		glm::mat4 proj;
 		glm::mat4 projInv;
 		glm::mat4 viewProj;
@@ -60,16 +61,21 @@ namespace Syn
 
 	struct SYN_API CameraComponentGPU
 	{
-		CameraComponentGPU(const CameraComponent& component);
+		CameraComponentGPU(const CameraComponent& component, bool enableReverseZ = false);
 
 		glm::mat4 view;
 		glm::mat4 viewInv;
+		// Always Standard-Z (near=0, far=1), non-Y-flipped. Safe for FOV/aspect extraction & CPU frustum.
 		glm::mat4 proj;
 		glm::mat4 projInv;
+		// Vulkan Y-flipped projection: Standard-Z [near=0, far=1] when enableReverseZ == false,
+		// Reverse-Z [near=1, far=0] when enableReverseZ == true.
 		glm::mat4 projVulkan;
 		glm::mat4 projVulkanInv;
+		// Standard-Z viewProj / viewProjInv (non-Y-flipped).
 		glm::mat4 viewProj;
 		glm::mat4 viewProjInv;
+		// Active Vulkan viewProj / viewProjInv matching projVulkan (Standard-Z or Reverse-Z).
 		glm::mat4 viewProjVulkan;
 		glm::mat4 viewProjVulkanInv;
 		glm::vec4 eye;
