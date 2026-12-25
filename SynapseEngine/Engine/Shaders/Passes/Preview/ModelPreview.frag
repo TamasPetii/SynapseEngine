@@ -45,27 +45,27 @@ void main() {
     FrameGlobalContext ctx = GET_FRAME_CONTEXT(pc.frameGlobalContextBufferAddr);
     Material mat = GET_MATERIAL(ctx.materialBufferAddr, inMaterialId);
 
-    vec4 albedoAlpha = EvaluateAlbedoAlpha(ctx.textureMetadataBufferAddr, mat, inUV);
+    vec4 albedoAlpha = EvaluateAlbedoAlpha(ctx.textureMetadataBufferAddr, mat, inUV, vec2(0.0), vec2(0.0));
     if (IS_ALPHA_TESTED(mat) && albedoAlpha.a < ctx.alphaLimitDiscard) {
         discard;
     }
 
     bool frontFacing = IS_DOUBLE_SIDED(mat) ? gl_FrontFacing : true;
-    vec3 finalNormal = EvaluateNormal(ctx.textureMetadataBufferAddr, mat, inUV, inNormal, inTangent, frontFacing);
-    vec2 metalRough = EvaluateMetallicRoughness(ctx.textureMetadataBufferAddr, mat, inUV);
-    vec3 emissive = EvaluateEmissive(ctx.textureMetadataBufferAddr, mat, inUV);
-    float ao = EvaluateAO(ctx.textureMetadataBufferAddr, mat, inUV);
+    vec3 finalNormal = EvaluateNormal(ctx.textureMetadataBufferAddr, mat, inUV, inNormal, inTangent, frontFacing, vec2(0.0), vec2(0.0));
+    vec2 metalRough = EvaluateMetallicRoughness(ctx.textureMetadataBufferAddr, mat, inUV, vec2(0.0), vec2(0.0));
+    vec3 emissive = EvaluateEmissive(ctx.textureMetadataBufferAddr, mat, inUV, vec2(0.0), vec2(0.0));
+    float ao = EvaluateAO(ctx.textureMetadataBufferAddr, mat, inUV, vec2(0.0), vec2(0.0));
 
     float finalMetalness = clamp(metalRough.x, 0.0, 1.0);
     float finalRoughness = clamp(metalRough.y, 0.04, 1.0);
 
     float clearcoatFactor, clearcoatRoughness;
     vec3 clearcoatNormal;
-    EvaluateClearcoat(ctx.textureMetadataBufferAddr, mat, inUV, inNormal, inTangent, frontFacing, clearcoatFactor, clearcoatRoughness, clearcoatNormal);
+    EvaluateClearcoat(ctx.textureMetadataBufferAddr, mat, inUV, inNormal, inTangent, frontFacing, clearcoatFactor, clearcoatRoughness, clearcoatNormal, vec2(0.0), vec2(0.0));
 
     float specularFactor;
     vec3 specularColor;
-    EvaluateSpecular(ctx.textureMetadataBufferAddr, mat, inUV, specularFactor, specularColor);
+    EvaluateSpecular(ctx.textureMetadataBufferAddr, mat, inUV, specularFactor, specularColor, vec2(0.0), vec2(0.0));
     
     float ior = mat.ior;
 

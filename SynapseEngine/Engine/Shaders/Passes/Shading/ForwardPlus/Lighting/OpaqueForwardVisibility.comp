@@ -195,7 +195,7 @@ void main() {
     vec4 albedoAlpha = EvaluateAlbedoAlpha(ctx.textureMetadataBufferAddr, mat, finalUV, finalDUVdx, finalDUVdy);
 
     bool frontFacing = IS_DOUBLE_SIDED(mat) ? bary.frontFacing : true;
-    vec3 finalNormal = EvaluateNormal(ctx.textureMetadataBufferAddr, mat, finalUV, finalDUVdx, finalDUVdy, interpNormal, interpTangent, frontFacing);
+    vec3 finalNormal = EvaluateNormal(ctx.textureMetadataBufferAddr, mat, finalUV, interpNormal, interpTangent, frontFacing, finalDUVdx, finalDUVdy);
 
     vec2 metalRough = EvaluateMetallicRoughness(ctx.textureMetadataBufferAddr, mat, finalUV, finalDUVdx, finalDUVdy);
     float finalMetalness = metalRough.x;
@@ -205,11 +205,11 @@ void main() {
 
     float clearcoatFactor, clearcoatRoughness;
     vec3 clearcoatNormal;
-    EvaluateClearcoat(ctx.textureMetadataBufferAddr, mat, finalUV, finalDUVdx, finalDUVdy, interpNormal, interpTangent, frontFacing, clearcoatFactor, clearcoatRoughness, clearcoatNormal);
+    EvaluateClearcoat(ctx.textureMetadataBufferAddr, mat, finalUV, interpNormal, interpTangent, frontFacing, clearcoatFactor, clearcoatRoughness, clearcoatNormal, finalDUVdx, finalDUVdy);
 
     float specularFactor;
     vec3 specularColor;
-    EvaluateSpecular(ctx.textureMetadataBufferAddr, mat, finalUV, finalDUVdx, finalDUVdy, specularFactor, specularColor);
+    EvaluateSpecular(ctx.textureMetadataBufferAddr, mat, finalUV, specularFactor, specularColor, finalDUVdx, finalDUVdy);
 
     float ior = mat.ior;
 

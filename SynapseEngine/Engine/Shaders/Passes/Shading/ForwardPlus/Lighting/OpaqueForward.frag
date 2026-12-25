@@ -74,7 +74,7 @@ void main() {
     vec2 finalUV = inUV * mat.uvScale;
 
     // 2. Evaluate Albedo & Alpha
-    vec4 albedoAlpha = EvaluateAlbedoAlpha(ctx.textureMetadataBufferAddr, mat, finalUV);
+    vec4 albedoAlpha = EvaluateAlbedoAlpha(ctx.textureMetadataBufferAddr, mat, finalUV, vec2(0.0), vec2(0.0));
 
     #ifdef ENABLE_ALPHA_TEST
     if (IS_ALPHA_TESTED(mat) && albedoAlpha.a < ctx.alphaLimitDiscard) {
@@ -82,25 +82,25 @@ void main() {
     }
     #endif
 
-    // 3. Evaluate Normals & TBNű
+    // 3. Evaluate Normals & TBN
     bool frontFacing = IS_DOUBLE_SIDED(mat) ? gl_FrontFacing : true;
-    vec3 finalNormal = EvaluateNormal(ctx.textureMetadataBufferAddr, mat, finalUV, inNormal, inTangent, frontFacing);
+    vec3 finalNormal = EvaluateNormal(ctx.textureMetadataBufferAddr, mat, finalUV, inNormal, inTangent, frontFacing, vec2(0.0), vec2(0.0));
 
     // 4. Evaluate Metalness & Roughness
-    vec2 metalRough = EvaluateMetallicRoughness(ctx.textureMetadataBufferAddr, mat, finalUV);
+    vec2 metalRough = EvaluateMetallicRoughness(ctx.textureMetadataBufferAddr, mat, finalUV, vec2(0.0), vec2(0.0));
     float finalMetalness = metalRough.x;
     float finalRoughness = clamp(metalRough.y, 0.04, 1.0);
 
     // 5. Evaluate Emissive
-    vec3 finalEmissive = EvaluateEmissive(ctx.textureMetadataBufferAddr, mat, finalUV);
+    vec3 finalEmissive = EvaluateEmissive(ctx.textureMetadataBufferAddr, mat, finalUV, vec2(0.0), vec2(0.0));
 
     float clearcoatFactor, clearcoatRoughness;
     vec3 clearcoatNormal;
-    EvaluateClearcoat(ctx.textureMetadataBufferAddr, mat, finalUV, inNormal, inTangent, frontFacing, clearcoatFactor, clearcoatRoughness, clearcoatNormal);
+    EvaluateClearcoat(ctx.textureMetadataBufferAddr, mat, finalUV, inNormal, inTangent, frontFacing, clearcoatFactor, clearcoatRoughness, clearcoatNormal, vec2(0.0), vec2(0.0));
 
     float specularFactor;
     vec3 specularColor;
-    EvaluateSpecular(ctx.textureMetadataBufferAddr, mat, finalUV, specularFactor, specularColor);
+    EvaluateSpecular(ctx.textureMetadataBufferAddr, mat, finalUV, specularFactor, specularColor, vec2(0.0), vec2(0.0));
 
     float ior = mat.ior;
 
@@ -117,7 +117,7 @@ void main() {
         ssao = texture(ssaoTexture, screenUV).r;
     }
 
-    float finalAo = EvaluateAO(ctx.textureMetadataBufferAddr, mat, finalUV);
+    float finalAo = EvaluateAO(ctx.textureMetadataBufferAddr, mat, finalUV, vec2(0.0), vec2(0.0));
     if (ctx.enableSsao == 1) {
         finalAo *= ssao;
     }

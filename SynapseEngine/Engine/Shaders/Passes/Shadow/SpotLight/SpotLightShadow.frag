@@ -48,7 +48,7 @@ void main() {
     vec2 finalUV = inUV * mat.uvScale;
 
     // 2. Evaluate Albedo & Alpha
-    vec4 albedoAlpha = EvaluateAlbedoAlpha(ctx.textureMetadataBufferAddr, mat, finalUV);
+    vec4 albedoAlpha = EvaluateAlbedoAlpha(ctx.textureMetadataBufferAddr, mat, finalUV, vec2(0.0), vec2(0.0));
     if (IS_ALPHA_TESTED(mat) && albedoAlpha.a < ctx.alphaLimitDiscard) {
         discard;
     }

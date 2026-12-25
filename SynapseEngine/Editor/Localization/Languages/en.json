@@ -265,7 +265,7 @@
     "debug": {
       "card": "Debug & Visualization",
       "camera": "Enable Debug Camera",
-      "transparent_picking": "Transparent Picking & Visibility",
+      "transparent_picking": "Transparent Picking",
       "billboards": {
         "section": "Billboards",
         "cameras": "Cameras",

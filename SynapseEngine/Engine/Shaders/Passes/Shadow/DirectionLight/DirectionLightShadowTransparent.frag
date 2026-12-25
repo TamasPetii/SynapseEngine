@@ -27,7 +27,7 @@ void main() {
     Material mat = GET_MATERIAL(ctx.materialBufferAddr, inMaterialId);
     vec2 finalUV = inUV * mat.uvScale;
 
-    vec4 albedoAlpha = EvaluateAlbedoAlpha(ctx.textureMetadataBufferAddr, mat, finalUV);
+    vec4 albedoAlpha = EvaluateAlbedoAlpha(ctx.textureMetadataBufferAddr, mat, finalUV, vec2(0.0), vec2(0.0));
     
     if (IS_ALPHA_TESTED(mat) && albedoAlpha.a < ctx.alphaLimitDiscard) {
         discard;
