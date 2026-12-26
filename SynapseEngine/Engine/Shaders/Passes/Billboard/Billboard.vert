@@ -68,8 +68,23 @@ void main() {
     vec3 camUp    = vec3(activeCamera.view[0][1], activeCamera.view[1][1], activeCamera.view[2][1]);
 
     vec4 viewPos = activeCamera.view * vec4(worldCenter, 1.0);
-    float dist = abs(viewPos.z); 
-    float finalSize = pc.baseScale * dist * 0.05;
+    if (viewPos.z >= -0.05) {
+        gl_Position = vec4(0.0);
+        return;
+    }
+
+    float dist = -viewPos.z;
+    // Hybrid editor billboard scaling:
+    // - Up close: keeps at least minWorldSize so icons feel solid and readable (capped by maxScreenFraction so they never swallow the screen).
+    // - Mid range: tracks a comfortable screen fraction with FOV invariance.
+    // - Far away: caps at maxWorldSize so distant lightbulbs shrink naturally in perspective instead of forming a giant screen-space wall.
+    float fovScale = 1.0 / max(abs(activeCamera.projVulkan[1][1]), EPSILON);
+    float desiredWorldSize = pc.baseScale * dist * fovScale * 0.08;
+    float minWorldSize = pc.baseScale * 0.65;
+    float maxWorldSize = pc.baseScale * 3.0;
+    float maxCloseWorldSize = dist * fovScale * 0.25;
+
+    float finalSize = min(clamp(desiredWorldSize, minWorldSize, maxWorldSize), maxCloseWorldSize);
 
     vec2 localPos = QUAD_POSITIONS[gl_VertexIndex % 6];
     

@@ -1053,6 +1053,24 @@ namespace Syn
                 TextKey transparent_picking { "settings.debug.transparent_picking" };
             } debug{};
 
+            struct EnvironmentKeys {
+                struct ModeKeys {
+                    TextKey cubemap { "settings.environment.mode.cubemap" };
+                    TextKey equirectangular { "settings.environment.mode.equirectangular" };
+                    TextKey octahedral { "settings.environment.mode.octahedral" };
+                } mode{};
+
+                TextKey ambient_intensity { "settings.environment.ambient_intensity" };
+                TextKey card { "settings.environment.card" };
+                TextKey enable { "settings.environment.enable" };
+                TextKey enable_sky { "settings.environment.enable_sky" };
+                TextKey sky_exposure_ev { "settings.environment.sky_exposure_ev" };
+                TextKey sky_intensity { "settings.environment.sky_intensity" };
+                TextKey sky_mode { "settings.environment.sky_mode" };
+                TextKey sky_rotation { "settings.environment.sky_rotation" };
+                TextKey sky_tint { "settings.environment.sky_tint" };
+            } environment{};
+
             struct PipelineKeys {
                 struct DeferredInfoKeys {
                     TextKey gbuffer_active { "settings.pipeline.deferred_info.gbuffer_active" };

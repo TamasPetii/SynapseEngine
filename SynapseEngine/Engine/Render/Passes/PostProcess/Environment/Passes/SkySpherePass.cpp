@@ -38,7 +38,7 @@ namespace Syn {
     {
         const auto& envSettings = context.scene->GetSettings()->environment;
         bool is2DMode = (envSettings.skyMode == SkyMode::EquirectangularTexture || envSettings.skyMode == SkyMode::OctahedralTexture);
-        return envSettings.enableSky && is2DMode && envSettings.activeEnvironmentId != UINT32_MAX && !context.scene->GetSettings()->debug.enableDebugVisibility;
+        return envSettings.enableEnvironment && envSettings.enableSky && is2DMode && envSettings.activeEnvironmentId != UINT32_MAX && !context.scene->GetSettings()->debug.enableDebugVisibility;
     }
 
     void SkySpherePass::Initialize() {

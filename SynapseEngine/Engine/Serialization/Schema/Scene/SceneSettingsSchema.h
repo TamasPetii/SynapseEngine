@@ -20,6 +20,7 @@
 #include "Engine/Scene/Settings/LightingSettings.h"
 #include "Engine/Scene/Settings/PostProcessSettings.h"
 #include "Engine/Scene/Settings/DebugSettings.h"
+#include "Engine/Scene/Settings/EnvironmentSettings.h"
 #include "Engine/Scene/Settings/SceneSettings.h"
 #include <type_traits>
 
@@ -230,6 +231,28 @@ namespace Syn
     };
 
     template <>
+    struct Schema<EnvironmentSettings>
+    {
+        static constexpr bool exists = true;
+
+        template <typename Archive, typename U>
+        static void Invoke(Archive& ar, const char* name, U& val)
+        {
+            ScopedArchiveObject obj(ar, name);
+            auto& settings = const_cast<std::remove_const_t<U>&>(val);
+
+            ar.Property("enableEnvironment", settings.enableEnvironment);
+            ar.Property("enableSky", settings.enableSky);
+            ar.Property("skyMode", settings.skyMode);
+            ar.Property("skyTint", settings.skyTint);
+            ar.Property("skyRotation", settings.skyRotation);
+            ar.Property("skyIntensity", settings.skyIntensity);
+            ar.Property("skyExposureEV", settings.skyExposureEV);
+            ar.Property("ambientIntensity", settings.ambientIntensity);
+        }
+    };
+
+    template <>
     struct Schema<SceneSettings>
     {
         static constexpr bool exists = true;
@@ -244,6 +267,7 @@ namespace Syn
             ar.Property("Lighting", settings.lighting);
             ar.Property("PostProcess", settings.postProcess);
             ar.Property("Debug", settings.debug);
+            ar.Property("Environment", settings.environment);
         }
     };
 }

@@ -242,6 +242,22 @@
         "spot_shadow": "Reflektor árnyék"
       }
     },
+    "environment": {
+      "card": "Környezet és égbolt",
+      "enable": "Környezet (égbolt) be",
+      "enable_sky": "Égbolt háttér rajzolása",
+      "sky_mode": "Égbolt mód",
+      "mode": {
+        "cubemap": "Cubemap",
+        "equirectangular": "Equirectangular",
+        "octahedral": "Oktaéderes"
+      },
+      "sky_intensity": "Égbolt intenzitás",
+      "sky_exposure_ev": "Égbolt expozíció",
+      "ambient_intensity": "IBL intenzitás",
+      "sky_tint": "Égbolt színezés",
+      "sky_rotation": "Égbolt forgatás"
+    },
     "postprocess": {
       "card": "Utófeldolgozás és effektek",
       "tonemapping": {

@@ -30,6 +30,7 @@
 namespace Syn {
     struct PrefilterPC {
         float roughness;
+        float resolution;
     };
 
     void PrefilterBaker::Initialize() {
@@ -49,8 +50,9 @@ namespace Syn {
 
         _shaderProgram->Bind(context.cmd);
 
-        auto sampler = ServiceLocator::Get<ImageManager>()->GetSampler(SamplerNames::LinearClampEdge);
+        auto sampler = ServiceLocator::Get<ImageManager>()->GetSampler(SamplerNames::SkyBoxSampler);
         uint32_t mipLevels = context.prefilteredMap->image->GetConfig().mipLevels;
+        float baseResolution = static_cast<float>(context.baseCubemap->image->GetConfig().width);
 
         for (uint32_t mip = 0; mip < mipLevels; ++mip) {
             Vk::PushDescriptorWriter pushWriter;
@@ -72,8 +74,9 @@ namespace Syn {
 
             pushWriter.Push(context.cmd, _shaderProgram->GetLayout(), 2, VK_PIPELINE_BIND_POINT_COMPUTE);
 
-            Vk::PushConstant<PrefilterPC> pc;
-            pc->roughness = static_cast<float>(mip) / static_cast<float>(mipLevels - 1);
+            Vk::PushConstant<PrefilterPC> pc{};
+            pc->roughness = (mipLevels > 1u) ? (static_cast<float>(mip) / static_cast<float>(mipLevels - 1u)) : 0.0f;
+            pc->resolution = baseResolution;
             pc.Push(context.cmd, _shaderProgram->GetLayout());
 
             uint32_t mipWidth = std::max(1u, context.prefilteredMap->image->GetConfig().width >> mip);

@@ -24,16 +24,17 @@
 #include "Editor/Widgets/Core/UiDrawHelpers.h"
 #include "Editor/Widgets/Core/UiModifiers.h"
 #include <algorithm>
+#include <array>
 #include <cfloat>
 #include <imgui_internal.h>
 
 namespace Syn::UI
 {
     struct PropertyIndentTrack {
+        static constexpr int MaxLevels = 8;
         ImGuiID tableId = 0;
-        int indentLevel = 0;
-        float branchX = 0.0f;
-        float prevMidY = 0.0f;
+        std::array<float, MaxLevels> prevMidY{};
+        std::array<bool, MaxLevels> active{};
     };
 
     static PropertyIndentTrack s_indentTrack{};
@@ -245,11 +246,26 @@ namespace Syn::UI
             const ImGuiTable* curTable = ImGui::GetCurrentTable();
             const ImGuiID curTableId = curTable ? curTable->ID : 0;
 
-            const bool continuesPrev = (curTableId != 0 && s_indentTrack.tableId == curTableId && s_indentTrack.indentLevel == indentLevel && cy > s_indentTrack.prevMidY);
-            const float topY = continuesPrev ? (s_indentTrack.prevMidY - 3.0f) : (cellStart.y - cellPadY + 2.0f);
+            if (curTableId == 0 || s_indentTrack.tableId != curTableId) {
+                s_indentTrack = {};
+                s_indentTrack.tableId = curTableId;
+            }
+
+            const int lvl = indentLevel - 1;
+            for (int k = lvl + 1; k < PropertyIndentTrack::MaxLevels; ++k) {
+                s_indentTrack.active[k] = false;
+            }
+
+            const bool trackValid = (curTableId != 0 && lvl >= 0 && lvl < PropertyIndentTrack::MaxLevels);
+            const bool continuesPrev = (trackValid && s_indentTrack.active[lvl] && cy > s_indentTrack.prevMidY[lvl]);
+            const float topY = continuesPrev ? (s_indentTrack.prevMidY[lvl] - 3.0f) : (cellStart.y - cellPadY + 2.0f);
 
             DrawTreeBranchLine(ImGui::GetWindowDrawList(), bx, topY, botY, cy, branchW, guideCol, false, 3.0f);
-            s_indentTrack = { curTableId, indentLevel, bx, cy };
+
+            if (trackValid) {
+                s_indentTrack.prevMidY[lvl] = cy;
+                s_indentTrack.active[lvl] = true;
+            }
 
             ImGui::Dummy(ImVec2(totalIndent, 0.0f));
             ImGui::SameLine(0.0f, 0.0f);

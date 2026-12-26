@@ -21,6 +21,7 @@
 #include "Engine/Image/ImageManager.h"
 #include "Engine/Image/SamplerNames.h"
 #include "Engine/Vk/Image/ImageViewNames.h"
+#include "Engine/Vk/Image/ImageUtils.h"
 #include "Engine/Render/ShaderNames.h"
 #include "Engine/Render/ComputeGroupSize.h"
 
@@ -46,9 +47,11 @@ namespace Syn {
             VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
         );
 
+        std::string mip0View = std::string(Vk::ImageViewNames::Default) + std::string(Vk::ImageViewNames::Mip) + "0";
+
         pushWriter.AddStorageImage(
             1,
-            context.baseCubemap->image->GetView(Vk::ImageViewNames::Default),
+            context.baseCubemap->image->GetView(mip0View),
             VK_IMAGE_LAYOUT_GENERAL
         );
 
@@ -59,5 +62,21 @@ namespace Syn {
         uint32_t width = context.baseCubemap->image->GetConfig().width;
         uint32_t groupCount = ComputeGroupSize::CalculateDispatchCount(width, ComputeGroupSize::Image16D);
         vkCmdDispatch(context.cmd, groupCount, groupCount, 6);
+
+        // Synchronize mip 0 writes before CubemapMipmapBaker / IrradianceBaker / PrefilterBaker read it
+        Vk::ImageBarrierInfo barrier{};
+        barrier.image = context.baseCubemap->image->Handle();
+        barrier.srcStage = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
+        barrier.srcAccess = VK_ACCESS_2_SHADER_WRITE_BIT;
+        barrier.dstStage = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
+        barrier.dstAccess = VK_ACCESS_2_SHADER_READ_BIT;
+        barrier.oldLayout = VK_IMAGE_LAYOUT_GENERAL;
+        barrier.newLayout = VK_IMAGE_LAYOUT_GENERAL;
+        barrier.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+        barrier.baseMipLevel = 0;
+        barrier.levelCount = 1;
+        barrier.baseArrayLayer = 0;
+        barrier.layerCount = 6;
+        Vk::ImageUtils::InsertBarrier(context.cmd, barrier);
     }
 }

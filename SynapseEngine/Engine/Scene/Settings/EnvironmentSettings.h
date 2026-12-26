@@ -33,8 +33,15 @@ namespace Syn
     {
         EnvironmentSettings();
 
+        bool enableEnvironment;
         bool enableSky;
         SkyMode skyMode;
         uint32_t activeEnvironmentId;
+
+        glm::vec3 skyTint;
+        glm::vec3 skyRotation;
+        float skyIntensity;
+        float skyExposureEV;
+        float ambientIntensity;
     };
 }

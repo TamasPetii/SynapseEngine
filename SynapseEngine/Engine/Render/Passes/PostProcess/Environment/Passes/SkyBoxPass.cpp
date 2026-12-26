@@ -33,7 +33,7 @@ namespace Syn {
     {
         const auto& envSettings = context.scene->GetSettings()->environment;
         auto envId = envSettings.activeEnvironmentId;
-        bool enabled = envSettings.enableSky;
+        bool enabled = envSettings.enableEnvironment && envSettings.enableSky;
         bool isCubeMode = (envSettings.skyMode == SkyMode::Cubemap);
         return enabled && isCubeMode && envId != UINT32_MAX && !context.scene->GetSettings()->debug.enableDebugVisibility;
     }

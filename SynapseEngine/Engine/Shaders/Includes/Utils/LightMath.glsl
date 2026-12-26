@@ -42,17 +42,22 @@ vec3 SimulateEnvironmentLight(
     uint samplerIndex = GET_ENV_CUBE_SAMPLER(env);
 
     vec3 R = reflect(-viewDir, normal);
-    float NdotV = max(dot(normal, viewDir), 0.0);
+    float NdotV = clamp(dot(normal, viewDir), 0.001, 0.999);
+    float safeRoughness = clamp(roughness, 0.001, 0.999);
 
-    vec3 irradiance = SampleEnvironmentIrradianceCube(envIndex, samplerIndex, normal).rgb;
-    
+    vec3 rotatedN = normalize((env.skyRotationMatrix * vec4(normal, 0.0)).xyz);
+    vec3 rotatedR = normalize((env.skyRotationMatrix * vec4(R, 0.0)).xyz);
+
+    vec3 irradiance = SampleEnvironmentIrradianceCube(envIndex, samplerIndex, rotatedN).rgb;
+
+    // Matches PrefilteredMap's 5 mip levels [0..4] (256 -> 16)
     const float MAX_REFLECTION_LOD = 4.0;
-    vec3 prefiltered = SampleEnvironmentPrefilteredCube(envIndex, samplerIndex, R, roughness * MAX_REFLECTION_LOD).rgb;
-    
-    vec2 brdf = SampleTexture2DLod(brdfLutIndex, samplerIndex, vec2(NdotV, roughness), 0.0).rg;
+    vec3 prefiltered = SampleEnvironmentPrefilteredCube(envIndex, samplerIndex, rotatedR, safeRoughness * MAX_REFLECTION_LOD).rgb;
+
+    vec2 brdf = SampleTexture2DLod(brdfLutIndex, samplerIndex, vec2(NdotV, safeRoughness), 0.0).rg;
 
     vec3 iblRadiance = SimulateIBL(
-        albedo, normal, viewDir, roughness, metalness,
+        albedo, normal, viewDir, safeRoughness, metalness,
         ior, specularFactor, specularColor,
         irradiance, prefiltered, brdf
     );

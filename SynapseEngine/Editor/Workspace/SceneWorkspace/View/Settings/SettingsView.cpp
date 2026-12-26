@@ -34,6 +34,7 @@ namespace Syn
             .icon  = UI::Icon::Sliders,
         }, [&] {
             DrawGlobalPipelineCard(settings, changed);
+            DrawEnvironmentCard(settings, changed);
             DrawCullingCard(settings, changed);
             DrawPostProcessingCard(settings, changed);
             DrawDebugCard(settings, changed);
@@ -351,6 +352,86 @@ namespace Syn
                     .bind  = &lighting.enableSpotLights,
                 });
             });
+        });
+    }
+
+    void SettingsView::DrawEnvironmentCard(SceneSettings& settings, bool& changed) {
+        static const std::array<UI::SelectOption<SkyMode>, 3> skyModeOptions{{
+            { SkyMode::Cubemap,                keys.settings.environment.mode.cubemap         },
+            { SkyMode::EquirectangularTexture, keys.settings.environment.mode.equirectangular },
+            { SkyMode::OctahedralTexture,      keys.settings.environment.mode.octahedral      },
+        }};
+
+        auto& env = settings.environment;
+
+        UI::PropertyCard({
+            .title   = keys.settings.environment.card,
+            .icon    = UI::Icon::Sun,
+            .changed = &changed,
+        }, [&](UI::PropertyScope& g) {
+            g.Checkbox({
+                .label = keys.settings.environment.enable,
+                .bind  = &env.enableEnvironment,
+            });
+
+            if (env.enableEnvironment) {
+                g.Indent([&] {
+                    g.Checkbox({
+                        .label = keys.settings.environment.enable_sky,
+                        .bind  = &env.enableSky,
+                    });
+
+                    if (env.enableSky) {
+                        g.Indent([&] {
+                            g.Select<SkyMode>({
+                                .label   = keys.settings.environment.sky_mode,
+                                .bind    = &env.skyMode,
+                                .options = skyModeOptions,
+                            });
+
+                            g.DragFloat({
+                                .label  = keys.settings.environment.sky_intensity,
+                                .bind   = &env.skyIntensity,
+                                .speed  = 0.02f,
+                                .min    = 0.0f,
+                                .max    = 10.0f,
+                                .format = "%.2f",
+                            });
+
+                            g.DragFloat({
+                                .label  = keys.settings.environment.sky_exposure_ev,
+                                .bind   = &env.skyExposureEV,
+                                .speed  = 0.05f,
+                                .min    = -10.0f,
+                                .max    = 10.0f,
+                                .format = "%.2f EV",
+                            });
+                        });
+                    }
+
+                    g.DragFloat({
+                        .label  = keys.settings.environment.ambient_intensity,
+                        .bind   = &env.ambientIntensity,
+                        .speed  = 0.02f,
+                        .min    = 0.0f,
+                        .max    = 10.0f,
+                        .format = "%.2f",
+                    });
+
+                    g.Color3({
+                        .label = keys.settings.environment.sky_tint,
+                        .bind  = &env.skyTint,
+                    });
+
+                    g.Vec3({
+                        .label      = keys.settings.environment.sky_rotation,
+                        .bind       = &env.skyRotation,
+                        .resetValue = 0.0f,
+                        .speed      = 0.5f,
+                        .format     = "%.1f",
+                    });
+                });
+            }
         });
     }
 
@@ -906,24 +987,32 @@ namespace Syn
                     .bind  = &debug.enableSelectedOutline,
                 });
 
+                if (debug.enableSelectedOutline) {
+                    g.Indent([&] {
+                        g.Color4({
+                            .label = keys.settings.debug.outline.primary_color,
+                            .bind  = &debug.outlinePrimaryColor,
+                            .flags = ImGuiColorEditFlags_AlphaPreview,
+                        });
+                    });
+                }
+
                 g.Checkbox({
                     .label = keys.settings.debug.outline.hierarchy,
                     .bind  = &debug.enableSelectedHierarchyOutline,
                 });
 
-                g.Color4({
-                    .label = keys.settings.debug.outline.primary_color,
-                    .bind  = &debug.outlinePrimaryColor,
-                    .flags = alphaSwatchFlags,
-                });
+                if (debug.enableSelectedHierarchyOutline) {
+                    g.Indent([&] {
+                        g.Color4({
+                            .label = keys.settings.debug.outline.secondary_color,
+                            .bind  = &debug.outlineSecondaryColor,
+                            .flags = ImGuiColorEditFlags_AlphaPreview,
+                        });
+                    });
+                }
 
-                g.Color4({
-                    .label = keys.settings.debug.outline.secondary_color,
-                    .bind  = &debug.outlineSecondaryColor,
-                    .flags = alphaSwatchFlags,
-                });
-
-                g.Indent([&] {
+                if (debug.enableSelectedOutline || debug.enableSelectedHierarchyOutline) {
                     g.DragFloat({
                         .label  = keys.settings.debug.outline.thickness,
                         .bind   = &debug.outlineThickness,
@@ -932,7 +1021,7 @@ namespace Syn
                         .max    = 10.0f,
                         .format = "%.1f",
                     });
-                });
+                }
             });
 
             g.Separator();

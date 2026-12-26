@@ -33,7 +33,7 @@ namespace Syn {
     }
 
     void IrradianceBaker::BindDescriptors(const EnvironmentBakeContext& context) {
-        auto sampler = ServiceLocator::Get<ImageManager>()->GetSampler(SamplerNames::LinearClampEdge);
+        auto sampler = ServiceLocator::Get<ImageManager>()->GetSampler(SamplerNames::SkyBoxSampler);
         Vk::PushDescriptorWriter pushWriter;
 
         pushWriter.AddCombinedImageSampler(

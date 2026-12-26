@@ -48,6 +48,15 @@ namespace Syn {
         uint32_t LoadEnvironmentSync(const std::string& filePath);
         uint32_t LoadEnvironmentAsync(const std::string& filePath);
 
+        void UpdateEnvironmentProperties(
+            uint32_t envId,
+            const glm::vec3& skyTint,
+            const glm::vec3& skyRotation,
+            float intensity,
+            float skyExposureEV,
+            float ambientIntensity
+        );
+
         uint32_t GetBrdfLutId() const { return _brdfLutId; }
     protected:
         void FlushDirtyResources() override;

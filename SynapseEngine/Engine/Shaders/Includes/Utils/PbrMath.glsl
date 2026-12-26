@@ -97,9 +97,9 @@ vec3 ShadePhysicallyBased(
     vec3 f0DielectricModified = min(f0Dielectric * specularColor * specularFactor, vec3(1.0));
     vec3 F0 = mix(f0DielectricModified, albedo, metalness);
 
-    float alpha = roughness * roughness;
-    float D = DistributionGGX(N, H, alpha);
-    float Vis = VisibilitySmithGGXCorrelated(NdotV, NdotL, alpha);
+    float safeRoughness = clamp(roughness, 0.04, 1.0);
+    float D = DistributionGGX(N, H, safeRoughness);
+    float Vis = VisibilitySmithGGXCorrelated(NdotV, NdotL, safeRoughness);
     vec3 F = FresnelSchlick(VdotH, F0);
 
     vec3 baseSpecular = D * Vis * F;
@@ -117,10 +117,9 @@ vec3 ShadePhysicallyBased(
         float NcDotL = max(dot(Nc, L), 0.0);
         float NcDotH = max(dot(Nc, H), 0.0);
         
-        float ccRoughnessSafe = clamp(clearcoatRoughness, 0.04, 1.0); 
-        float ccAlpha = ccRoughnessSafe * ccRoughnessSafe;
+        float ccRoughnessSafe = clamp(clearcoatRoughness, 0.04, 1.0);
         
-        float Dc = DistributionGGX(Nc, H, ccAlpha);
+        float Dc = DistributionGGX(Nc, H, ccRoughnessSafe);
         float Vc = VisibilityKelemen(VdotH);
         float Fc = FresnelSchlickScalar(VdotH, 0.04) * clearcoatFactor;
 
@@ -146,14 +145,19 @@ vec3 SimulateIBL(
     vec3 f0DielectricModified = min(f0Dielectric * specularColor * specularFactor, vec3(1.0));
     vec3 F0 = mix(f0DielectricModified, albedo, metalness);
 
-    vec3 F = FresnelSchlickRoughness(NdotV, F0, roughness);
+    // Energy-conserving multi-scattering IBL (Karis split-sum + Fdez-Aguera compensation).
+    // Uses F0 directly with brdfLut (which already integrates Schlick Fresnel) to avoid double-Fresnel grazing glow.
+    vec3 FssEss = F0 * brdfLut.x + brdfLut.y;
+    float Ess = brdfLut.x + brdfLut.y;
+    float Ems = max(1.0 - Ess, 0.0);
+    vec3 Favg = F0 + (1.0 - F0) / 21.0;
+    vec3 Fms = FssEss * Favg / max(1.0 - Ems * Favg, EPSILON);
 
-    vec3 kS = F;
-    vec3 kD = 1.0 - kS;
-    kD *= 1.0 - metalness;
+    vec3 kS = FssEss + Fms * Ems;
+    vec3 kD = max(vec3(1.0) - kS, vec3(0.0)) * (1.0 - metalness);
 
     vec3 diffuse = irradiance * albedo;
-    vec3 specular = prefilteredColor * (F * brdfLut.x + brdfLut.y);
+    vec3 specular = prefilteredColor * kS;
 
     return (kD * diffuse + specular);
 }

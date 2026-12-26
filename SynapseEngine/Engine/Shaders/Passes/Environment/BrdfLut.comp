@@ -33,7 +33,7 @@ void main() {
     ivec2 id = ivec2(gl_GlobalInvocationID.xy);
     
     if (id.x >= imgSize.x || id.y >= imgSize.y) return;
-    vec2 uv = vec2(id) / vec2(imgSize.x - 1.0, imgSize.y - 1.0);
+    vec2 uv = (vec2(id) + vec2(0.5)) / vec2(imgSize);
     
     float NdotV = clamp(uv.x, 0.001, 1.0);
     float roughness = clamp(uv.y, 0.001, 1.0);
@@ -43,7 +43,8 @@ void main() {
     
     float A = 0.0;
     float B = 0.0;
-    float a2 = roughness * roughness;
+    float a = roughness * roughness;
+    float a2 = a * a;
     
     uint SAMPLE_COUNT = pc.sampleCount;
 

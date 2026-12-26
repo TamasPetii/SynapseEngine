@@ -1,0 +1,44 @@
+// Copyright (C) 2026 Tamás Péter
+// This file is part of SynapseEngine.
+//
+// SynapseEngine is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// SynapseEngine is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with SynapseEngine. If not, see <https://www.gnu.org/licenses/>.
+
+#version 460
+#extension GL_GOOGLE_include_directive : require
+
+#include "../../Includes/Core.glsl"
+#include "../../Includes/Utils/EnvironmentMath.glsl"
+
+layout(local_size_x = 16, local_size_y = 16, local_size_z = 1) in;
+
+layout(set = 2, binding = 0) uniform samplerCube sourceCube;
+layout(set = 2, binding = 1, rgba16f) uniform writeonly imageCube targetCube;
+
+void main() {
+    ivec3 cubeCoord = ivec3(gl_GlobalInvocationID);
+    ivec2 dstSize = imageSize(targetCube);
+    if (cubeCoord.x >= dstSize.x || cubeCoord.y >= dstSize.y) return;
+
+    vec2 srcSize = vec2(dstSize * 2);
+    vec2 baseCoord = vec2(cubeCoord.xy) * 2.0;
+
+    // Average the 4 child texels from the parent mip so prefilter filtered importance sampling is alias-free
+    vec3 c0 = textureLod(sourceCube, GetCubeDir((baseCoord + vec2(0.5, 0.5)) / srcSize, cubeCoord.z), 0.0).rgb;
+    vec3 c1 = textureLod(sourceCube, GetCubeDir((baseCoord + vec2(1.5, 0.5)) / srcSize, cubeCoord.z), 0.0).rgb;
+    vec3 c2 = textureLod(sourceCube, GetCubeDir((baseCoord + vec2(0.5, 1.5)) / srcSize, cubeCoord.z), 0.0).rgb;
+    vec3 c3 = textureLod(sourceCube, GetCubeDir((baseCoord + vec2(1.5, 1.5)) / srcSize, cubeCoord.z), 0.0).rgb;
+
+    vec3 avg = max((c0 + c1 + c2 + c3) * 0.25, vec3(0.0));
+    imageStore(targetCube, cubeCoord, vec4(avg, 1.0));
+}

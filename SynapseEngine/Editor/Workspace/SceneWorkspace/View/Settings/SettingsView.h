@@ -25,6 +25,7 @@ namespace Syn
         void Draw(SettingsViewModel& vm) override;
     private:
         void DrawGlobalPipelineCard(SceneSettings& settings, bool& changed);
+        void DrawEnvironmentCard(SceneSettings& settings, bool& changed);
         void DrawCullingCard(SceneSettings& settings, bool& changed);
         void DrawPostProcessingCard(SceneSettings& settings, bool& changed);
         void DrawDebugCard(SceneSettings& settings, bool& changed);

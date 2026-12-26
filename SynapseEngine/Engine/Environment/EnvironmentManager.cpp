@@ -115,6 +115,42 @@ namespace Syn {
         entry.resource->transientSourceImage.reset();
     }
 
+    void EnvironmentManager::UpdateEnvironmentProperties(
+        uint32_t envId,
+        const glm::vec3& skyTint,
+        const glm::vec3& skyRotation,
+        float intensity,
+        float skyExposureEV,
+        float ambientIntensity
+    ) {
+        if (envId == UINT32_MAX) return;
+
+        bool changed = false;
+        {
+            std::lock_guard lock(_mutex);
+            if (envId >= _entries.size() || !_entries[envId].resource) return;
+
+            auto& env = *_entries[envId].resource;
+            if (env.skyTint != skyTint
+                || env.skyRotation != skyRotation
+                || env.intensity != intensity
+                || env.skyExposureEV != skyExposureEV
+                || env.ambientIntensity != ambientIntensity)
+            {
+                env.skyTint = skyTint;
+                env.skyRotation = skyRotation;
+                env.intensity = intensity;
+                env.skyExposureEV = skyExposureEV;
+                env.ambientIntensity = ambientIntensity;
+                changed = true;
+            }
+        }
+
+        if (changed) {
+            MarkDirty(envId);
+        }
+    }
+
     void EnvironmentManager::FlushDirtyResources() {
         std::vector<std::pair<uint32_t, EnvironmentData>> addressUpdates;
 

@@ -242,6 +242,22 @@
         "spot_shadow": "SpotLight Shadow"
       }
     },
+    "environment": {
+      "card": "Environment & Sky",
+      "enable": "Enable Environment",
+      "enable_sky": "Render Sky Background",
+      "sky_mode": "Sky Mode",
+      "mode": {
+        "cubemap": "Cubemap",
+        "equirectangular": "Equirectangular",
+        "octahedral": "Octahedral"
+      },
+      "sky_intensity": "Sky Intensity",
+      "sky_exposure_ev": "Sky Exposure",
+      "ambient_intensity": "IBL Intensity",
+      "sky_tint": "Sky Tint",
+      "sky_rotation": "Sky Rotation"
+    },
     "postprocess": {
       "card": "Post-Processing & Effects",
       "tonemapping": {

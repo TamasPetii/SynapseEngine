@@ -19,9 +19,15 @@
 namespace Syn
 {
     EnvironmentSettings::EnvironmentSettings()
-        : enableSky(true)
-        , activeEnvironmentId(UINT32_MAX)
+        : enableEnvironment(true)
+        , enableSky(true)
         , skyMode(SkyMode::Cubemap)
+        , activeEnvironmentId(UINT32_MAX)
+        , skyTint(1.0f, 1.0f, 1.0f)
+        , skyRotation(0.0f, 0.0f, 0.0f)
+        , skyIntensity(1.0f)
+        , skyExposureEV(0.0f)
+        , ambientIntensity(1.0f)
     {
     }
 }

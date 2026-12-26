@@ -349,8 +349,20 @@ namespace Syn {
             ctx.forwardPlusMaxTransparentSpotLightIndices = ctx.forwardPlusMaxSpotLightIndices;
         }
 
+        const auto& envSettings = settings->environment;
+        if (envSettings.enableEnvironment && envSettings.activeEnvironmentId != UINT32_MAX) {
+            environmentManager->UpdateEnvironmentProperties(
+                envSettings.activeEnvironmentId,
+                envSettings.skyTint,
+                envSettings.skyRotation,
+                envSettings.skyIntensity,
+                envSettings.skyExposureEV,
+                envSettings.ambientIntensity
+            );
+        }
+
         ctx.brdfLutTextureIndex = environmentManager->GetBrdfLutId();
-        ctx.activeEnvironmentIndex = settings->environment.activeEnvironmentId;;
+        ctx.activeEnvironmentIndex = envSettings.enableEnvironment ? envSettings.activeEnvironmentId : UINT32_MAX;
 
         drawData->frameContextBuffer.Write(fIdx , &ctx, sizeof(FrameGlobalContext), 0);
 

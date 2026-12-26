@@ -16,6 +16,7 @@
 
 #include "DefaultEnvironmentUploader.h"
 #include "Engine/Environment/Bake/Passes/EquirectangularToCubeBaker.h"
+#include "Engine/Environment/Bake/Passes/CubemapMipmapBaker.h"
 #include "Engine/Environment/Bake/Passes/IrradianceBaker.h"
 #include "Engine/Environment/Bake/Passes/PrefilterBaker.h"
 #include "Engine/Vk/Buffer/BufferFactory.h"
@@ -28,6 +29,7 @@ namespace Syn
 {
     DefaultEnvironmentUploader::DefaultEnvironmentUploader() {
         _pipeline.AddBaker(std::make_unique<EquirectangularToCubeBaker>());
+        _pipeline.AddBaker(std::make_unique<CubemapMipmapBaker>());
         _pipeline.AddBaker(std::make_unique<IrradianceBaker>());
         _pipeline.AddBaker(std::make_unique<PrefilterBaker>());
         _pipeline.InitializeAll();
@@ -70,10 +72,11 @@ namespace Syn
         result.irradianceMap = std::make_shared<Texture>();
         result.irradianceMap->image = std::make_shared<Vk::Image>(irradianceConfig);
 
+        // 256x256 with 5 mip levels [0..4] (256 -> 16) matching MAX_REFLECTION_LOD = 4.0 in LightMath.glsl
         Vk::ImageConfig prefilterConfig = baseConfig;
-        prefilterConfig.width = 128;
-        prefilterConfig.height = 128;
-        uint32_t prefilterMips = static_cast<uint32_t>(std::floor(std::log2(128))) + 1;
+        prefilterConfig.width = 256;
+        prefilterConfig.height = 256;
+        uint32_t prefilterMips = 5;
         prefilterConfig.mipLevels = prefilterMips;
 
         result.prefilteredMap = std::make_shared<Texture>();
